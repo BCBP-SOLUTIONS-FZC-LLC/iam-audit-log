@@ -1723,19 +1723,6 @@ components:
     BillingAuditTenantQuotaAddOnChangedPayload:
       type: object
       additionalProperties: true
-      properties:
-        delta:
-          type: integer
-          not:
-            enum: [0]
-          description: Token delta — positive for a purchase, negative for a refund.
-        reason:
-          type: string
-          enum: [purchase, refund]
-          description: Dispatch key — routes to billing.token_addon.purchased or billing.token_addon.refunded (C-2).
-        purchase_ref:
-          type: string
-          description: Optional reference to the originating purchase (present on refunds).
     UsageAuditTenantQuotaWarningPayload:
       type: object
       additionalProperties: true
