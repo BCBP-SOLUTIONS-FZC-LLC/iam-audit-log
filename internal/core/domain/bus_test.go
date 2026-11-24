@@ -297,3 +297,30 @@ func TestBuildBusEntry_CommercialSources_CD17(t *testing.T) {
 		})
 	}
 }
+
+// TestBuildBusEntry_QuotaAddOnReasonDispatch verifies C-2: the same wire
+// event TenantQuotaAddOnChanged routes to two entry types depending on
+// data.reason (purchase → billing.token_addon.purchased, refund →
+// billing.token_addon.refunded). Both are known and security_3y.
+func TestBuildBusEntry_QuotaAddOnReasonDispatch(t *testing.T) {
+	cases := []struct {
+		name    string
+		payload string
+		want    string
+	}{
+		{"purchase", `{"reason":"purchase","delta":500}`, "billing.token_addon.purchased"},
+		{"refund", `{"reason":"refund","delta":-500}`, "billing.token_addon.refunded"},
+		{"no-reason defaults to purchased", `{"delta":500}`, "billing.token_addon.purchased"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e, known, err := BuildBusEntry(ev(TopicBilling, "TenantQuotaAddOnChanged", IAMSystemActorID, tc.payload), 8192, t0)
+			if err != nil || !known {
+				t.Fatalf("err=%v known=%v", err, known)
+			}
+			if e.EntryType != tc.want || e.RetentionTier != TierSecurity3y {
+				t.Errorf("EntryType=%s RetentionTier=%s, want %s/security_3y", e.EntryType, e.RetentionTier, tc.want)
+			}
+		})
+	}
+}

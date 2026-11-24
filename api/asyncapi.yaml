@@ -313,6 +313,8 @@ channels:
         $ref: '#/components/messages/billingAuditTenantSeatsChanged'
       billingAuditTenantQuotaAddOnChanged:
         $ref: '#/components/messages/billingAuditTenantQuotaAddOnChanged'
+      billingAuditTenantQuotaAddOnRefunded:
+        $ref: '#/components/messages/billingAuditTenantQuotaAddOnRefunded'
   usageAudit:
     address: usage-audit-q
     title: usage.events → usage-audit-q
@@ -509,6 +511,7 @@ operations:
     - $ref: '#/channels/billingAudit/messages/billingAuditTenantReactivated'
     - $ref: '#/channels/billingAudit/messages/billingAuditTenantSeatsChanged'
     - $ref: '#/channels/billingAudit/messages/billingAuditTenantQuotaAddOnChanged'
+    - $ref: '#/channels/billingAudit/messages/billingAuditTenantQuotaAddOnRefunded'
   receiveUsageAudit:
     action: receive
     channel:
@@ -1290,7 +1293,7 @@ components:
         status: active
       name: TenantQuotaAddOnChanged
       title: TenantQuotaAddOnChanged
-      summary: TenantQuotaAddOnChanged on billing.events → entry_type billing.token_addon.purchased (security_3y; IAM-7/CD-55).
+      summary: TenantQuotaAddOnChanged on billing.events → entry_type billing.token_addon.purchased when data.reason is "purchase" (security_3y; IAM-7/CD-55/C-2). See billingAuditTenantQuotaAddOnRefunded for the refund variant.
       tags:
       - $ref: '#/components/tags/consumed'
       contentType: application/json
@@ -1298,6 +1301,20 @@ components:
         $ref: '#/components/schemas/BillingAuditTenantQuotaAddOnChangedPayload'
       x-audit-topic: billing.events
       x-audit-entry-type: billing.token_addon.purchased
+      x-audit-retention-tier: security_3y
+    billingAuditTenantQuotaAddOnRefunded:
+      x-lifecycle:
+        status: active
+      name: TenantQuotaAddOnChanged
+      title: TenantQuotaAddOnChanged (refund)
+      summary: TenantQuotaAddOnChanged on billing.events → entry_type billing.token_addon.refunded when data.reason is "refund" (security_3y; IAM-7/C-2).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/BillingAuditTenantQuotaAddOnChangedPayload'
+      x-audit-topic: billing.events
+      x-audit-entry-type: billing.token_addon.refunded
       x-audit-retention-tier: security_3y
     usageAuditTenantQuotaWarning:
       x-lifecycle:
@@ -1723,6 +1740,19 @@ components:
     BillingAuditTenantQuotaAddOnChangedPayload:
       type: object
       additionalProperties: true
+      properties:
+        delta:
+          type: integer
+          not:
+            enum: [0]
+          description: Token delta — positive for a purchase, negative for a refund.
+        reason:
+          type: string
+          enum: [purchase, refund]
+          description: Dispatch key — routes to billing.token_addon.purchased or billing.token_addon.refunded (C-2).
+        purchase_ref:
+          type: string
+          description: Optional reference to the originating purchase (present on refunds).
     UsageAuditTenantQuotaWarningPayload:
       type: object
       additionalProperties: true

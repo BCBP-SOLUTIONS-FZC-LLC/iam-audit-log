@@ -63,6 +63,13 @@ func BuildBusEntry(ev BusEvent, maxMetadataBytes int, now time.Time) (entry Audi
 	payload, isObject := decodeObject(ev.Payload)
 	markers := map[string]any{}
 
+	// C-2: reason-based dispatch for TenantQuotaAddOnChanged. The bus mapping
+	// defaults to billing.token_addon.purchased; a reason:"refund" payload
+	// routes to billing.token_addon.refunded (same retention tier).
+	if entryType == "billing.token_addon.purchased" && str(payload, "reason") == "refund" {
+		entryType = "billing.token_addon.refunded"
+	}
+
 	actor, ip := deriveActor(ev, payload, markers)
 	occurred := ev.Time.UTC()
 	if ev.Time.IsZero() {
