@@ -168,8 +168,8 @@ jobs:
             SOURCE_DATE_EPOCH=${{ steps.sde.outputs.SOURCE_DATE_EPOCH }}
           secrets: |
             go_private_token=${{ secrets.GO_PRIVATE_TOKEN }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,ignore-error=true
+          cache-to: type=gha,mode=max,ignore-error=true
 
       - name: Cache Trivy DB
         uses: actions/cache@v6.1.0

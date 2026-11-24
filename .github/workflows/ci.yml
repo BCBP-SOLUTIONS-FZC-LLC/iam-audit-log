@@ -158,7 +158,7 @@ jobs:
           push: false
           load: true
           tags: iam-audit-log-ci-test
-          cache-from: type=gha
+          cache-from: type=gha,ignore-error=true
           build-args: BUILD_VERSION=${{ github.sha }}
           secrets: |
             go_private_token=${{ secrets.GO_PRIVATE_TOKEN }}
@@ -244,7 +244,7 @@ jobs:
           push: false
           load: true
           tags: iam-audit-log-ci-test
-          cache-from: type=gha
+          cache-from: type=gha,ignore-error=true
           build-args: BUILD_VERSION=${{ github.sha }}
           secrets: |
             go_private_token=${{ secrets.GO_PRIVATE_TOKEN }}
@@ -353,10 +353,10 @@ jobs:
           secrets: |
             go_private_token=${{ secrets.GO_PRIVATE_TOKEN }}
           cache-from: |
-            type=gha
+            type=gha,ignore-error=true
             type=registry,ref=${{ env.IMAGE_NAME }}:buildcache
           cache-to: |
-            type=gha,mode=max
+            type=gha,mode=max,ignore-error=true
             type=registry,ref=${{ env.IMAGE_NAME }}:buildcache,mode=max
 
       - name: Install Cosign
