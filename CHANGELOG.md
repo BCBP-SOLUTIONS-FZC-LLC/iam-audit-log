@@ -4,6 +4,13 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-11-24 — Billing operator audit types, BL-OQ-25/BL-OQ-26)
+
+- **New direct-write entry type `billing.invoice.suspension_disposition`** (`security_3y`, AL-5). Written by Billing operator route B-O16 when charging or voiding invoices held during a suspension (A-9b/BL-OQ-25).
+- **New direct-write entry type `billing.collection.paused`** (`security_3y`, AL-5). Written by Billing when automatic payment retries are paused; open JSONB metadata accepts any fields including `paused` (A-9b/BL-OQ-25).
+- **New direct-write entry type `billing.provider.certification_reviewed`** (`security_3y`, AL-5). Written by Billing when a PCI reviewer approves or rejects a provider certification run via B-O17 (A-10c/BL-OQ-26).
+- Vocabulary 102 → 104 (after merging main at 102). `api/taxonomy.json` regenerated. LLD rev 0.35, §7.1 and §25 updated.
+
 ### Added (2026-11-19 — token add-on refund, Billing BL-OQ-23)
 
 - **New entry type `billing.token_addon.refunded`** (`security_3y`, bus-sourced, not direct-write). Billing's `TenantQuotaAddOnChanged` on `billing.events` now carries `reason: purchase | refund` (Billing LLD rev 0.8, TL decision BL-OQ-20); a refund has a negative `delta` and a `purchase_ref`. Vocabulary 101 → 102.
