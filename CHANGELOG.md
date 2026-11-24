@@ -4,6 +4,111 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-11-19 — token add-on refund, Billing BL-OQ-23)
+
+- **New entry type `billing.token_addon.refunded`** (`security_3y`, bus-sourced, not direct-write). Billing's `TenantQuotaAddOnChanged` on `billing.events` now carries `reason: purchase | refund` (Billing LLD rev 0.8, TL decision BL-OQ-20); a refund has a negative `delta` and a `purchase_ref`. Vocabulary 101 → 102.
+- **Payload refinement** (`ClassifyBusPayload`, used by `BuildBusEntry`): for `TenantQuotaAddOnChanged`, `data.reason == "refund"` maps to `billing.token_addon.refunded`; `purchase`, a missing or any other reason keeps `billing.token_addon.purchased`, so a new reason is never dropped. `source_event_type` stays verbatim (AL-INV-5).
+- `api/taxonomy.json` regenerated. Tests: `TestTaxonomy_TokenAddOnReasonRefinement`, `TestBuildBusEntry_TokenAddOnRefund_BLOQ23`.
+- No queue, filter, route, schema migration or metric change. `billing-audit-q` already receives every `billing.events` type (no filter policy, AL-EVT-2).
+
+## [0.2.0] - 2026-11-18
+
+> **Versioning:** MINOR. A new taxonomy row (`config.plan.trial_profile.updated`, vocabulary 101) and a new optional Helm value (`networkPolicy.catalogPort`) are backward-compatible additions; the Catalog port correction is a fix. No route, schema, migration, queue or metric change. Producers on platform-audit should move their pinned Audit Log release to `v0.2.0` to pick up the new type.
+
+### Changed — docs: Group Mapping as built (LLD rev 0.35, 2026-11-18)
+
+Documentation only; no code, contract or taxonomy change. Group Mapping adopted `platform-audit` v0.1.0 (outbox mode).
+- LLD §7.1: GM-2/GM-4/GM-5 `source_event_type` is `GroupMappingChanged`, the value Group Mapping confirmed and froze; the three per-table names proposed earlier are withdrawn. `source_event_type` is stored verbatim and not validated, so ingest is unaffected.
+- Group Mapping sends one AL-5 entry per reconcile `PUT`, not AL-6: README (AL-6 example and producer table), the `networkPolicy.internalCallers` comment in `deploy/helm/values.yaml`, and LLD §18.2, which now records the entry shape, key and admission identity.
+- `RELEASE_CHECKLIST.md`: Group Mapping's chart now sets `serviceAccount.name: iam-group-mapping`, matching the admitted principal.
+
+### Changed — local port for side-by-side runs with direct-write callers (2026-11-18)
+
+- **`.env-example` `APP_PORT` 8080 → 8088, compose host port `8088:8080`.** Locally this service collided with iam-org-membership on 8080 (its `APP_PORT`). 8088 is free next to every direct-write caller (catalog-admin 8081, group-mapping 8085, tender-acl 8086) and is the URL iam-org-membership and iam-tender-acl already use for `AUDIT_LOG_BASE_URL`. The code and Helm default stays 8080 (in-cluster base URL unchanged).
+- **`.env-example` documents the direct-write callers' side**, with iam-tender-acl (platform-audit outbox mode) as the example: its `AUDIT_LOG_BASE_URL`, `AUDIT_SOURCE_SERVICE`, `config.tender_acl.*` types and chart admission (already present in `deploy/helm/values.yaml`).
+- README's local `curl` examples use 8088; `make docs-serve` prints URLs on `APP_PORT`.
+
+### Added — `config.plan.trial_profile.updated` (2026-11-18, LLD rev 0.36)
+
+- **New direct-write entry type `config.plan.trial_profile.updated`** (`security_3y`), for Catalog's CAT-5a trial-profile edits (Catalog CD-51, `source_event_type` `TrialProfileUpdated`, platform tenant). Catalog already sends it; until now Audit Log answered 422 `UNKNOWN_ENTRY_TYPE`, so the entries waited at Catalog as `skew`. Vocabulary 100 → 101; `api/taxonomy.json` regenerated (`make taxonomy-json`); `TestProducerContract_Catalog` covers it.
+
+### Fixed — CAT-I2 plans poller pointed at the wrong Catalog port (2026-11-18)
+
+- **`CATALOG_BASE_URL` default and Helm value `…iam-catalog-admin.iam.svc.cluster.local:8080` → `:8081`.** iam-catalog-admin's Service and pods listen on 8081 (`APP_PORT`), so the plans poller (AL-D15) could never reach it and every tenant fell back to `AUDIT_DEFAULT_QUERY_WINDOW_DAYS`. The NetworkPolicy egress rule to Catalog opened 8080 too; its port is now `networkPolicy.catalogPort` (default 8081). The local `.env-example` `CATALOG_BASE_URL` pointed at `localhost:8085` (iam-group-mapping's local port); it is now `localhost:8081`, Catalog's `APP_PORT`.
+
+## [0.1.1] - 2026-11-16
+
+First published release. Same service code as `0.1.0`; only the release pipeline changed. The `v0.1.0` tag never produced a GitHub release or a signed image, because its release scripts were broken and every release job runs the scripts checked out at the tag. **Not deployed** (D-29): this release ships a signed, scanned image and Helm chart `0.1.1` only.
+
+### Fixed — release pipeline: provenance export, release notes, image revision (2026-11-16)
+
+- `export-image-provenance.sh` reads the BuildKit-native SLSA provenance with `docker buildx imagetools inspect`, as iam-authz-enrichment does. `cosign download attestation` only finds attestations made by `cosign attest`, so the v0.1.0 re-run failed with "found no attestations".
+- `extract-release-notes.sh` writes with `>` instead of `| tee … | true`, which under `pipefail` exits 141 and leaves the notes file empty on Linux.
+- `release.yml`'s Docker metadata step uses `context: git`, so the image's `org.opencontainers.image.revision` is the tag's commit on a `workflow_dispatch` re-run, not main's HEAD.
+
+### Fixed — release pipeline: reusable validate jobs get secrets (2026-11-16)
+
+- `release.yml` now passes `secrets: inherit` to `validate-test.yml` and `validate-quality.yml`, as `ci.yml` does. Without it `GO_PRIVATE_TOKEN` was empty inside the reusable workflow, so the v0.1.0 tag run failed installing `platform-schemagov`. The v0.1.0 run was then re-run via `workflow_dispatch` (`tag: v0.1.0`) and failed in the release scripts fixed above.
+
+## [0.1.0] - 2026-11-16
+
+First tagged release. **Tag only, never published:** its release run failed in the pipeline's own scripts (fixed in `0.1.1`), so there is no GitHub release or signed image for `0.1.0`; use `0.1.1`. The deploy gate is opt-in (D-29) and no cluster is configured yet. Before a first deployment, complete `docs/implementation/RELEASE_CHECKLIST.md` (Terraform roles incl. gap 34, Object Lock bucket, Istio, KMS ARN, `iam` namespace).
+
+What it is: the platform's audit system of record, built through Phases 0–8 (LLD rev 0.34).
+- **Ingest:** 12 SQS audit queues and the mesh-only direct-write API (AL-5/AL-6).
+- **Query and export:** tenant-admin query and export (AL-1..AL-4), plus the compliance read AL-7.
+- **Reconciler:** archive to S3 with Object Lock, partition drop gated on verified archives, GDPR redaction.
+- **Taxonomy:** 100 entry types, published as `api/taxonomy.json`.
+
+Contract notes for callers, from the latest changes below:
+- AL-5/AL-6 also accept the `commercial-system` role.
+- The AL-6 `Idempotency-Key` header is optional.
+- AL-6 per-entry codes are UPPER_SNAKE.
+- Responses carry `X-Max-Metadata-Bytes`.
+
+### Changed — release pipeline: opt-in deploy gate (D-29) (2026-11-16)
+
+- `release.yml`'s `deploy-gate` runs only when the repository variable `DEPLOY_GATE_ENABLED` is `true`, as in iam-realm-provisioner. `publish` accepts a skipped gate, so a tag releases the signed image without a cluster; a gate that runs and fails still blocks the release. Helm chart `appVersion` `"1.0.0"` → `"0.1.0"`.
+
+### Changed — platform-events/v2 v2.3.0, platform-gincommon/v2 v2.6.0 (2026-11-16)
+
+- **platform-events v2.2.1 → v2.3.0, platform-gincommon → v2.6.0** (governance decision PA-D34): the outbox oldest-pending-age gauge is now `platform_outbox_oldest_pending_age_seconds`. v2.3.0 emits it alongside the deprecated `platform_outbox_oldest_pending_age` (same value) until the sunset (not before 2026-12-15); gincommon v2.6.0's registry has the new entry and flags the old name as deprecated. `docs/observability/metric-registry.md` regenerated (`make metrics-inventory`).
+
+### Fixed — documentation consistency with D-25..D-28 and the code (2026-11-15)
+
+- **New `.claude/agents/docs-consistency-reviewer.md`:** a read-only agent that checks the docs a diff touches, or should have touched, against the code and the other docs. Its first run on this PR found the fixes below.
+- **Wire contract (D-25..D-28):**
+  - README, ARCHITECTURE, VERSIONING, LLD §3.3.1/§5.1/§5.3/§25, `.claude/api-caching-events.md`, `docs/runbook.md` and the swagger info now say that AL-5/AL-6 admit `commercial-system` and AL-7 admits only `iam-system`.
+  - The same docs now say that the AL-6 `Idempotency-Key` header is optional.
+  - The direct-write count is 38, Billing (ns `billing`) is admitted, and the outbox is the recommended caller pattern.
+  - The LLD limits-header note now says the non-JSON `400` lacks the header too.
+- **Earlier drift:**
+  - The queue count is 12, not 11 (VERSIONING, LLD, `init-floci.sh`, `.claude/operations.md`, a diagram).
+  - Go is 1.26.11 in ARCHITECTURE.
+  - The library versions in `.claude/CLAUDE.md` were updated.
+  - The LLD is cited as rev 0.34 and decisions as D-1..D-28 everywhere.
+  - VERSIONING no longer calls the service "deployed".
+  - The README describes the schema-governance targets correctly.
+  - The error-envelope and runbook code casing now match RFC 9457 / UPPER_SNAKE.
+  - LLD §7.1 has the six CD-21 rows it was missing.
+  - Three `docs/architecture/mermaid/*.mmd` files were synced to their ARCHITECTURE.md copies.
+
+### Changed — platform-audit open items: direct-write contract (D-25..D-28, LLD rev 0.34) (2026-11-15)
+
+- **Commercial callers (D-25):** AL-5/AL-6 accept `x-tenant-roles: commercial-system` as well as `iam-system` (CD-19). `x-user-id` may be `…00c1` or the literal `commercial-system`. AL-7 and every other internal route still accept only `iam-system`. An automated action by a non-IAM producer is recorded as actor `{service_account, …00c1}`.
+- **AL-6 `Idempotency-Key` header optional (D-26, supersedes D-4's header rule):** if sent, it must be 1..256 chars, and it is never stored. Each entry's `idempotency_key` is still required and is the dedup key. AL-5 is unchanged.
+- **AL-6 per-index `code` is UPPER_SNAKE (D-27):** for example `UNKNOWN_ENTRY_TYPE`, or `INTERNAL_ERROR` for an unexpected failure. This matches AL-5's `errorCode`.
+- **`X-Max-Metadata-Bytes` (D-28):** the AL-5/AL-6 route chain advertises the effective `MAX_METADATA_BYTES`.
+
+### Added — taxonomy +11, machine-readable taxonomy, Billing admission (LLD rev 0.34) (2026-11-15)
+
+- `config.audit_delivery.requeued` and `config.audit_delivery.discarded` (`compliance_7y`), sent by the platform-audit operator helpers.
+- Billing's BL-OQ-10 types (`security_3y`): `billing.conversion.stub`, `billing.conversion.reverted`, `billing.saga.resolved`, `billing.collection.paused`, `billing.price_book.changed`, `billing.provider.certified`, `billing.provider.certification_revoked`. The vocabulary grows from 88 to 97 with these.
+- `config.audit_delivery.resolved` and `config.audit_delivery.purged` (`compliance_7y`), for platform-audit's parked-row lifecycle (PA-OQ-15). The vocabulary is now 99.
+- **`api/taxonomy.json`:** the taxonomy in machine-readable form, one record per `entry_type` with `tier`, `direct_write` and `producers`. Regenerate it with `make taxonomy-json`; `TestTaxonomyExport_MatchesCode` fails while it is stale (PA-OQ-16).
+- `config.group_mapping.purged` (`security_3y`), Group Mapping's tenant-purge cascade, accepted only from `source_service` `iam-group-mapping` (PA-OQ-19). The vocabulary is now 100.
+- Helm: Billing is admitted as `cluster.local/ns/billing/sa/commercial-billing`. The NetworkPolicy allows namespace `billing` with label `commercial-billing`.
+
 ### Fixed — Trivy: extend DLA-4792-1 + add DLA-4867-1 (2026-11-14)
 
 - **DLA-4792-1** (`tzdata` refresh) expiry extended to 2027-01-31 — the pinned distroless digest (`sha256:afa5c872`) still ships tzdata 2026b; suppression remains valid.

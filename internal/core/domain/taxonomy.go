@@ -42,11 +42,6 @@ type taxonomyEntry struct {
 	// directWrite marks the non-bus "direct audit write" rows of §7.1 — the
 	// only entry types AL-5/AL-6 accept (decision D-6).
 	directWrite bool
-	// payloadDispatched marks bus-sourced entry types that are not in
-	// busTypes directly because routing depends on inspecting the event
-	// payload (e.g. reason-based dispatch). BuildBusEntry performs the
-	// reclassification; ClassifyBus returns the base mapping.
-	payloadDispatched bool
 	// producers, when non-empty, is the closed set of source_service values
 	// AL-5/AL-6 accept this direct-write type from (rev 0.31). Empty means
 	// any mesh-admitted caller, the D-6 default. It narrows the mesh
@@ -61,6 +56,11 @@ type taxonomyEntry struct {
 // "iam-org-membership" — plus its pod/SPIFFE id in the Helm internal-caller
 // lists if it is not already there — and a §7.1 note; no schema change.
 var termsAcceptedProducers = []string{"iam-realm-provisioner"}
+
+// groupMappingPurgedProducers may write config.group_mapping.purged (LLD
+// §7.1, rev 0.34, PA-OQ-19): only Group Mapping deletes a tenant's mappings
+// on TenantMembershipsPurged, so no other service may claim to have done it.
+var groupMappingPurgedProducers = []string{"iam-group-mapping"}
 
 // entryTypes is the frozen §7.1 / §25 vocabulary (AL-D2 tier rule:
 // approval/auth-failure/credential/privilege → 7 y; configuration/
@@ -123,9 +123,9 @@ var entryTypes = map[string]taxonomyEntry{
 	"tenant.plan_changed":           {tier: TierSecurity3y},
 	"tenant.payment_past_due":       {tier: TierSecurity3y},
 	"tenant.subscription_cancelled": {tier: TierSecurity3y},
-	"tenant.seats_changed":          {tier: TierSecurity3y},                          // CD-21: Billing TenantSeatsChanged (Commercial HLD §9.1)
-	"billing.token_addon.purchased": {tier: TierSecurity3y},                          // IAM-7: Billing TenantQuotaAddOnChanged reason:purchase (CD-55; Commercial HLD §8.6.2/§9.4)
-	"billing.token_addon.refunded":  {tier: TierSecurity3y, payloadDispatched: true}, // IAM-7/C-2: Billing TenantQuotaAddOnChanged reason:refund
+	"tenant.seats_changed":          {tier: TierSecurity3y}, // CD-21: Billing TenantSeatsChanged (Commercial HLD §9.1)
+	"billing.token_addon.purchased": {tier: TierSecurity3y}, // IAM-7: Billing TenantQuotaAddOnChanged (CD-55; Commercial HLD §8.6.2/§9.4)
+	"billing.token_addon.refunded":  {tier: TierSecurity3y}, // Billing BL-OQ-23: TenantQuotaAddOnChanged with reason "refund" (payload refinement, ClassifyBusPayload)
 	// usage.events
 	"usage.quota.warning":  {tier: TierAccess90d},
 	"usage.quota.exceeded": {tier: TierAccess90d},
@@ -141,22 +141,27 @@ var entryTypes = map[string]taxonomyEntry{
 	"workflow.finished":           {tier: TierAccess90d},
 	"workflow.template.published": {tier: TierSecurity3y},
 	// direct-write (AL-D1; the only types AL-5/AL-6 accept — D-6)
-	"config.tenant_setting.changed":                 {tier: TierSecurity3y, directWrite: true},
-	"config.idp.changed":                            {tier: TierSecurity3y, directWrite: true},
-	"tenant.owner_signed_up":                        {tier: TierSecurity3y, directWrite: true},
-	"security.cross_tenant_access":                  {tier: TierCompliance7y, directWrite: true},
-	"config.department.created":                     {tier: TierSecurity3y, directWrite: true},
-	"config.department.updated":                     {tier: TierSecurity3y, directWrite: true},
-	"config.plan.updated":                           {tier: TierSecurity3y, directWrite: true},
+	"config.tenant_setting.changed": {tier: TierSecurity3y, directWrite: true},
+	"config.idp.changed":            {tier: TierSecurity3y, directWrite: true},
+	"tenant.owner_signed_up":        {tier: TierSecurity3y, directWrite: true},
+	"security.cross_tenant_access":  {tier: TierCompliance7y, directWrite: true},
+	"config.department.created":     {tier: TierSecurity3y, directWrite: true},
+	"config.department.updated":     {tier: TierSecurity3y, directWrite: true},
+	"config.plan.updated":           {tier: TierSecurity3y, directWrite: true},
+	// Catalog CAT-5a (CD-51): a plan's trial-profile limits changed (rev 0.36).
+	"config.plan.trial_profile.updated":             {tier: TierSecurity3y, directWrite: true},
 	"config.group_mapping.department_roles.changed": {tier: TierSecurity3y, directWrite: true},
 	"config.group_mapping.departments.changed":      {tier: TierSecurity3y, directWrite: true},
 	"config.group_mapping.tenant_roles.changed":     {tier: TierSecurity3y, directWrite: true},
-	"config.tender_acl.granted":                     {tier: TierSecurity3y, directWrite: true},
-	"config.tender_acl.revoked":                     {tier: TierSecurity3y, directWrite: true},
-	"config.tender_acl.cascade":                     {tier: TierSecurity3y, directWrite: true},
-	"invitation.created":                            {tier: TierSecurity3y, directWrite: true},
-	"invitation.revoked":                            {tier: TierSecurity3y, directWrite: true},
-	"invitation.expired":                            {tier: TierSecurity3y, directWrite: true},
+	// Group Mapping's tenant-purge cascade: one entry per TenantMembershipsPurged
+	// (rev 0.34, PA-OQ-19). Producer-restricted.
+	"config.group_mapping.purged": {tier: TierSecurity3y, directWrite: true, producers: groupMappingPurgedProducers},
+	"config.tender_acl.granted":   {tier: TierSecurity3y, directWrite: true},
+	"config.tender_acl.revoked":   {tier: TierSecurity3y, directWrite: true},
+	"config.tender_acl.cascade":   {tier: TierSecurity3y, directWrite: true},
+	"invitation.created":          {tier: TierSecurity3y, directWrite: true},
+	"invitation.revoked":          {tier: TierSecurity3y, directWrite: true},
+	"invitation.expired":          {tier: TierSecurity3y, directWrite: true},
 	// Legal: a user's acceptance of a terms-of-service version (rev 0.31).
 	// compliance_7y — kept 7 y and never redacted on erasure (AL-INV-7) —
 	// and producer-restricted (termsAcceptedProducers).
@@ -165,30 +170,36 @@ var entryTypes = map[string]taxonomyEntry{
 	"config.entitlement_override.set":     {tier: TierSecurity3y, directWrite: true},
 	"config.entitlement_override.removed": {tier: TierSecurity3y, directWrite: true},
 	"config.entitlement_override.expired": {tier: TierSecurity3y, directWrite: true},
-	// B-4: trial-profile override lifecycle (Entitlements; rev 0.34)
-	"config.entitlement_override.trial_profile_set":      {tier: TierSecurity3y, directWrite: true},
-	"config.entitlement_override.trial_override_set":     {tier: TierSecurity3y, directWrite: true},
-	"config.entitlement_override.trial_override_removed": {tier: TierSecurity3y, directWrite: true},
-	"config.entitlement_override.trial_override_expired": {tier: TierSecurity3y, directWrite: true},
-	// B-5: quota add-on override lifecycle (Entitlements; rev 0.34)
-	"config.entitlement.quota_addon_set":     {tier: TierSecurity3y, directWrite: true},
-	"config.entitlement.quota_addon_removed": {tier: TierSecurity3y, directWrite: true},
-	"billing.adjustment.issued":              {tier: TierSecurity3y, directWrite: true},
-	"billing.refund.issued":                  {tier: TierSecurity3y, directWrite: true},
+	"billing.adjustment.issued":           {tier: TierSecurity3y, directWrite: true},
+	"billing.refund.issued":               {tier: TierSecurity3y, directWrite: true},
 	// Token add-on lifecycle (IAM-8/IAM-11; CD-55): purchased arrives on the bus; granted/adjusted/revoked/expired via AL-5 from Entitlements.
 	"billing.token_addon.granted":  {tier: TierSecurity3y, directWrite: true},
 	"billing.token_addon.adjusted": {tier: TierSecurity3y, directWrite: true},
 	"billing.token_addon.revoked":  {tier: TierSecurity3y, directWrite: true},
 	"billing.token_addon.expired":  {tier: TierSecurity3y, directWrite: true}, // IAM-11: pack reaches 12 months after purchase with tokens unused
-	// A-9(b)/BL-OQ-25: Billing operator actions during suspension (B-O16; rev 0.35).
-	// billing.collection.paused metadata accepts any fields including {paused: bool} (open JSONB).
-	"billing.collection.paused":              {tier: TierSecurity3y, directWrite: true},
-	"billing.invoice.suspension_disposition": {tier: TierSecurity3y, directWrite: true},
-	// A-10(c)/BL-OQ-26: PCI reviewer approves or rejects a certification run (B-O17; rev 0.35).
-	"billing.provider.certification_reviewed": {tier: TierSecurity3y, directWrite: true},
 	// Cross-tenant bulk jobs (period rollover, limit sync, reconciliation) audit one entry
 	// per run, not per tenant, using the platform_tenant sentinel UUID (CD-21; HLD §7.2).
 	"commercial.cross_tenant_job.ran": {tier: TierSecurity3y, directWrite: true},
+	// Billing operator actions (BL-OQ-10, rev 0.34). The price-book and
+	// provider-certification types carry the platform_tenant sentinel.
+	"billing.conversion.stub":                 {tier: TierSecurity3y, directWrite: true},
+	"billing.conversion.reverted":             {tier: TierSecurity3y, directWrite: true},
+	"billing.saga.resolved":                   {tier: TierSecurity3y, directWrite: true},
+	"billing.collection.paused":               {tier: TierSecurity3y, directWrite: true},
+	"billing.invoice.suspension_disposition":  {tier: TierSecurity3y, directWrite: true}, // A-9(b)/BL-OQ-25: B-O16 operator charges or voids invoices held during a suspension
+	"billing.price_book.changed":              {tier: TierSecurity3y, directWrite: true},
+	"billing.provider.certified":              {tier: TierSecurity3y, directWrite: true},
+	"billing.provider.certification_revoked":  {tier: TierSecurity3y, directWrite: true},
+	"billing.provider.certification_reviewed": {tier: TierSecurity3y, directWrite: true}, // A-10(c)/BL-OQ-26: B-O17 PCI reviewer approves or rejects a certification run
+	// platform-audit's parked-row lifecycle: an operator re-queues, discards
+	// or resolves a producer's parked audit record, and the library purges a
+	// disposed row after its retention (PA-OQ-14/PA-OQ-15, rev 0.34). A
+	// change to an audit record is kept 7 years like cross-tenant access;
+	// any adopter may send them.
+	"config.audit_delivery.requeued":  {tier: TierCompliance7y, directWrite: true},
+	"config.audit_delivery.discarded": {tier: TierCompliance7y, directWrite: true},
+	"config.audit_delivery.resolved":  {tier: TierCompliance7y, directWrite: true},
+	"config.audit_delivery.purged":    {tier: TierCompliance7y, directWrite: true},
 }
 
 type busKey struct{ topic, sourceType string }
@@ -286,18 +297,6 @@ var busTypes = map[busKey]string{
 // busAliasCount is the number of D-7 alias rows in busTypes (beyond §7.1).
 const busAliasCount = 7
 
-// payloadDispatchedBusTypes maps (topic, eventType) → entry_type for bus
-// events that are payload-dispatched: same wire event maps to multiple
-// entry types depending on a payload field (e.g. data.reason). These rows
-// are NOT in ClassifyBus; BuildBusEntry applies the reclassification.
-// They appear in BusMappings() so the asyncapi contract stays in sync.
-var payloadDispatchedBusTypes = map[busKey]string{
-	{TopicBilling, "TenantQuotaAddOnChanged"}: "billing.token_addon.refunded", // C-2: reason:refund variant
-}
-
-// payloadDispatchedBusCount is the number of payload-dispatched bus rows.
-const payloadDispatchedBusCount = 1
-
 // topicDomains names the <domain> of the fail-safe "<domain>.unknown" entry
 // for each consumed topic (AL-EVT-4, AL-D9).
 var topicDomains = map[string]string{
@@ -317,14 +316,6 @@ func TierFor(entryType string) (RetentionTier, bool) {
 // AL-5/AL-6 (decision D-6).
 func IsDirectWriteEntryType(entryType string) bool {
 	return entryTypes[entryType].directWrite
-}
-
-// IsPayloadDispatchedType reports whether entryType arrives on the bus but
-// requires payload inspection for routing (not in ClassifyBus; the
-// reclassification happens in BuildBusEntry). Such types are valid bus entry
-// types excluded from the busTypes coverage check.
-func IsPayloadDispatchedType(entryType string) bool {
-	return entryTypes[entryType].payloadDispatched
 }
 
 // DirectWriteProducers returns the source_service values entryType is
@@ -350,6 +341,50 @@ func DirectWriteProducerAllowed(entryType, sourceService string) bool {
 		}
 	}
 	return false
+}
+
+// payloadRefinements override a bus row's entry_type by one payload field,
+// for events whose single wire type covers more than one business action.
+// Today only Billing's TenantQuotaAddOnChanged: reason "purchase" keeps the
+// bus row (billing.token_addon.purchased), reason "refund" is the add-on
+// refund (Billing LLD rev 0.8 BIL-ADD-4, BL-OQ-23). Any other or missing
+// reason keeps the bus row, so a new reason is never dropped.
+var payloadRefinements = map[busKey]struct {
+	field string
+	byVal map[string]string
+}{
+	{TopicBilling, "TenantQuotaAddOnChanged"}: {field: "reason", byVal: map[string]string{"refund": "billing.token_addon.refunded"}},
+}
+
+// ClassifyBusPayload is ClassifyBus refined by the decoded payload
+// (payloadRefinements). BuildBusEntry calls it.
+func ClassifyBusPayload(topic, sourceEventType string, payload map[string]any) (entryType string, tier RetentionTier, known bool) {
+	entryType, tier, known = ClassifyBus(topic, sourceEventType)
+	if !known {
+		return entryType, tier, known
+	}
+	r, ok := payloadRefinements[busKey{topic, sourceEventType}]
+	if !ok {
+		return entryType, tier, known
+	}
+	if v, ok := payload[r.field].(string); ok && v != "" {
+		if et, ok := r.byVal[v]; ok {
+			return et, entryTypes[et].tier, true
+		}
+	}
+	return entryType, tier, known
+}
+
+// PayloadRefinedEntryTypes returns the entry types reachable only through
+// payloadRefinements (for tests and docs).
+func PayloadRefinedEntryTypes() []string {
+	var out []string
+	for _, r := range payloadRefinements {
+		for _, et := range r.byVal {
+			out = append(out, et)
+		}
+	}
+	return out
 }
 
 // ClassifyBus maps a consumed event to its entry_type and tier. An
@@ -381,11 +416,8 @@ type BusMapping struct{ Topic, SourceEventType, EntryType string }
 
 // BusMappings returns every §7.1 bus row (a copy; for tests and docs).
 func BusMappings() []BusMapping {
-	out := make([]BusMapping, 0, len(busTypes)+len(payloadDispatchedBusTypes))
+	out := make([]BusMapping, 0, len(busTypes))
 	for k, v := range busTypes {
-		out = append(out, BusMapping{Topic: k.topic, SourceEventType: k.sourceType, EntryType: v})
-	}
-	for k, v := range payloadDispatchedBusTypes {
 		out = append(out, BusMapping{Topic: k.topic, SourceEventType: k.sourceType, EntryType: v})
 	}
 	return out

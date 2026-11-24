@@ -83,6 +83,7 @@ var lldDirectWrite = map[string]RetentionTier{
 	"config.department.created":                     TierSecurity3y,
 	"config.department.updated":                     TierSecurity3y,
 	"config.plan.updated":                           TierSecurity3y,
+	"config.plan.trial_profile.updated":             TierSecurity3y,
 	"config.group_mapping.department_roles.changed": TierSecurity3y,
 	"config.group_mapping.departments.changed":      TierSecurity3y,
 	"config.group_mapping.tenant_roles.changed":     TierSecurity3y,
@@ -95,27 +96,28 @@ var lldDirectWrite = map[string]RetentionTier{
 	"config.entitlement_override.set":               TierSecurity3y,
 	"config.entitlement_override.removed":           TierSecurity3y,
 	"config.entitlement_override.expired":           TierSecurity3y,
-	// B-4: trial-profile overrides (rev 0.34)
-	"config.entitlement_override.trial_profile_set":      TierSecurity3y,
-	"config.entitlement_override.trial_override_set":     TierSecurity3y,
-	"config.entitlement_override.trial_override_removed": TierSecurity3y,
-	"config.entitlement_override.trial_override_expired": TierSecurity3y,
-	// B-5: quota add-on overrides (rev 0.34)
-	"config.entitlement.quota_addon_set":     TierSecurity3y,
-	"config.entitlement.quota_addon_removed": TierSecurity3y,
-	"billing.adjustment.issued":              TierSecurity3y,
-	"billing.refund.issued":                  TierSecurity3y,
-	"billing.token_addon.granted":            TierSecurity3y,
-	"billing.token_addon.adjusted":           TierSecurity3y,
-	"billing.token_addon.revoked":            TierSecurity3y,
-	"billing.token_addon.expired":            TierSecurity3y,
-	// A-9(b): collection pause and suspension invoice disposition (BL-OQ-25; rev 0.35)
-	"billing.collection.paused":              TierSecurity3y,
-	"billing.invoice.suspension_disposition": TierSecurity3y,
-	// A-10(c): provider certification review (BL-OQ-26; rev 0.35)
-	"billing.provider.certification_reviewed": TierSecurity3y,
-	"commercial.cross_tenant_job.ran":         TierSecurity3y,
-	"legal.terms.accepted":                    TierCompliance7y,
+	"billing.adjustment.issued":                     TierSecurity3y,
+	"billing.refund.issued":                         TierSecurity3y,
+	"billing.token_addon.granted":                   TierSecurity3y,
+	"billing.token_addon.adjusted":                  TierSecurity3y,
+	"billing.token_addon.revoked":                   TierSecurity3y,
+	"billing.token_addon.expired":                   TierSecurity3y,
+	"commercial.cross_tenant_job.ran":               TierSecurity3y,
+	"legal.terms.accepted":                          TierCompliance7y,
+	"billing.conversion.stub":                       TierSecurity3y,
+	"billing.conversion.reverted":                   TierSecurity3y,
+	"billing.saga.resolved":                         TierSecurity3y,
+	"billing.collection.paused":                     TierSecurity3y,
+	"billing.invoice.suspension_disposition":        TierSecurity3y,
+	"billing.price_book.changed":                    TierSecurity3y,
+	"billing.provider.certified":                    TierSecurity3y,
+	"billing.provider.certification_revoked":        TierSecurity3y,
+	"billing.provider.certification_reviewed":       TierSecurity3y,
+	"config.audit_delivery.requeued":                TierCompliance7y,
+	"config.audit_delivery.discarded":               TierCompliance7y,
+	"config.audit_delivery.resolved":                TierCompliance7y,
+	"config.audit_delivery.purged":                  TierCompliance7y,
+	"config.group_mapping.purged":                   TierSecurity3y,
 }
 
 func TestTaxonomy_EveryLLDBusRowMaps_ALD3(t *testing.T) {
@@ -125,8 +127,8 @@ func TestTaxonomy_EveryLLDBusRowMaps_ALD3(t *testing.T) {
 			t.Errorf("%s/%s → (%s,%s,%v), want (%s,%s)", row.topic, row.sourceType, et, tier, known, row.entryType, row.tier)
 		}
 	}
-	if got := len(BusMappings()); got != len(lldTable)+busAliasCount+payloadDispatchedBusCount {
-		t.Errorf("code has %d bus rows, LLD §7.1 has %d (+%d D-7 aliases, +%d payload-dispatched)", got, len(lldTable), busAliasCount, payloadDispatchedBusCount)
+	if got := len(BusMappings()); got != len(lldTable)+busAliasCount {
+		t.Errorf("code has %d bus rows, LLD §7.1 has %d (+%d D-7 aliases)", got, len(lldTable), busAliasCount)
 	}
 }
 
@@ -154,6 +156,9 @@ func TestTaxonomy_DirectWriteRowsExact_D6(t *testing.T) {
 // a bus row or is a direct-write row, and has a tier.
 func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 	reached := map[string]bool{}
+	for _, et := range PayloadRefinedEntryTypes() {
+		reached[et] = true
+	}
 	for _, m := range BusMappings() {
 		reached[m.EntryType] = true
 		if _, ok := TierFor(m.EntryType); !ok {
@@ -167,12 +172,12 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 		if tier != TierCompliance7y && tier != TierSecurity3y && tier != TierAccess90d {
 			t.Errorf("%s has invalid tier %q", et, tier)
 		}
-		if !reached[et] && !IsDirectWriteEntryType(et) && !IsPayloadDispatchedType(et) {
-			t.Errorf("%s is neither reachable from a topic nor direct-write nor payload-dispatched", et)
+		if !reached[et] && !IsDirectWriteEntryType(et) {
+			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 98 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 98 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 104 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 104 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 
@@ -257,36 +262,60 @@ func TestTaxonomy_TermsAcceptedProducerRestricted(t *testing.T) {
 	if DirectWriteProducerAllowed(et, "iam-org-membership") {
 		t.Error("DirectWriteProducers must return a copy")
 	}
+	restricted := map[string]bool{et: true, "config.group_mapping.purged": true}
 	for e := range EntryTypes() {
-		if e != et && DirectWriteProducers(e) != nil {
+		if !restricted[e] && DirectWriteProducers(e) != nil {
 			t.Errorf("%s unexpectedly producer-restricted", e)
 		}
-		if e != et && !DirectWriteProducerAllowed(e, "anything") {
+		if !restricted[e] && !DirectWriteProducerAllowed(e, "anything") {
 			t.Errorf("%s must keep the D-6 default", e)
 		}
 	}
 }
 
-// TestTaxonomy_BillingRefundPayloadDispatched verifies that
-// billing.token_addon.refunded (C-2) is correctly registered as a
-// payload-dispatched bus entry type, not a direct-write type, and that
-// ClassifyBus still returns the base purchase mapping for the wire event.
-func TestTaxonomy_BillingRefundPayloadDispatched(t *testing.T) {
-	const et = "billing.token_addon.refunded"
-	tier, ok := TierFor(et)
-	if !ok || tier != TierSecurity3y {
-		t.Fatalf("%s: tier=%s known=%v, want security_3y/true", et, tier, ok)
+// rev 0.34 (PA-OQ-19): config.group_mapping.purged is a security_3y
+// direct-write type only Group Mapping may write.
+func TestTaxonomy_GroupMappingPurgedProducerRestricted(t *testing.T) {
+	const et = "config.group_mapping.purged"
+	if tier, ok := TierFor(et); !ok || tier != TierSecurity3y || !IsDirectWriteEntryType(et) {
+		t.Fatalf("%s: tier=%s known=%v direct=%v", et, tier, ok, IsDirectWriteEntryType(et))
 	}
-	if IsDirectWriteEntryType(et) {
-		t.Error("billing.token_addon.refunded must not be direct-write")
+	if got := DirectWriteProducers(et); len(got) != 1 || got[0] != "iam-group-mapping" {
+		t.Errorf("producers = %v, want [iam-group-mapping]", got)
 	}
-	if !IsPayloadDispatchedType(et) {
-		t.Error("billing.token_addon.refunded must be payload-dispatched")
+	if !DirectWriteProducerAllowed(et, "iam-group-mapping") {
+		t.Error("iam-group-mapping must be allowed")
 	}
-	// ClassifyBus returns the base mapping (purchased); reclassification to
-	// refunded happens in BuildBusEntry by inspecting data.reason.
-	got, _, _ := ClassifyBus(TopicBilling, "TenantQuotaAddOnChanged")
-	if got == et {
-		t.Error("ClassifyBus must not return billing.token_addon.refunded directly")
+	for _, src := range []string{"iam-org-membership", "group-mapping", "", "iam-realm-provisioner"} {
+		if DirectWriteProducerAllowed(et, src) {
+			t.Errorf("%q must not be allowed to write %s", src, et)
+		}
+	}
+}
+
+// BL-OQ-23: Billing's TenantQuotaAddOnChanged is classified by data.reason.
+func TestTaxonomy_TokenAddOnReasonRefinement(t *testing.T) {
+	cases := map[string]struct {
+		payload map[string]any
+		want    string
+	}{
+		"purchase":       {map[string]any{"reason": "purchase"}, "billing.token_addon.purchased"},
+		"refund":         {map[string]any{"reason": "refund"}, "billing.token_addon.refunded"},
+		"missing_reason": {map[string]any{}, "billing.token_addon.purchased"},
+		"new_reason":     {map[string]any{"reason": "something_new"}, "billing.token_addon.purchased"},
+		"nil_payload":    {nil, "billing.token_addon.purchased"},
+	}
+	for name, c := range cases {
+		et, tier, known := ClassifyBusPayload(TopicBilling, "TenantQuotaAddOnChanged", c.payload)
+		if !known || et != c.want || tier != TierSecurity3y {
+			t.Errorf("%s → (%s,%s,%v), want (%s,security_3y,true)", name, et, tier, known, c.want)
+		}
+	}
+	// Only Billing's event is refined: the same field on another type is ignored.
+	if et, _, _ := ClassifyBusPayload(TopicBilling, "TenantPlanChanged", map[string]any{"reason": "refund"}); et != "tenant.plan_changed" {
+		t.Errorf("TenantPlanChanged refined to %s", et)
+	}
+	if IsDirectWriteEntryType("billing.token_addon.refunded") {
+		t.Error("billing.token_addon.refunded is bus-sourced, not direct-write (D-6)")
 	}
 }
