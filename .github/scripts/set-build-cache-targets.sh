@@ -16,14 +16,14 @@ set -euo pipefail
 if [ "${CAN_PUSH}" = 'true' ]; then
   {
     echo 'to<<EOF'
-    echo 'type=gha,mode=max'
+    echo 'type=gha,mode=max,ignore-error=true'
     echo "type=registry,ref=${REGISTRY_REF},mode=max"
     echo 'EOF'
   } >> "$GITHUB_OUTPUT"
 else
   {
     echo 'to<<EOF'
-    echo 'type=gha,mode=max'
+    echo 'type=gha,mode=max,ignore-error=true'
     echo 'EOF'
   } >> "$GITHUB_OUTPUT"
 fi

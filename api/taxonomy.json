@@ -62,7 +62,19 @@
       "producers": []
     },
     {
+      "entry_type": "billing.invoice.suspension_disposition",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": []
+    },
+    {
       "entry_type": "billing.price_book.changed",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": []
+    },
+    {
+      "entry_type": "billing.provider.certification_reviewed",
       "tier": "security_3y",
       "direct_write": true,
       "producers": []

@@ -182,13 +182,15 @@ var entryTypes = map[string]taxonomyEntry{
 	"commercial.cross_tenant_job.ran": {tier: TierSecurity3y, directWrite: true},
 	// Billing operator actions (BL-OQ-10, rev 0.34). The price-book and
 	// provider-certification types carry the platform_tenant sentinel.
-	"billing.conversion.stub":                {tier: TierSecurity3y, directWrite: true},
-	"billing.conversion.reverted":            {tier: TierSecurity3y, directWrite: true},
-	"billing.saga.resolved":                  {tier: TierSecurity3y, directWrite: true},
-	"billing.collection.paused":              {tier: TierSecurity3y, directWrite: true},
-	"billing.price_book.changed":             {tier: TierSecurity3y, directWrite: true},
-	"billing.provider.certified":             {tier: TierSecurity3y, directWrite: true},
-	"billing.provider.certification_revoked": {tier: TierSecurity3y, directWrite: true},
+	"billing.conversion.stub":                 {tier: TierSecurity3y, directWrite: true},
+	"billing.conversion.reverted":             {tier: TierSecurity3y, directWrite: true},
+	"billing.saga.resolved":                   {tier: TierSecurity3y, directWrite: true},
+	"billing.collection.paused":               {tier: TierSecurity3y, directWrite: true},
+	"billing.invoice.suspension_disposition":  {tier: TierSecurity3y, directWrite: true}, // A-9(b)/BL-OQ-25: B-O16 operator charges or voids invoices held during a suspension
+	"billing.price_book.changed":              {tier: TierSecurity3y, directWrite: true},
+	"billing.provider.certified":              {tier: TierSecurity3y, directWrite: true},
+	"billing.provider.certification_revoked":  {tier: TierSecurity3y, directWrite: true},
+	"billing.provider.certification_reviewed": {tier: TierSecurity3y, directWrite: true}, // A-10(c)/BL-OQ-26: B-O17 PCI reviewer approves or rejects a certification run
 	// platform-audit's parked-row lifecycle: an operator re-queues, discards
 	// or resolves a producer's parked audit record, and the library purges a
 	// disposed row after its retention (PA-OQ-14/PA-OQ-15, rev 0.34). A
