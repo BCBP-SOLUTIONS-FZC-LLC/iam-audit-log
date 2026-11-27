@@ -76,7 +76,7 @@ func (r *ArchiveRepository) Reopen(ctx context.Context, partition string) (int64
 
 // States implements port.ArchiveRepository.
 func (r *ArchiveRepository) States(ctx context.Context, partition string) (map[domain.RetentionTier]port.ArchiveTierState, error) {
-	out := map[domain.RetentionTier]port.ArchiveTierState{}
+	out := make(map[domain.RetentionTier]port.ArchiveTierState)
 	err := withPool(ctx, r.pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT retention_tier::text, status::text, coalesce(sha256_manifest, '')
 FROM audit_event_archive_state WHERE partition_name = $1`, partition)
