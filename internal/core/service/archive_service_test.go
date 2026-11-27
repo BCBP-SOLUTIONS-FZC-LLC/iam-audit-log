@@ -91,11 +91,11 @@ type finishCall struct {
 func newFakeArchRepo() *fakeArchRepo {
 	return &fakeArchRepo{
 		partitions: []string{aPart},
-		states:     map[domain.RetentionTier]port.ArchiveTierState{},
-		rows:       map[domain.RetentionTier][]domain.AuditEntry{},
+		states:     make(map[domain.RetentionTier]port.ArchiveTierState),
+		rows:       make(map[domain.RetentionTier][]domain.AuditEntry),
 		nextParts:  map[string]int{},
-		current:    map[domain.RetentionTier][]domain.ArchiveObject{},
-		failed:     map[domain.RetentionTier]string{},
+		current:    make(map[domain.RetentionTier][]domain.ArchiveObject),
+		failed:     make(map[domain.RetentionTier]string),
 		drops:      []string{domain.DropDropped},
 	}
 }
@@ -115,7 +115,7 @@ func (f *fakeArchRepo) Reopen(_ context.Context, p string) (int64, error) {
 
 func (f *fakeArchRepo) States(context.Context, string) (map[domain.RetentionTier]port.ArchiveTierState, error) {
 	f.stateCalls++
-	out := map[domain.RetentionTier]port.ArchiveTierState{}
+	out := make(map[domain.RetentionTier]port.ArchiveTierState)
 	for k, v := range f.states {
 		out[k] = v
 	}
@@ -301,7 +301,7 @@ type fakeArchMetrics struct {
 }
 
 func newFakeArchMetrics() *fakeArchMetrics {
-	return &fakeArchMetrics{archived: map[string]int{}, pruned: map[domain.RetentionTier]int{}, stalled: -1}
+	return &fakeArchMetrics{archived: map[string]int{}, pruned: make(map[domain.RetentionTier]int), stalled: -1}
 }
 
 func (m *fakeArchMetrics) PartitionArchived(tier domain.RetentionTier, result string) {

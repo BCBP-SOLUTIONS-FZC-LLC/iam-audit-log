@@ -227,7 +227,7 @@ iam-audit-log/
 
 | Library | Version | Purpose | Confinement rule (CI) |
 |---|---|---|---|
-| `platform-gincommon/v2` | v2.6.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
+| `platform-gincommon/v2` | v2.7.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
 | `platform-pgcommon/v2` | v2.0.2 | pgx/v5 pools, `ConfigFromEnv`, GUC injection, transactions, error classification, migrations | **Every DB connection, config value and operation goes through pgcommon only** (gap 44, `arch-lint.sh`) |
 | `platform-events/v2` | v2.3.0 | SQS consumer, envelope, `config.LoadSQS`, dedup | **Events, SQS config and dedup go through platform-events only**, with no publisher or outbox APIs (gap 45, `check-forbidden-events-bypass.sh`, `check-outbox-access.sh`) |
 

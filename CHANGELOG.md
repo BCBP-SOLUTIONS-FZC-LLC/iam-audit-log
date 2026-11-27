@@ -4,6 +4,13 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed (2026-11-27 — dependency updates)
+
+- `platform-gincommon/v2` v2.6.0 → v2.7.0 (additive: `commercial` added to the registry's `domain` values; no change for this service). `platform-events/v2` v2.3.0 and `platform-pgcommon/v2` v2.0.2 are already the latest releases.
+- AWS SDK v2 patch/minor updates: core v1.48.1, `config` v1.33.22, `credentials` v1.21.4, `glue` v1.177.1, `s3` v1.116.1, `sns` v1.48.1, `sqs` v1.53.1, `smithy-go` v1.28.11; `jackc/puddle/v2` v2.2.4.
+- Tooling: `golangci-lint` v2.14.0 → v2.15.0. Its `exhaustive` linter (v0.15) renames the `map` check to `mapliteral` (`.golangci.yml` updated) and no longer skips empty map literals, so seven empty `RetentionTier`-keyed accumulator maps now use `make(...)`. No behaviour change.
+- Go stays on 1.26.11 (the latest 1.26 patch); Go 1.27 is a separate upgrade.
+
 ### Added (2026-11-24 — Billing operator audit types, BL-OQ-25/BL-OQ-26)
 
 - **New direct-write entry type `billing.invoice.suspension_disposition`** (`security_3y`, AL-5). Written by Billing operator route B-O16 when charging or voiding invoices held during a suspension (A-9b/BL-OQ-25).
