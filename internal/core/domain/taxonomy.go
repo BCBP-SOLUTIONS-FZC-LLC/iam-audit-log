@@ -367,7 +367,7 @@ func ClassifyBusPayload(topic, sourceEventType string, payload map[string]any) (
 	if !ok {
 		return entryType, tier, known
 	}
-	if v, ok := payload[r.field].(string); ok && v != "" {
+	if v := str(payload, r.field); v != "" { // trimmed, as BuildBusEntry's former check was (AU-3)
 		if et, ok := r.byVal[v]; ok {
 			return et, entryTypes[et].tier, true
 		}

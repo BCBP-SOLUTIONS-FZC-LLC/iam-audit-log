@@ -4,6 +4,12 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed (2026-11-27 — Billing compatibility hand-off AU-1, AU-3, AU-4; LLD rev 0.38)
+
+- **Automated Commercial bus events are recorded as `{service_account, …00c1}` (D-30, AU-1).** An envelope whose actor is the commercial-system sentinel `00000000-0000-0000-0000-0000000000c1` (or the literal `commercial-system`) was stored as `{iam_system, …00a1}` when it carried `ip_address: "system"`. It now gets the actor LLD §10.3 and AL-5 use for the same producer; the ip is still stored as NULL. IAM cron envelopes are unchanged.
+- **AU-3:** the add-on refund classification lives only in the taxonomy's `payloadRefinements`; the duplicate check in `BuildBusEntry` is removed. No behaviour change.
+- **AU-4 (docs):** LLD rev 0.38 row; Billing's `source_event_type` values corrected in §7.1 (`ConversionStubbed`, `CollectionPauseChanged`, `HeldInvoiceDisposed`, `ProviderCertificationSubmitted`, `ReconciliationRunFinished`; stored verbatim, no wire effect); "seven" → "nine" Billing BL-OQ-10-family types in §18.2; Billing's target types and the metadata of the two new types recorded.
+
 ### Changed (2026-11-27 — dependency updates)
 
 - `platform-gincommon/v2` v2.6.0 → v2.7.0 (additive: `commercial` added to the registry's `domain` values; no change for this service). `platform-events/v2` v2.3.0 and `platform-pgcommon/v2` v2.0.2 are already the latest releases.
@@ -14,9 +20,9 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 ### Added (2026-11-24 — Billing operator audit types, BL-OQ-25/BL-OQ-26)
 
 - **New direct-write entry type `billing.invoice.suspension_disposition`** (`security_3y`, AL-5). Written by Billing operator route B-O16 when charging or voiding invoices held during a suspension (A-9b/BL-OQ-25).
-- **New direct-write entry type `billing.collection.paused`** (`security_3y`, AL-5). Written by Billing when automatic payment retries are paused; open JSONB metadata accepts any fields including `paused` (A-9b/BL-OQ-25).
+- `billing.collection.paused` (direct-write since LLD rev 0.34) accepts B-O10's new `paused` metadata field unchanged: metadata is open JSON (A-9b/BL-OQ-25).
 - **New direct-write entry type `billing.provider.certification_reviewed`** (`security_3y`, AL-5). Written by Billing when a PCI reviewer approves or rejects a provider certification run via B-O17 (A-10c/BL-OQ-26).
-- Vocabulary 102 → 104 (after merging main at 102). `api/taxonomy.json` regenerated. LLD rev 0.35, §7.1 and §25 updated.
+- Vocabulary 102 → 104 (after merging main at 102). `api/taxonomy.json` regenerated. LLD §7.1 and §25 updated; recorded as LLD rev 0.38 (it was cited as rev 0.35, which is the Group Mapping revision).
 
 ### Added (2026-11-19 — token add-on refund, Billing BL-OQ-23)
 

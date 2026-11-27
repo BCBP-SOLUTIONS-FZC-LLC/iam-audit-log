@@ -4,7 +4,7 @@ The Audit Log Service is the **compliance system of record** for the Tender Mana
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`
 **Module:** Go 1.26.11 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
-**Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.34** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, and the platform-audit open items D-25..D-28). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-29) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
+**Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.38** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, and the platform-audit open items D-25..D-28). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-30) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
 
 **Status:** **v0.2.0** released 2026-11-18 (MINOR: `config.plan.trial_profile.updated`, taxonomy 101; Catalog CAT-I2 port 8081). `v0.1.1` (2026-11-16) was the first published release; `v0.1.0` is a tag with no published release. Signed image and chart; not yet deployed: the release deploy gate is opt-in, D-29. Shared libraries: platform-gincommon/v2 v2.6.0, platform-events/v2 v2.3.0, platform-pgcommon/v2 v2.0.2; merged test coverage **96.5%** (gate 95%); deployment prerequisites outside this repo (Terraform roles, Istio, the KMS key ARN, the Object Lock bucket) are tracked in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
 ---
@@ -179,7 +179,7 @@ iam-audit-log/
 ├── api/asyncapi.yaml                  # 12 consumed channels, receive-only
 ├── docs/
 │   ├── lld/                           # The spec: §17 error taxonomy, §16 open questions, §22 decisions
-│   ├── implementation/                # BUILD_PLAN.md (phases, D-1..D-29, gaps), RELEASE_CHECKLIST.md
+│   ├── implementation/                # BUILD_PLAN.md (phases, D-1..D-30, gaps), RELEASE_CHECKLIST.md
 │   ├── architecture/                  # Mermaid diagrams
 │   ├── swagger/                       # Generated REST contract (make swag)
 │   ├── observability/                 # Observability standard here, generated metric inventory, migration, per-alert runbooks
@@ -860,7 +860,7 @@ Hot-path writes (AL-5/AL-6 and bus ingest) depend on **Postgres only**.
 | **Realm Provisioner** | AL-5 | `config.idp.changed`, `legal.terms.accepted` |
 | **Operator tooling** | AL-5 | `security.cross_tenant_access` |
 | **Commercial Entitlements** (ns `commercial`, SPIFFE `cluster.local/ns/commercial/sa/commercial-entitlements`) | AL-5 | `config.entitlement_override.set/removed/expired`; `billing.token_addon.granted/adjusted/revoked/expired` (IAM-8/IAM-11, CD-55) |
-| **Commercial Billing** (ns `billing`, SPIFFE `cluster.local/ns/billing/sa/commercial-billing`) | AL-5 | `billing.adjustment.issued`, `billing.refund.issued`, the seven BL-OQ-10 `billing.*` types |
+| **Commercial Billing** (ns `billing`, SPIFFE `cluster.local/ns/billing/sa/commercial-billing`) | AL-5 | `billing.adjustment.issued`, `billing.refund.issued`, the nine BL-OQ-10-family `billing.*` types (incl. `billing.invoice.suspension_disposition`, `billing.provider.certification_reviewed`) |
 | **Platform cross-tenant jobs** | AL-5 | `commercial.cross_tenant_job.ran` (platform_tenant sentinel) |
 | **Product UI (via gateway)** | AL-1..AL-4 | The tenant admin's "View audit log" and exports |
 | **Compliance / verification services** | AL-7 | Provenance reads beyond the plan window |
@@ -919,7 +919,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, extending the taxo
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Detailed architecture narrative |
 | [`docs/architecture/`](docs/architecture/README.md) | Mermaid diagrams |
 | [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | The LLD: §5 API, §7 events, §11 observability, §17 error taxonomy, §22 decisions |
-| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-29, gaps |
+| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-30, gaps |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo |
 | [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented here, metric inventory, migration, per-alert runbooks |

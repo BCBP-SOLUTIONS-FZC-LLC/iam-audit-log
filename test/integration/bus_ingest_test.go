@@ -20,6 +20,7 @@ import (
 	glueadapter "github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/adapter/outbound/glue"
 	pgadapter "github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/adapter/outbound/postgres"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/config"
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/domain"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/service"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/test/dbseed"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/test/fixtures"
@@ -174,13 +175,19 @@ func TestBus_WorkflowWireAlias_D7(t *testing.T) {
 	assert.Contains(t, r.Meta, `"_actor_unattributed": true`, "D-8 rule 4")
 }
 
-// §4.2: a plan-carrying billing event updates tenant_plan_window.
+// §4.2: a plan-carrying billing event updates tenant_plan_window. D-30: an
+// automated Billing event (commercial-system sentinel, ip "system") is
+// recorded as {service_account, …00c1}, not iam_system.
 func TestBus_PlanProjection(t *testing.T) {
 	s := newBusStack(t, "billing-audit-q")
 	id := uuid.NewString()
 	s.env.publish(t, "billing-events", rawEnvelope(t, map[string]any{"id": id, "type": "TenantPlanChanged", "source": "commercial-billing", // CD-17
+		"actor": domain.CommercialSystemActorID, "ip_address": "system", "user_agent": "commercial-billing/webhook",
 		"data": map[string]any{"plan": "enterprise"}}))
-	s.waitRow(t, id)
+	r := s.waitRow(t, id)
+	assert.Equal(t, "service_account", r.ActorType, "D-30")
+	require.NotNil(t, r.ActorID)
+	assert.Equal(t, domain.CommercialSystemActorID, *r.ActorID, "D-30")
 	var plan string
 	eventually(t, 10*time.Second, func() bool {
 		return s.seed.QueryRow(context.Background(), `SELECT plan_code FROM tenant_plan_window WHERE tenant_id = $1`, tenantA).Scan(&plan) == nil

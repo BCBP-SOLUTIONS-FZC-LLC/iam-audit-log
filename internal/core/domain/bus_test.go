@@ -250,25 +250,25 @@ func TestBuildBusEntry_CommercialSources_CD17(t *testing.T) {
 			source:    CommercialSourceBilling,
 			topic:     TopicBilling,
 			typ:       "TenantPlanChanged",
-			actor:     IAMSystemActorID,
+			actor:     CommercialSystemActorID,
 			wantEntry: "tenant.plan_changed",
-			wantActor: ActorIAMSystem,
+			wantActor: ActorServiceAccount,
 		},
 		{
 			source:    CommercialSourceUsageMetering,
 			topic:     TopicUsage,
 			typ:       "TenantQuotaWarning",
-			actor:     IAMSystemActorID,
+			actor:     "commercial-system",
 			wantEntry: "usage.quota.warning",
-			wantActor: ActorIAMSystem,
+			wantActor: ActorServiceAccount,
 		},
 		{
 			source:    CommercialSourceEntitlements,
 			topic:     TopicEntitlement,
 			typ:       "TenantEntitlementsChanged",
-			actor:     IAMSystemActorID,
+			actor:     opID,
 			wantEntry: "entitlement.tenant_changed",
-			wantActor: ActorIAMSystem,
+			wantActor: ActorUser,
 		},
 	}
 	for _, tc := range cases {
@@ -298,6 +298,47 @@ func TestBuildBusEntry_CommercialSources_CD17(t *testing.T) {
 	}
 }
 
+// D-30 (LLD §10.3, D-25; Billing hand-off AU-1): a Commercial producer's
+// automated event carries the commercial-system sentinel (…00c1, or the
+// literal label sent before Billing LLD rev 0.65) with ip "system". It is
+// stored as {service_account, …00c1} with a NULL ip, the same actor AL-5
+// records for that producer; an IAM cron envelope stays iam_system.
+func TestBuildBusEntry_CommercialSystemActor_D30(t *testing.T) {
+	svc := ActorRef{Type: ActorServiceAccount, ID: CommercialSystemActorID}
+	sys := ActorRef{Type: ActorIAMSystem, ID: IAMSystemActorID}
+	cases := []struct {
+		name, topic, typ, actor, ip, ua string
+		want                            ActorRef
+	}{
+		{"billing sentinel", TopicBilling, "TenantPaymentPastDue", CommercialSystemActorID, "system", "commercial-billing/job:dunning", svc},
+		{"billing sentinel upper case", TopicBilling, "TenantPaymentPastDue", strings.ToUpper(CommercialSystemActorID), "system", "commercial-billing/webhook", svc},
+		{"billing legacy label", TopicBilling, "TenantPaymentPastDue", "commercial-system", "system", "commercial-billing/webhook", svc},
+		{"sentinel without cron ip", TopicUsage, "TenantQuotaWarning", CommercialSystemActorID, "", "", svc},
+		{"IAM cron label", TopicDelegation, "DelegationEnded", "iam-system", "system", "iam-delegation/delegation-expiry-cron", sys},
+		{"IAM cron sentinel", TopicTenant, "TenantSuspended", IAMSystemActorID, "system", "iam-realm-provisioner/job", sys},
+	}
+	for _, tc := range cases {
+		b := ev(tc.topic, tc.typ, tc.actor, `{}`)
+		b.IPAddress, b.UserAgent = tc.ip, tc.ua
+		e, known, err := BuildBusEntry(b, 8192, t0)
+		if err != nil || !known {
+			t.Fatalf("%s: known=%v err=%v", tc.name, known, err)
+		}
+		if e.Actor != tc.want {
+			t.Errorf("%s: actor = %+v, want %+v", tc.name, e.Actor, tc.want)
+		}
+		if err := e.Actor.Validate(); err != nil {
+			t.Errorf("%s: actor invalid: %v", tc.name, err)
+		}
+		if e.IPAddress != "" || e.UserAgent != tc.ua {
+			t.Errorf("%s: ip must be NULL and user_agent kept: %q %q", tc.name, e.IPAddress, e.UserAgent)
+		}
+		if _, got := meta(t, e)[MarkerActorUnattributed]; got {
+			t.Errorf("%s: a recognized system actor is not unattributed", tc.name)
+		}
+	}
+}
+
 // BL-OQ-23: Billing's add-on refund (reason "refund", negative delta) is
 // stored as billing.token_addon.refunded with action "refunded"; a purchase
 // stays billing.token_addon.purchased.
@@ -316,6 +357,11 @@ func TestBuildBusEntry_TokenAddOnRefund_BLOQ23(t *testing.T) {
 	}
 	if m := meta(t, e); m["purchase_ref"] != "0193a8f0-1c2d-7e3f-9a4b-5c6d7e8f9a0b" {
 		t.Errorf("metadata lost purchase_ref: %v", m)
+	}
+
+	padded := ev(TopicBilling, "TenantQuotaAddOnChanged", uid, `{"tenant_id":"`+tA+`","reason":" refund "}`)
+	if e, _, _ = BuildBusEntry(padded, 8192, t0); e.EntryType != "billing.token_addon.refunded" {
+		t.Errorf("a padded reason must still classify as a refund (AU-3), got %s", e.EntryType)
 	}
 
 	purchase := ev(TopicBilling, "TenantQuotaAddOnChanged", uid,
