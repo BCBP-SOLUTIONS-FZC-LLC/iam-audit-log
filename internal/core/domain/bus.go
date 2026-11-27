@@ -36,6 +36,12 @@ const NilUUID = "00000000-0000-0000-0000-000000000000"
 // when its caller was iam-system.
 var systemActors = map[string]bool{"iam-system": true, IAMSystemActorID: true, NilUUID: true}
 
+// commercialSystemActors are the commercial-system spellings (CD-19): the
+// …00c1 sentinel, and the literal label Billing sent before its LLD rev 0.65.
+// A non-IAM producer's automated action is {service_account, …00c1}, never
+// iam_system (LLD §10.3, D-25), on the bus as on AL-5.
+var commercialSystemActors = map[string]bool{"commercial-system": true, CommercialSystemActorID: true}
+
 // Metadata markers added by BuildBusEntry.
 const (
 	MarkerActorUnattributed = "_actor_unattributed"
@@ -61,13 +67,6 @@ func BuildBusEntry(ev BusEvent, maxMetadataBytes int, now time.Time) (entry Audi
 	payload, isObject := decodeObject(ev.Payload)
 	entryType, tier, known := ClassifyBusPayload(ev.Topic, ev.Type, payload)
 	markers := map[string]any{}
-
-	// C-2: reason-based dispatch for TenantQuotaAddOnChanged. The bus mapping
-	// defaults to billing.token_addon.purchased; a reason:"refund" payload
-	// routes to billing.token_addon.refunded (same retention tier).
-	if entryType == "billing.token_addon.purchased" && str(payload, "reason") == "refund" {
-		entryType = "billing.token_addon.refunded"
-	}
 
 	actor, ip := deriveActor(ev, payload, markers)
 	occurred := ev.Time.UTC()
@@ -98,7 +97,7 @@ func BuildBusEntry(ev BusEvent, maxMetadataBytes int, now time.Time) (entry Audi
 	}, known, nil
 }
 
-// deriveActor implements decision D-8 and returns the actor plus the ip to
+// deriveActor implements decisions D-8 and D-30 and returns the actor plus the ip to
 // store ("" → NULL).
 func deriveActor(ev BusEvent, payload, markers map[string]any) (actor ActorRef, ip string) {
 	ip = ev.IPAddress
@@ -126,6 +125,8 @@ func deriveActor(ev BusEvent, payload, markers map[string]any) (actor ActorRef, 
 
 	a := strings.TrimSpace(ev.Actor)
 	switch {
+	case commercialSystemActors[strings.ToLower(a)]: // rule 2a, D-30: before the cron rule
+		return ActorRef{Type: ActorServiceAccount, ID: CommercialSystemActorID}, ip
 	case cronOrigin || systemActors[strings.ToLower(a)]: // rule 2
 		return ActorRef{Type: ActorIAMSystem, ID: IAMSystemActorID}, ip
 	case IsUUID(a): // rule 3
