@@ -4,7 +4,7 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-11-27
+## [0.3.0] - 2026-11-28
 
 > **Versioning:** MINOR. Two new direct-write entry types (`billing.invoice.suspension_disposition`, `billing.provider.certification_reviewed`) and one new bus-derived type (`billing.token_addon.refunded`) take the vocabulary from 101 to 104; all are additive. Automated Commercial bus events are now attributed to `{service_account, …00c1}` instead of `{iam_system, …00a1}` (D-30); no rows exist under the old attribution because nothing has been deployed. Dependencies updated (platform-gincommon/v2 v2.7.0, AWS SDK v2). No route, schema, migration, queue or metric change. Producers on platform-audit should move their pinned Audit Log release to `v0.3.0` to pick up the new types.
 
