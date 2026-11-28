@@ -113,6 +113,7 @@ var lldDirectWrite = map[string]RetentionTier{
 	"billing.provider.certified":                    TierSecurity3y,
 	"billing.provider.certification_revoked":        TierSecurity3y,
 	"billing.provider.certification_reviewed":       TierSecurity3y,
+	"billing.trial_addon_cap.changed":               TierSecurity3y,
 	"config.audit_delivery.requeued":                TierCompliance7y,
 	"config.audit_delivery.discarded":               TierCompliance7y,
 	"config.audit_delivery.resolved":                TierCompliance7y,
@@ -176,8 +177,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 104 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 104 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 105 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 105 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 

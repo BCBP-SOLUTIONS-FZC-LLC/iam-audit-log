@@ -1016,7 +1016,7 @@ graph LR
         claude[".claude/CLAUDE.md + siblings\narchitecture · database-schema\napi-caching-events · request-flows · operations"]
         readme["README.md\ncapabilities · quick start · gates · docs index"]
         asyncapi_yaml["api/asyncapi.yaml\nreceive-only AsyncAPI (65 messages)"]
-        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.38"]
+        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.39"]
         plan["docs/implementation/\nBUILD_PLAN.md · RELEASE_CHECKLIST.md"]
         ops["docs/runbook.md · deploy/monitoring/"]
     end
@@ -1051,7 +1051,7 @@ graph LR
 | [`.claude/request-flows.md`](.claude/request-flows.md) | Ingest, query routing, export, archival/re-open, redaction |
 | [`.claude/operations.md`](.claude/operations.md) | Configuration, CronJobs, metrics and alerts, local dev, troubleshooting |
 | [`docs/architecture/README.md`](docs/architecture/README.md) | Standalone Mermaid diagram index (the 14 `.mmd` files embedded above) |
-| [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | Full LLD (rev 0.38): §16 open questions, §17 error taxonomy, §22 decision register, §25 name inventory |
+| [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | Full LLD (rev 0.39): §16 open questions, §17 error taxonomy, §22 decision register, §25 name inventory |
 | [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → enforcement → test map, decisions D-1..D-30, gaps 1–46 |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented, generated metric inventory, migration, per-alert runbooks |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo (Terraform role grant, bucket, namespace, CronJob alerting) |

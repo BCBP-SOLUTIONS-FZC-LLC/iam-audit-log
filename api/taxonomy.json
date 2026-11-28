@@ -140,6 +140,12 @@
       "producers": []
     },
     {
+      "entry_type": "billing.trial_addon_cap.changed",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": []
+    },
+    {
       "entry_type": "commercial.cross_tenant_job.ran",
       "tier": "security_3y",
       "direct_write": true,

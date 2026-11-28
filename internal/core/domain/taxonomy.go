@@ -191,6 +191,7 @@ var entryTypes = map[string]taxonomyEntry{
 	"billing.provider.certified":              {tier: TierSecurity3y, directWrite: true},
 	"billing.provider.certification_revoked":  {tier: TierSecurity3y, directWrite: true},
 	"billing.provider.certification_reviewed": {tier: TierSecurity3y, directWrite: true}, // A-10(c)/BL-OQ-26: B-O17 PCI reviewer approves or rejects a certification run
+	"billing.trial_addon_cap.changed":         {tier: TierSecurity3y, directWrite: true}, // BL-OQ-31 AL-1: B-O18 operator overrides a trial tenant's token add-on cap
 	// platform-audit's parked-row lifecycle: an operator re-queues, discards
 	// or resolves a producer's parked audit record, and the library purges a
 	// disposed row after its retention (PA-OQ-14/PA-OQ-15, rev 0.34). A
