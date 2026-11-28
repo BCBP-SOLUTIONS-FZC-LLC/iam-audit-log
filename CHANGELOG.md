@@ -4,6 +4,14 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+> **Versioning:** MINOR. One new direct-write entry type (`billing.trial_addon_cap.changed`, Billing B-O18, BL-OQ-31) takes the vocabulary from 104 to 105; it is additive. No route, schema, migration, queue, metric or mesh change. Billing should move its pinned Audit Log release to `v0.4.0` (re-vendor `api/taxonomy.json`) before turning on `FEATURE_TRIAL_CAP_OVERRIDE` in an environment where `v0.4.0` is deployed.
+
+### Decided (2026-11-29 — Commercial open items AL-3)
+
+- **D-31: no cross-tenant read for Billing's trial-cost report.** AL-7 stays `iam-system`-only and single-tenant. Billing keeps the trial cap-override history it needs for the BL-OQ-32 report in its own database, written in the same transaction as the cap change and its audit entry. No code change.
+
 ### Added (2026-11-29 — trial token add-on cap override, Billing BL-OQ-31 AL-1; LLD rev 0.39)
 
 - **New direct-write entry type `billing.trial_addon_cap.changed`** (`security_3y`, AL-5/AL-6, any producer). Written by Billing operator route B-O18 when a `platform_operator` overrides a trial tenant's token add-on cap (Commercial HLD v0.69 P-5). `source_event_type` `TrialAddonCapChanged`; target `{tenant, <tenant_id>}`; metadata `old_/new_max_packs`, `old_/new_max_amount_minor`, `reason`, `operator_id` (not validated: metadata is open JSON).
