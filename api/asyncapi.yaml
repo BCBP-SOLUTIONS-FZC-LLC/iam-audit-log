@@ -286,6 +286,100 @@ channels:
         $ref: '#/components/messages/tenderAuditTenderAccessGranted'
       tenderAuditTenderRestricted:
         $ref: '#/components/messages/tenderAuditTenderRestricted'
+      tenderAuditTenderAccessRevoked:
+        $ref: '#/components/messages/tenderAuditTenderAccessRevoked'
+      tenderAuditTenderDeliverableApproved:
+        $ref: '#/components/messages/tenderAuditTenderDeliverableApproved'
+      tenderAuditTenderSubmissionIssued:
+        $ref: '#/components/messages/tenderAuditTenderSubmissionIssued'
+      tenderAuditTenderSubmissionResponseReceived:
+        $ref: '#/components/messages/tenderAuditTenderSubmissionResponseReceived'
+      tenderAuditTenderDecisionRecorded:
+        $ref: '#/components/messages/tenderAuditTenderDecisionRecorded'
+      tenderAuditTenderGapAccepted:
+        $ref: '#/components/messages/tenderAuditTenderGapAccepted'
+      tenderAuditTenderSubmitted:
+        $ref: '#/components/messages/tenderAuditTenderSubmitted'
+      tenderAuditTenderContracted:
+        $ref: '#/components/messages/tenderAuditTenderContracted'
+      tenderAuditTenderPurged:
+        $ref: '#/components/messages/tenderAuditTenderPurged'
+      tenderAuditTenderDocumentPurged:
+        $ref: '#/components/messages/tenderAuditTenderDocumentPurged'
+      tenderAuditTenderDeliverableAbandoned:
+        $ref: '#/components/messages/tenderAuditTenderDeliverableAbandoned'
+      tenderAuditTenderReceived:
+        $ref: '#/components/messages/tenderAuditTenderReceived'
+      tenderAuditTenderAccepted:
+        $ref: '#/components/messages/tenderAuditTenderAccepted'
+      tenderAuditTenderClassified:
+        $ref: '#/components/messages/tenderAuditTenderClassified'
+      tenderAuditTenderActivated:
+        $ref: '#/components/messages/tenderAuditTenderActivated'
+      tenderAuditTenderHeld:
+        $ref: '#/components/messages/tenderAuditTenderHeld'
+      tenderAuditTenderResumed:
+        $ref: '#/components/messages/tenderAuditTenderResumed'
+      tenderAuditTenderRevisionStarted:
+        $ref: '#/components/messages/tenderAuditTenderRevisionStarted'
+      tenderAuditTenderRejected:
+        $ref: '#/components/messages/tenderAuditTenderRejected'
+      tenderAuditTenderDeclined:
+        $ref: '#/components/messages/tenderAuditTenderDeclined'
+      tenderAuditTenderWon:
+        $ref: '#/components/messages/tenderAuditTenderWon'
+      tenderAuditTenderLost:
+        $ref: '#/components/messages/tenderAuditTenderLost'
+      tenderAuditTenderLapsed:
+        $ref: '#/components/messages/tenderAuditTenderLapsed'
+      tenderAuditTenderWithdrawn:
+        $ref: '#/components/messages/tenderAuditTenderWithdrawn'
+      tenderAuditTenderDepartmentsChanged:
+        $ref: '#/components/messages/tenderAuditTenderDepartmentsChanged'
+      tenderAuditTenderDeadlineMoved:
+        $ref: '#/components/messages/tenderAuditTenderDeadlineMoved'
+      tenderAuditTenderDocumentVersionReceived:
+        $ref: '#/components/messages/tenderAuditTenderDocumentVersionReceived'
+      tenderAuditTenderDocumentClassified:
+        $ref: '#/components/messages/tenderAuditTenderDocumentClassified'
+      tenderAuditTenderDocumentRoleCorrected:
+        $ref: '#/components/messages/tenderAuditTenderDocumentRoleCorrected'
+      tenderAuditTenderDocumentDeleted:
+        $ref: '#/components/messages/tenderAuditTenderDocumentDeleted'
+      tenderAuditTenderDocumentRestored:
+        $ref: '#/components/messages/tenderAuditTenderDocumentRestored'
+      tenderAuditTenderDocumentQuarantined:
+        $ref: '#/components/messages/tenderAuditTenderDocumentQuarantined'
+      tenderAuditTenderAddendumReceived:
+        $ref: '#/components/messages/tenderAuditTenderAddendumReceived'
+      tenderAuditTenderSectionSubmitted:
+        $ref: '#/components/messages/tenderAuditTenderSectionSubmitted'
+      tenderAuditTenderSectionReviewed:
+        $ref: '#/components/messages/tenderAuditTenderSectionReviewed'
+      tenderAuditTenderSectionReturned:
+        $ref: '#/components/messages/tenderAuditTenderSectionReturned'
+      tenderAuditTenderGapRaised:
+        $ref: '#/components/messages/tenderAuditTenderGapRaised'
+      tenderAuditTenderGapResolved:
+        $ref: '#/components/messages/tenderAuditTenderGapResolved'
+      tenderAuditTenderClarificationIssued:
+        $ref: '#/components/messages/tenderAuditTenderClarificationIssued'
+      tenderAuditTenderClarificationAnswered:
+        $ref: '#/components/messages/tenderAuditTenderClarificationAnswered'
+      tenderAuditTenderRecommendationReady:
+        $ref: '#/components/messages/tenderAuditTenderRecommendationReady'
+      tenderAuditTenderGrantRequired:
+        $ref: '#/components/messages/tenderAuditTenderGrantRequired'
+      tenderAuditTenderStageStartFailed:
+        $ref: '#/components/messages/tenderAuditTenderStageStartFailed'
+      tenderAuditTenderDocumentIndexed:
+        $ref: '#/components/messages/tenderAuditTenderDocumentIndexed'
+      tenderAuditTenderKeyInformationExtracted:
+        $ref: '#/components/messages/tenderAuditTenderKeyInformationExtracted'
+      tenderAuditTenderKeyInformationReExtracted:
+        $ref: '#/components/messages/tenderAuditTenderKeyInformationReExtracted'
+      tenderAuditTenderDeadlineApproaching:
+        $ref: '#/components/messages/tenderAuditTenderDeadlineApproaching'
   billingAudit:
     address: billing-audit-q
     title: billing.events → billing-audit-q
@@ -497,6 +591,53 @@ operations:
     - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderSectionApproved'
     - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderAccessGranted'
     - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderRestricted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderAccessRevoked'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDeliverableApproved'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderSubmissionIssued'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderSubmissionResponseReceived'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDecisionRecorded'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderGapAccepted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderSubmitted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderContracted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderPurged'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentPurged'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDeliverableAbandoned'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderReceived'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderAccepted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderClassified'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderActivated'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderHeld'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderResumed'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderRevisionStarted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderRejected'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDeclined'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderWon'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderLost'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderLapsed'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderWithdrawn'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDepartmentsChanged'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDeadlineMoved'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentVersionReceived'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentClassified'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentRoleCorrected'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentDeleted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentRestored'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentQuarantined'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderAddendumReceived'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderSectionSubmitted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderSectionReviewed'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderSectionReturned'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderGapRaised'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderGapResolved'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderClarificationIssued'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderClarificationAnswered'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderRecommendationReady'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderGrantRequired'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderStageStartFailed'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDocumentIndexed'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderKeyInformationExtracted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderKeyInformationReExtracted'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDeadlineApproaching'
   receiveBillingAudit:
     action: receive
     channel:
@@ -1214,6 +1355,664 @@ components:
       x-audit-topic: tender.events
       x-audit-entry-type: tender.restricted
       x-audit-retention-tier: compliance_7y
+    tenderAuditTenderAccessRevoked:
+      x-lifecycle:
+        status: active
+      name: TenderAccessRevoked
+      title: TenderAccessRevoked
+      summary: TenderAccessRevoked on tender.events → entry_type tender.access.revoked (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderAccessRevokedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.access.revoked
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderDeliverableApproved:
+      x-lifecycle:
+        status: active
+      name: TenderDeliverableApproved
+      title: TenderDeliverableApproved
+      summary: TenderDeliverableApproved on tender.events → entry_type tender.deliverable.approved (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDeliverableApprovedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.deliverable.approved
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderSubmissionIssued:
+      x-lifecycle:
+        status: active
+      name: TenderSubmissionIssued
+      title: TenderSubmissionIssued
+      summary: TenderSubmissionIssued on tender.events → entry_type tender.submission.issued (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderSubmissionIssuedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.submission.issued
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderSubmissionResponseReceived:
+      x-lifecycle:
+        status: active
+      name: TenderSubmissionResponseReceived
+      title: TenderSubmissionResponseReceived
+      summary: TenderSubmissionResponseReceived on tender.events → entry_type tender.submission.response_received (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderSubmissionResponseReceivedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.submission.response_received
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderDecisionRecorded:
+      x-lifecycle:
+        status: active
+      name: TenderDecisionRecorded
+      title: TenderDecisionRecorded
+      summary: TenderDecisionRecorded on tender.events → entry_type tender.decision.recorded (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDecisionRecordedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.decision.recorded
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderGapAccepted:
+      x-lifecycle:
+        status: active
+      name: TenderGapAccepted
+      title: TenderGapAccepted
+      summary: TenderGapAccepted on tender.events → entry_type tender.gap.accepted (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderGapAcceptedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.gap.accepted
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderSubmitted:
+      x-lifecycle:
+        status: active
+      name: TenderSubmitted
+      title: TenderSubmitted
+      summary: TenderSubmitted on tender.events → entry_type tender.submitted (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderSubmittedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.submitted
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderContracted:
+      x-lifecycle:
+        status: active
+      name: TenderContracted
+      title: TenderContracted
+      summary: TenderContracted on tender.events → entry_type tender.contracted (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderContractedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.contracted
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderPurged:
+      x-lifecycle:
+        status: active
+      name: TenderPurged
+      title: TenderPurged
+      summary: TenderPurged on tender.events → entry_type tender.purged (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderPurgedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.purged
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderDocumentPurged:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentPurged
+      title: TenderDocumentPurged
+      summary: TenderDocumentPurged on tender.events → entry_type tender.document.purged (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentPurgedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.purged
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderDeliverableAbandoned:
+      x-lifecycle:
+        status: active
+      name: TenderDeliverableAbandoned
+      title: TenderDeliverableAbandoned
+      summary: TenderDeliverableAbandoned on tender.events → entry_type tender.deliverable.abandoned (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDeliverableAbandonedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.deliverable.abandoned
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderReceived:
+      x-lifecycle:
+        status: active
+      name: TenderReceived
+      title: TenderReceived
+      summary: TenderReceived on tender.events → entry_type tender.received (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderReceivedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.received
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderAccepted:
+      x-lifecycle:
+        status: active
+      name: TenderAccepted
+      title: TenderAccepted
+      summary: TenderAccepted on tender.events → entry_type tender.accepted (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderAcceptedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.accepted
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderClassified:
+      x-lifecycle:
+        status: active
+      name: TenderClassified
+      title: TenderClassified
+      summary: TenderClassified on tender.events → entry_type tender.classified (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderClassifiedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.classified
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderActivated:
+      x-lifecycle:
+        status: active
+      name: TenderActivated
+      title: TenderActivated
+      summary: TenderActivated on tender.events → entry_type tender.activated (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderActivatedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.activated
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderHeld:
+      x-lifecycle:
+        status: active
+      name: TenderHeld
+      title: TenderHeld
+      summary: TenderHeld on tender.events → entry_type tender.held (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderHeldPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.held
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderResumed:
+      x-lifecycle:
+        status: active
+      name: TenderResumed
+      title: TenderResumed
+      summary: TenderResumed on tender.events → entry_type tender.resumed (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderResumedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.resumed
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderRevisionStarted:
+      x-lifecycle:
+        status: active
+      name: TenderRevisionStarted
+      title: TenderRevisionStarted
+      summary: TenderRevisionStarted on tender.events → entry_type tender.revision.started (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderRevisionStartedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.revision.started
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderRejected:
+      x-lifecycle:
+        status: active
+      name: TenderRejected
+      title: TenderRejected
+      summary: TenderRejected on tender.events → entry_type tender.rejected (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderRejectedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.rejected
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDeclined:
+      x-lifecycle:
+        status: active
+      name: TenderDeclined
+      title: TenderDeclined
+      summary: TenderDeclined on tender.events → entry_type tender.declined (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDeclinedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.declined
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderWon:
+      x-lifecycle:
+        status: active
+      name: TenderWon
+      title: TenderWon
+      summary: TenderWon on tender.events → entry_type tender.won (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderWonPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.won
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderLost:
+      x-lifecycle:
+        status: active
+      name: TenderLost
+      title: TenderLost
+      summary: TenderLost on tender.events → entry_type tender.lost (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderLostPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.lost
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderLapsed:
+      x-lifecycle:
+        status: active
+      name: TenderLapsed
+      title: TenderLapsed
+      summary: TenderLapsed on tender.events → entry_type tender.lapsed (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderLapsedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.lapsed
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderWithdrawn:
+      x-lifecycle:
+        status: active
+      name: TenderWithdrawn
+      title: TenderWithdrawn
+      summary: TenderWithdrawn on tender.events → entry_type tender.withdrawn (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderWithdrawnPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.withdrawn
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDepartmentsChanged:
+      x-lifecycle:
+        status: active
+      name: TenderDepartmentsChanged
+      title: TenderDepartmentsChanged
+      summary: TenderDepartmentsChanged on tender.events → entry_type tender.departments.changed (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDepartmentsChangedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.departments.changed
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDeadlineMoved:
+      x-lifecycle:
+        status: active
+      name: TenderDeadlineMoved
+      title: TenderDeadlineMoved
+      summary: TenderDeadlineMoved on tender.events → entry_type tender.deadline.moved (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDeadlineMovedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.deadline.moved
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDocumentVersionReceived:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentVersionReceived
+      title: TenderDocumentVersionReceived
+      summary: TenderDocumentVersionReceived on tender.events → entry_type tender.document.version_received (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentVersionReceivedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.version_received
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDocumentClassified:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentClassified
+      title: TenderDocumentClassified
+      summary: TenderDocumentClassified on tender.events → entry_type tender.document.classified (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentClassifiedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.classified
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDocumentRoleCorrected:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentRoleCorrected
+      title: TenderDocumentRoleCorrected
+      summary: TenderDocumentRoleCorrected on tender.events → entry_type tender.document.role_corrected (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentRoleCorrectedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.role_corrected
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDocumentDeleted:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentDeleted
+      title: TenderDocumentDeleted
+      summary: TenderDocumentDeleted on tender.events → entry_type tender.document.deleted (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentDeletedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.deleted
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDocumentRestored:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentRestored
+      title: TenderDocumentRestored
+      summary: TenderDocumentRestored on tender.events → entry_type tender.document.restored (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentRestoredPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.restored
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderDocumentQuarantined:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentQuarantined
+      title: TenderDocumentQuarantined
+      summary: TenderDocumentQuarantined on tender.events → entry_type tender.document.quarantined (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentQuarantinedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.quarantined
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderAddendumReceived:
+      x-lifecycle:
+        status: active
+      name: TenderAddendumReceived
+      title: TenderAddendumReceived
+      summary: TenderAddendumReceived on tender.events → entry_type tender.addendum.received (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderAddendumReceivedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.addendum.received
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderSectionSubmitted:
+      x-lifecycle:
+        status: active
+      name: TenderSectionSubmitted
+      title: TenderSectionSubmitted
+      summary: TenderSectionSubmitted on tender.events → entry_type tender.section.submitted (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderSectionSubmittedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.section.submitted
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderSectionReviewed:
+      x-lifecycle:
+        status: active
+      name: TenderSectionReviewed
+      title: TenderSectionReviewed
+      summary: TenderSectionReviewed on tender.events → entry_type tender.section.reviewed (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderSectionReviewedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.section.reviewed
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderSectionReturned:
+      x-lifecycle:
+        status: active
+      name: TenderSectionReturned
+      title: TenderSectionReturned
+      summary: TenderSectionReturned on tender.events → entry_type tender.section.returned (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderSectionReturnedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.section.returned
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderGapRaised:
+      x-lifecycle:
+        status: active
+      name: TenderGapRaised
+      title: TenderGapRaised
+      summary: TenderGapRaised on tender.events → entry_type tender.gap.raised (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderGapRaisedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.gap.raised
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderGapResolved:
+      x-lifecycle:
+        status: active
+      name: TenderGapResolved
+      title: TenderGapResolved
+      summary: TenderGapResolved on tender.events → entry_type tender.gap.resolved (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderGapResolvedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.gap.resolved
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderClarificationIssued:
+      x-lifecycle:
+        status: active
+      name: TenderClarificationIssued
+      title: TenderClarificationIssued
+      summary: TenderClarificationIssued on tender.events → entry_type tender.clarification.issued (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderClarificationIssuedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.clarification.issued
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderClarificationAnswered:
+      x-lifecycle:
+        status: active
+      name: TenderClarificationAnswered
+      title: TenderClarificationAnswered
+      summary: TenderClarificationAnswered on tender.events → entry_type tender.clarification.answered (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderClarificationAnsweredPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.clarification.answered
+      x-audit-retention-tier: security_3y
+    tenderAuditTenderRecommendationReady:
+      x-lifecycle:
+        status: active
+      name: TenderRecommendationReady
+      title: TenderRecommendationReady
+      summary: TenderRecommendationReady on tender.events → entry_type tender.recommendation.ready (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderRecommendationReadyPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.recommendation.ready
+      x-audit-retention-tier: access_90d
+    tenderAuditTenderGrantRequired:
+      x-lifecycle:
+        status: active
+      name: TenderGrantRequired
+      title: TenderGrantRequired
+      summary: TenderGrantRequired on tender.events → entry_type tender.grant.required (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderGrantRequiredPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.grant.required
+      x-audit-retention-tier: access_90d
+    tenderAuditTenderStageStartFailed:
+      x-lifecycle:
+        status: active
+      name: TenderStageStartFailed
+      title: TenderStageStartFailed
+      summary: TenderStageStartFailed on tender.events → entry_type tender.stage.start_failed (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderStageStartFailedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.stage.start_failed
+      x-audit-retention-tier: access_90d
+    tenderAuditTenderDocumentIndexed:
+      x-lifecycle:
+        status: active
+      name: TenderDocumentIndexed
+      title: TenderDocumentIndexed
+      summary: TenderDocumentIndexed on tender.events → entry_type tender.document.indexed (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDocumentIndexedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.document.indexed
+      x-audit-retention-tier: access_90d
+    tenderAuditTenderKeyInformationExtracted:
+      x-lifecycle:
+        status: active
+      name: TenderKeyInformationExtracted
+      title: TenderKeyInformationExtracted
+      summary: TenderKeyInformationExtracted on tender.events → entry_type tender.key_information.extracted (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderKeyInformationExtractedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.key_information.extracted
+      x-audit-retention-tier: access_90d
+    tenderAuditTenderKeyInformationReExtracted:
+      x-lifecycle:
+        status: active
+      name: TenderKeyInformationReExtracted
+      title: TenderKeyInformationReExtracted
+      summary: TenderKeyInformationReExtracted on tender.events → entry_type tender.key_information.re_extracted (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderKeyInformationReExtractedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.key_information.re_extracted
+      x-audit-retention-tier: access_90d
+    tenderAuditTenderDeadlineApproaching:
+      x-lifecycle:
+        status: active
+      name: TenderDeadlineApproaching
+      title: TenderDeadlineApproaching
+      summary: TenderDeadlineApproaching on tender.events → entry_type tender.deadline.approaching (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderDeadlineApproachingPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.deadline.approaching
+      x-audit-retention-tier: access_90d
     billingAuditTenantPlanChanged:
       x-lifecycle:
         status: active
@@ -1703,6 +2502,147 @@ components:
       type: object
       additionalProperties: true
     TenderAuditTenderRestrictedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderAccessRevokedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDeliverableApprovedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderSubmissionIssuedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderSubmissionResponseReceivedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDecisionRecordedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderGapAcceptedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderSubmittedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderContractedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderPurgedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentPurgedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDeliverableAbandonedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderReceivedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderAcceptedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderClassifiedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderActivatedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderHeldPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderResumedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderRevisionStartedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderRejectedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDeclinedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderWonPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderLostPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderLapsedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderWithdrawnPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDepartmentsChangedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDeadlineMovedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentVersionReceivedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentClassifiedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentRoleCorrectedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentDeletedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentRestoredPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentQuarantinedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderAddendumReceivedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderSectionSubmittedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderSectionReviewedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderSectionReturnedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderGapRaisedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderGapResolvedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderClarificationIssuedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderClarificationAnsweredPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderRecommendationReadyPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderGrantRequiredPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderStageStartFailedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDocumentIndexedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderKeyInformationExtractedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderKeyInformationReExtractedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderDeadlineApproachingPayload:
       type: object
       additionalProperties: true
     BillingAuditTenantPlanChangedPayload:

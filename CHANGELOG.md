@@ -4,6 +4,12 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-11-29 — Tender taxonomy, TND-Q7; LLD rev 0.40)
+
+- **47 new bus-derived entry types for `tender.events`** (Tender HLD v0.14 §13.5), so every Tender event type has a row before Tender's first production publication. Tiers proposed by Tender and confirmed by Audit Log (AL-D2); names agreed with Tender. 10 at `compliance_7y` (access revocation, Deliverable approval, submissions and responses, decision records, accepted gaps, `tender.submitted`, `tender.contracted`, purges), 30 at `security_3y` (lifecycle, outcomes, documents, Section review, gaps, clarifications, `tender.deliverable.abandoned`), 7 at `access_90d` (operational signals). Before this, each was stored as `tender.unknown` at `security_3y`.
+- `tender.section.approved` stays registered: Tender is retiring `TenderSectionApproved` in favour of `TenderDeliverableApproved`, and stored rows keep the type.
+- Vocabulary 105 → 152. AsyncAPI: 47 messages on the `tenderAudit` channel; `internal/eventschema` gains 47 open schemas. `api/taxonomy.json` regenerated. LLD §7.1, §25 and §7.3 updated (rev 0.40). No route, schema, migration, queue, metric or mesh change.
+
 ## [0.4.0] - 2026-11-29
 
 > **Versioning:** MINOR. One new direct-write entry type (`billing.trial_addon_cap.changed`, Billing B-O18, BL-OQ-31) takes the vocabulary from 104 to 105; it is additive. No route, schema, migration, queue, metric or mesh change. Billing should move its pinned Audit Log release to `v0.4.0` (re-vendor `api/taxonomy.json`) before turning on `FEATURE_TRIAL_CAP_OVERRIDE` in an environment where `v0.4.0` is deployed.
