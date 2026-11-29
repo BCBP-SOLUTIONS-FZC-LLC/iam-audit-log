@@ -522,8 +522,32 @@
       "producers": []
     },
     {
+      "entry_type": "tender.accepted",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "tender.access.granted",
       "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.access.revoked",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.activated",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.addendum.received",
+      "tier": "security_3y",
       "direct_write": false,
       "producers": []
     },
@@ -534,14 +558,272 @@
       "producers": []
     },
     {
+      "entry_type": "tender.clarification.answered",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.clarification.issued",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.classified",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.contracted",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.deadline.approaching",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.deadline.moved",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.decision.recorded",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.declined",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.deliverable.abandoned",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.deliverable.approved",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.departments.changed",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.classified",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.deleted",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.indexed",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.purged",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.quarantined",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.restored",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.role_corrected",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.document.version_received",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.gap.accepted",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.gap.raised",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.gap.resolved",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.grant.required",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.held",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.key_information.extracted",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.key_information.re_extracted",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.lapsed",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.lost",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.purged",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.received",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.recommendation.ready",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.rejected",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "tender.restricted",
       "tier": "compliance_7y",
       "direct_write": false,
       "producers": []
     },
     {
+      "entry_type": "tender.resumed",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.revision.started",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "tender.section.approved",
       "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.section.returned",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.section.reviewed",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.section.submitted",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.stage.start_failed",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.submission.issued",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.submission.response_received",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.submitted",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.withdrawn",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.won",
+      "tier": "security_3y",
       "direct_write": false,
       "producers": []
     },
