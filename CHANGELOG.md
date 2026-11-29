@@ -4,6 +4,10 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
+> **Versioning:** MINOR. 47 new bus-derived entry types for `tender.events` (Tender TND-Q7) take the vocabulary from 105 to 152; all are additive. Tender events of these types were stored as `tender.unknown` at `security_3y` before; nothing has been deployed, so no such rows exist. No route, schema, migration, queue, metric or mesh change. The Tender Service may publish these types to an environment once `v0.5.0` or later is deployed there.
+
 ### Added (2026-11-29 — Tender taxonomy, TND-Q7; LLD rev 0.40)
 
 - **47 new bus-derived entry types for `tender.events`** (Tender HLD v0.14 §13.5), so every Tender event type has a row before Tender's first production publication. Tiers proposed by Tender and confirmed by Audit Log (AL-D2); names agreed with Tender. 10 at `compliance_7y` (access revocation, Deliverable approval, submissions and responses, decision records, accepted gaps, `tender.submitted`, `tender.contracted`, purges), 30 at `security_3y` (lifecycle, outcomes, documents, Section review, gaps, clarifications, `tender.deliverable.abandoned`), 7 at `access_90d` (operational signals). Before this, each was stored as `tender.unknown` at `security_3y`.
