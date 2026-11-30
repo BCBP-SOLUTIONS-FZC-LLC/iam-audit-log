@@ -4,6 +4,13 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-11-30 — Usage & Metering admitted to AL-5, UM-OQ-10; LLD rev 0.42)
+
+- **Mesh identity admitted:** Usage & Metering (`commercial-usage-metering`, SPIFFE `cluster.local/ns/commercial/sa/commercial-usage-metering`) added to `mesh.authorizationPolicy.internalCallerPrincipals` and `networkPolicy.internalCallers` (namespace `commercial`, pod label `app.kubernetes.io/name: commercial-usage-metering`). It writes through `platform-audit` in outbox mode as `commercial-system` (D-25).
+- **New direct-write entry type `commercial.usage.corrected`** (`security_3y`, any producer). Written for each UM-O4 operator metering correction, under the corrected tenant, with the operator as actor. Metadata: month, resource, signed delta, reason, correction id.
+- **Confirmed, no change:** `commercial.cross_tenant_job.ran` is not producer-restricted, so Usage & Metering's per-run job entries under `platform_tenant` are accepted once the admission is deployed.
+- Vocabulary 154 → 155. `api/taxonomy.json` regenerated. LLD §7.1, §13, §18.2 and §25 updated (rev 0.42).
+
 ### Added (2026-11-30 — Entitlements: deferred add-on pack expiry ENT-D8, trial assignment ENT-O3; LLD rev 0.41)
 
 - **New direct-write entry type `billing.token_addon.expiry_deferred`** (`security_3y`, AL-5/AL-6, any producer like the other `billing.token_addon.*` types). Written by Entitlements once per pack per due date when Usage & Metering's settlement fails and the pack stays active past its `expires_at`. Target `{quota_addon, <addon_id>}`; metadata `limit_key`, `expires_at`, `remaining_tokens`, `reason`.

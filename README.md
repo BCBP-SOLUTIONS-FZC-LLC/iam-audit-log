@@ -279,10 +279,11 @@ This path is for audit facts that have no bus event (AL-D1). The **caller invari
 | Operator tooling | `security.cross_tenant_access` on every `admin_readonly` session |
 | Commercial Entitlements (ns `commercial`) | `config.entitlement_override.set`, `.removed`, `.expired` (incl. trial overrides, `scope: "trial"`, D-32); `config.trial_assignment.set`; `billing.token_addon.granted`, `.adjusted`, `.revoked`, `.expired`, `.expiry_deferred` |
 | Commercial Billing (ns `billing`) | `billing.adjustment.issued`; `billing.refund.issued`; `billing.conversion.stub`, `.conversion.reverted`; `billing.saga.resolved`; `billing.collection.paused`; `billing.price_book.changed`; `billing.provider.certified`, `.provider.certification_revoked` |
+| Commercial Usage & Metering (ns `commercial`) | `commercial.cross_tenant_job.ran` per job run; `commercial.usage.corrected` (UM-O4 operator correction, under the tenant) |
 | Platform cross-tenant jobs | `commercial.cross_tenant_job.ran` under the `platform_tenant` sentinel UUID (AL-D14) |
 | Every `platform-audit` adopter | `config.audit_delivery.requeued`, `.discarded`, `.resolved`, `.purged` (`compliance_7y`) |
 
-**Being allowed to call AL-5/AL-6 (D-23).** `/api/v1/internal/*` admits only listed callers: the producer's pods in `networkPolicy.internalCallers` and its SPIFFE principal (`cluster.local/ns/<ns>/sa/<serviceaccount>`) in `mesh.authorizationPolicy.internalCallerPrincipals`. The defaults cover Catalog Admin, Realm Provisioner, Org & Membership, Group Mapping and Tender ACL in the `iam` namespace, Commercial Entitlements in the `commercial` namespace, and Commercial Billing in the `billing` namespace (`cluster.local/ns/billing/sa/commercial-billing`). A new producer (Signup, operator tooling) is added per environment; until then its calls get `403 RBAC: access denied` from the sidecar and wait in its own retry queue (AUDIT-CALLER-1).
+**Being allowed to call AL-5/AL-6 (D-23).** `/api/v1/internal/*` admits only listed callers: the producer's pods in `networkPolicy.internalCallers` and its SPIFFE principal (`cluster.local/ns/<ns>/sa/<serviceaccount>`) in `mesh.authorizationPolicy.internalCallerPrincipals`. The defaults cover Catalog Admin, Realm Provisioner, Org & Membership, Group Mapping and Tender ACL in the `iam` namespace, Commercial Entitlements and Usage & Metering (`cluster.local/ns/commercial/sa/commercial-usage-metering`) in the `commercial` namespace, and Commercial Billing in the `billing` namespace (`cluster.local/ns/billing/sa/commercial-billing`). A new producer (Signup, operator tooling) is added per environment; until then its calls get `403 RBAC: access denied` from the sidecar and wait in its own retry queue (AUDIT-CALLER-1).
 
 ### 4. Catalog / Admin Config: CAT-I2 plan windows (this service calls out)
 
@@ -861,6 +862,7 @@ Hot-path writes (AL-5/AL-6 and bus ingest) depend on **Postgres only**.
 | **Operator tooling** | AL-5 | `security.cross_tenant_access` |
 | **Commercial Entitlements** (ns `commercial`, SPIFFE `cluster.local/ns/commercial/sa/commercial-entitlements`) | AL-5 | `config.entitlement_override.set/removed/expired`; `billing.token_addon.granted/adjusted/revoked/expired` (IAM-8/IAM-11, CD-55) |
 | **Commercial Billing** (ns `billing`, SPIFFE `cluster.local/ns/billing/sa/commercial-billing`) | AL-5 | `billing.adjustment.issued`, `billing.refund.issued`, the nine BL-OQ-10-family `billing.*` types (incl. `billing.invoice.suspension_disposition`, `billing.provider.certification_reviewed`), `billing.trial_addon_cap.changed` (B-O18, BL-OQ-31) |
+| **Commercial Usage & Metering** (ns `commercial`, SPIFFE `cluster.local/ns/commercial/sa/commercial-usage-metering`) | AL-5 | `commercial.cross_tenant_job.ran`; `commercial.usage.corrected` (UM-OQ-10) |
 | **Platform cross-tenant jobs** | AL-5 | `commercial.cross_tenant_job.ran` (platform_tenant sentinel) |
 | **Product UI (via gateway)** | AL-1..AL-4 | The tenant admin's "View audit log" and exports |
 | **Compliance / verification services** | AL-7 | Provenance reads beyond the plan window |
