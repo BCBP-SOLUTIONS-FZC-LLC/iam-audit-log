@@ -158,6 +158,12 @@
       "producers": []
     },
     {
+      "entry_type": "commercial.usage.corrected",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": []
+    },
+    {
       "entry_type": "config.audit_delivery.discarded",
       "tier": "compliance_7y",
       "direct_write": true,

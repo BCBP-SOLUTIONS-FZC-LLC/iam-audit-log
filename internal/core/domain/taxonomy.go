@@ -230,6 +230,9 @@ var entryTypes = map[string]taxonomyEntry{
 	// Cross-tenant bulk jobs (period rollover, limit sync, reconciliation) audit one entry
 	// per run, not per tenant, using the platform_tenant sentinel UUID (CD-21; HLD §7.2).
 	"commercial.cross_tenant_job.ran": {tier: TierSecurity3y, directWrite: true},
+	// Usage & Metering UM-O4: an operator records a metering correction for a tenant,
+	// month and resource (UM-OQ-10, rev 0.42). Tenant-scoped, actor = the operator.
+	"commercial.usage.corrected": {tier: TierSecurity3y, directWrite: true},
 	// Billing operator actions (BL-OQ-10, rev 0.34). The price-book and
 	// provider-certification types carry the platform_tenant sentinel.
 	"billing.conversion.stub":                 {tier: TierSecurity3y, directWrite: true},

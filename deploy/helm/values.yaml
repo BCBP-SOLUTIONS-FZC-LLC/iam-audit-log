@@ -264,6 +264,12 @@ networkPolicy:
           app.kubernetes.io/name: commercial-entitlements  # billing.token_addon.* (AL-5; IAM-8/IAM-11, CD-55)
     - namespaceSelector:
         matchLabels:
+          kubernetes.io/metadata.name: commercial
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: commercial-usage-metering  # commercial.cross_tenant_job.ran, commercial.usage.corrected (AL-5; UM-OQ-10, rev 0.42)
+    - namespaceSelector:
+        matchLabels:
           kubernetes.io/metadata.name: billing
       podSelector:
         matchLabels:
@@ -299,6 +305,7 @@ mesh:
       - cluster.local/ns/iam/sa/iam-group-mapping
       - cluster.local/ns/iam/sa/iam-tender-acl
       - cluster.local/ns/commercial/sa/commercial-entitlements  # billing.token_addon.* (IAM-8/IAM-11, CD-55)
+      - cluster.local/ns/commercial/sa/commercial-usage-metering  # commercial.* jobs and corrections (UM-OQ-10, rev 0.42)
       - cluster.local/ns/billing/sa/commercial-billing          # billing.* operator actions (BL-OQ-10, rev 0.34)
     # The gateway's principal when Envoy Gateway is mesh-injected (then set
     # peerAuthentication.apiPortMode: STRICT). Empty: /api/v1/audit/* is
