@@ -2,7 +2,7 @@
 
 Guidance for Claude Code working in **`iam-audit-log`**: the Tender Management SaaS platform's compliance system of record. It is a Go service in the IAM subsystem, module `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`.
 
-- **Spec:** `docs/lld/iam-lld-audit-log-service.md` (revision table at the top; latest rev 0.40).
+- **Spec:** `docs/lld/iam-lld-audit-log-service.md` (revision table at the top; latest rev 0.41).
 - **Build trace, decisions and gaps:** `docs/implementation/BUILD_PLAN.md`.
 - Where the LLD and a BUILD_PLAN decision (D-n) disagree, the decision is the implemented behavior, and the LLD note it needs is recorded in BUILD_PLAN §C.
 
@@ -90,7 +90,7 @@ test/{unit,postgres,integration,e2e,fixtures,dbseed}
 - **DB roles:** `cmd/server` uses only `audit_app` (plus the migrator DSN for startup migrations); `cmd/reconciler` uses only `audit_reconciler`.
 - **Definer functions:** anything a role can't do by grant goes through a narrow SECURITY DEFINER function, e.g. partition DDL, the export claim, redaction, the drop/re-open gate and ops stats. `app_tenant_id` / RLS helpers are separate.
 - **jsonb binding:** bind as `string`, never `[]byte` (PgBouncer mode, gap 28).
-- **Decisions:** D-1..D-31 live in BUILD_PLAN §C, and each has a date and "user" when the user chose it. Don't invent behavior; if the spec is silent, raise a gap and ask.
+- **Decisions:** D-1..D-32 live in BUILD_PLAN §C, and each has a date and "user" when the user chose it. Don't invent behavior; if the spec is silent, raise a gap and ask.
 
 ### How to add…
 
