@@ -116,6 +116,12 @@
       "producers": []
     },
     {
+      "entry_type": "billing.token_addon.expiry_deferred",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": []
+    },
+    {
       "entry_type": "billing.token_addon.granted",
       "tier": "security_3y",
       "direct_write": true,
@@ -269,6 +275,12 @@
     },
     {
       "entry_type": "config.tender_acl.revoked",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": []
+    },
+    {
+      "entry_type": "config.trial_assignment.set",
       "tier": "security_3y",
       "direct_write": true,
       "producers": []

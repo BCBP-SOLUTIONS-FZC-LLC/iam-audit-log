@@ -4,6 +4,13 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-11-30 — Entitlements: deferred add-on pack expiry ENT-D8, trial assignment ENT-O3; LLD rev 0.41)
+
+- **New direct-write entry type `billing.token_addon.expiry_deferred`** (`security_3y`, AL-5/AL-6, any producer like the other `billing.token_addon.*` types). Written by Entitlements once per pack per due date when Usage & Metering's settlement fails and the pack stays active past its `expires_at`. Target `{quota_addon, <addon_id>}`; metadata `limit_key`, `expires_at`, `remaining_tokens`, `reason`.
+- **New direct-write entry type `config.trial_assignment.set`** (`security_3y`, any producer like the other `config.*` types). Written by Entitlements when an operator sets or replaces a tenant's trial assignment (ENT-O3). Distinct from Catalog's `config.plan.trial_profile.updated`.
+- **D-32:** trial-only limit overrides (E-8) are audited as `config.entitlement_override.set` / `.removed` with metadata `scope: "trial"`; their automatic deletion at conversion or purge is not audited. No code change.
+- Vocabulary 152 → 154. `api/taxonomy.json` regenerated. LLD §7.1 and §25 updated (rev 0.41). No route, schema, migration, queue, metric or mesh change: Entitlements is already admitted.
+
 ## [0.5.0] - 2026-11-29
 
 > **Versioning:** MINOR. 47 new bus-derived entry types for `tender.events` (Tender TND-Q7) take the vocabulary from 105 to 152; all are additive. Tender events of these types were stored as `tender.unknown` at `security_3y` before; nothing has been deployed, so no such rows exist. No route, schema, migration, queue, metric or mesh change. The Tender Service may publish these types to an environment once `v0.5.0` or later is deployed there.
