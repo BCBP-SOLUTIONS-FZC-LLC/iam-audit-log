@@ -141,7 +141,7 @@ func TestIngestBus_CommercialSources_CD17(t *testing.T) {
 	}{
 		{domain.CommercialSourceBilling, domain.TopicBilling, "billing", "TenantPlanChanged"},
 		{domain.CommercialSourceUsageMetering, domain.TopicUsage, "usage", "TenantQuotaWarning"},
-		{domain.CommercialSourceEntitlements, domain.TopicEntitlement, "entitlement", "TenantEntitlementsChanged"},
+		{domain.CommercialSourceEntitlements, domain.TopicEntitlement, "entitlement", "tenant_entitlements_changed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.source, func(t *testing.T) {

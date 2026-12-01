@@ -2149,9 +2149,9 @@ components:
     entitlementAuditTenantEntitlementsChanged:
       x-lifecycle:
         status: active
-      name: TenantEntitlementsChanged
-      title: TenantEntitlementsChanged
-      summary: TenantEntitlementsChanged on entitlement.events → entry_type entitlement.tenant_changed (security_3y; CD-21).
+      name: tenant_entitlements_changed
+      title: tenant_entitlements_changed
+      summary: tenant_entitlements_changed on entitlement.events → entry_type entitlement.tenant_changed (security_3y; CD-21). The wire type (envelope type, SNS EventType, Glue schema name); the HLD calls it TenantEntitlementsChanged.
       tags:
       - $ref: '#/components/tags/consumed'
       contentType: application/json

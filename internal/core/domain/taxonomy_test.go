@@ -111,7 +111,7 @@ var lldTable = []struct {
 	{TopicUsage, "TenantQuotaWarning", "usage.quota.warning", TierAccess90d},
 	{TopicUsage, "TenantQuotaExceeded", "usage.quota.exceeded", TierAccess90d},
 	{TopicUsage, "TenantQuotaRestored", "usage.quota.restored", TierAccess90d},
-	{TopicEntitlement, "TenantEntitlementsChanged", "entitlement.tenant_changed", TierSecurity3y},
+	{TopicEntitlement, "tenant_entitlements_changed", "entitlement.tenant_changed", TierSecurity3y},
 	{TopicWFWorkflow, "TaskCreated", "workflow.task.created", TierAccess90d},
 	{TopicWFWorkflow, "TaskSLAWarning", "workflow.task.sla_warning", TierAccess90d},
 	{TopicWFWorkflow, "TaskSLABreached", "workflow.task.sla_breached", TierAccess90d},

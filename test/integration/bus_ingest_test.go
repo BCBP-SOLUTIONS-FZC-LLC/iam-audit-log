@@ -262,8 +262,8 @@ func TestBus_CommercialEntitlementSource_CD17(t *testing.T) {
 	id := uuid.NewString()
 	s.env.publish(t, "entitlement-events", rawEnvelope(t, map[string]any{
 		"id":     id,
-		"type":   "TenantEntitlementsChanged",
-		"source": "commercial-entitlements", // CD-17 agreed name
+		"type":   "tenant_entitlements_changed", // the wire type, not the HLD name
+		"source": "commercial-entitlements",     // CD-17 agreed name
 		"data":   map[string]any{"cause": "plan_change", "version": 42},
 	}))
 	r := s.waitRow(t, id)

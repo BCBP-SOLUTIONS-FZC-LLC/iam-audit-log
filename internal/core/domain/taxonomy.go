@@ -374,7 +374,7 @@ var busTypes = map[busKey]string{
 	{TopicUsage, "TenantQuotaExceeded"}: "usage.quota.exceeded",
 	{TopicUsage, "TenantQuotaRestored"}: "usage.quota.restored", // CD-21: new v0.7 event
 
-	{TopicEntitlement, "TenantEntitlementsChanged"}: "entitlement.tenant_changed", // CD-21
+	{TopicEntitlement, "tenant_entitlements_changed"}: "entitlement.tenant_changed", // CD-21; the wire type (envelope type, SNS EventType, Glue schema name), not the HLD name TenantEntitlementsChanged (rev 0.44)
 
 	{TopicWFWorkflow, "TaskCreated"}:      "workflow.task.created",
 	{TopicWFWorkflow, "TaskSLAWarning"}:   "workflow.task.sla_warning",
