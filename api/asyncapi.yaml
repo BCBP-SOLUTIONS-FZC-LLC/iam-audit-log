@@ -4,9 +4,11 @@ info:
   version: 0.1.0
   description: 'iam-audit-log is a pure sink (LLD §7). It consumes every audit-bearing
 
-    topic through its own catch-all SQS subscription (no SNS filter policy,
+    topic through its own SQS subscription, catch-all (no SNS filter policy,
 
-    AL-EVT-2) and publishes nothing: this document declares only `receive`
+    AL-EVT-2) except usage-audit-q, filtered to the audited quota types (D-33),
+
+    and publishes nothing: this document declares only `receive`
 
     operations — zero `send` (AL-INV-10, AL-EVT-1; enforced in CI by
 
@@ -410,7 +412,11 @@ channels:
   usageAudit:
     address: usage-audit-q
     title: usage.events → usage-audit-q
-    description: Catch-all audit subscription to usage.events (producer — Usage & Metering).
+    description: >-
+      Audit subscription to usage.events (producer — Usage & Metering). The one
+      filtered subscription (AL-EVT-2 exception, D-33): SNS FilterPolicy
+      {"EventType":["TenantQuotaWarning","TenantQuotaExceeded","TenantQuotaRestored"]},
+      so UsagePeriodClosed (Billing's input, not an audit event) never arrives.
     servers:
     - $ref: '#/servers/usageAuditQueue'
     bindings:

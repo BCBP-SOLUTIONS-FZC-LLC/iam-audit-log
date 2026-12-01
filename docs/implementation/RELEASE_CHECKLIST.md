@@ -74,6 +74,21 @@ workspace that owns the `iam-audit-archive` bucket.
 
 ---
 
+## SNS subscriptions (platform Terraform)
+
+- [ ] **Subscribe the 12 `*-audit-q` queues to their topics with
+      `RawMessageDelivery=true`.** Every subscription is catch-all (no
+      `FilterPolicy`, AL-EVT-2) **except `usage-audit-q`** (D-33), which needs:
+      ```json
+      {"EventType":["TenantQuotaWarning","TenantQuotaExceeded","TenantQuotaRestored"]}
+      ```
+      The authoritative value is `config.InboundQueues` (`FilterPolicy()`);
+      `scripts/init-floci.sh` applies the same locally.
+      **If missing:** Usage & Metering's monthly `UsagePeriodClosed` is stored
+      as `usage.unknown` (`security_3y`) and fires
+      `IAMAuditLogUnknownEventTypes`. Nothing is lost, but set it before Usage &
+      Metering publishes period closes in that environment.
+
 ## Service mesh (Istio)
 
 - [ ] **Istio (security.istio.io/v1, 1.22+) is installed and the `iam`
@@ -169,3 +184,4 @@ workspace that owns the `iam-audit-archive` bucket.
 | 9 | Gateway ingress configured | **Values ready**, coordinates needed | Set `ingress.enabled`, hostname, gateway name/namespace |
 | 10 | Deploy in `iam` namespace | Helm flag | `helm install -n iam …` |
 | 11 | Reconciler CronJob alerts | **Done** in `app-alerts.yml` | Confirm `prometheusRule.enabled: true` and operator labels |
+| 12 | `usage-audit-q` SNS `FilterPolicy` (D-33) | Platform Terraform | Set the policy above; every other subscription catch-all |

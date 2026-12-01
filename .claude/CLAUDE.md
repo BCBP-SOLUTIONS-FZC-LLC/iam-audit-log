@@ -2,7 +2,7 @@
 
 Guidance for Claude Code working in **`iam-audit-log`**: the Tender Management SaaS platform's compliance system of record. It is a Go service in the IAM subsystem, module `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`.
 
-- **Spec:** `docs/lld/iam-lld-audit-log-service.md` (revision table at the top; latest rev 0.42).
+- **Spec:** `docs/lld/iam-lld-audit-log-service.md` (revision table at the top; latest rev 0.43).
 - **Build trace, decisions and gaps:** `docs/implementation/BUILD_PLAN.md`.
 - Where the LLD and a BUILD_PLAN decision (D-n) disagree, the decision is the implemented behavior, and the LLD note it needs is recorded in BUILD_PLAN §C.
 
@@ -12,7 +12,7 @@ Topic files in this directory: [architecture.md](architecture.md), [database-sch
 
 A single append-only, tenant-scoped store answering *who did what, to what, when, from where* across every IAM and domain service.
 
-- **Ingests** 12 SNS topics via SQS (one queue each, catch-all, at-least-once, deduplicated). It also takes non-bus entries via mesh-only direct-write: AL-5/AL-6 `POST /api/v1/internal/audit-entries[:batch]`.
+- **Ingests** 12 SNS topics via SQS (one queue each, catch-all except `usage-audit-q`, which takes only the quota types (D-33); at-least-once, deduplicated). It also takes non-bus entries via mesh-only direct-write: AL-5/AL-6 `POST /api/v1/internal/audit-entries[:batch]`.
 - **Serves** tenant-admin query and export (AL-1..AL-4) within a plan-gated window, plus a mesh-only provenance read (AL-7).
 - **Archives** months past the hot window to S3 (SSE-KMS, Object Lock COMPLIANCE, per-tenant objects). It drops a partition only when it is provably archived, and it applies GDPR redaction to `security_3y` rows.
 - **Publishes nothing** (AL-INV-10): no SNS publisher, no outbox.
@@ -90,11 +90,11 @@ test/{unit,postgres,integration,e2e,fixtures,dbseed}
 - **DB roles:** `cmd/server` uses only `audit_app` (plus the migrator DSN for startup migrations); `cmd/reconciler` uses only `audit_reconciler`.
 - **Definer functions:** anything a role can't do by grant goes through a narrow SECURITY DEFINER function, e.g. partition DDL, the export claim, redaction, the drop/re-open gate and ops stats. `app_tenant_id` / RLS helpers are separate.
 - **jsonb binding:** bind as `string`, never `[]byte` (PgBouncer mode, gap 28).
-- **Decisions:** D-1..D-32 live in BUILD_PLAN §C, and each has a date and "user" when the user chose it. Don't invent behavior; if the spec is silent, raise a gap and ask.
+- **Decisions:** D-1..D-33 live in BUILD_PLAN §C, and each has a date and "user" when the user chose it. Don't invent behavior; if the spec is silent, raise a gap and ask.
 
 ### How to add…
 
-- **An entry_type:** add a row in `domain/taxonomy.go` (tier included), the matching message in `api/asyncapi.yaml` (bus types only), an LLD §7.1 row and the §25 frozen-vocabulary line, then run `make taxonomy-json` and commit `api/taxonomy.json` (read by platform-audit; `TestTaxonomyExport_MatchesCode` fails while stale). `test/unit/taxonomy_contract_test.go` parses the LLD.
+- **An entry_type:** add a row in `domain/taxonomy.go` (tier included), the matching message in `api/asyncapi.yaml` (bus types only), an LLD §7.1 row and the §25 frozen-vocabulary line, then run `make taxonomy-json` and commit `api/taxonomy.json` (read by platform-audit; `TestTaxonomyExport_MatchesCode` fails while stale). `test/unit/taxonomy_contract_test.go` parses the LLD. A `usage.events` type also goes into the `usage-audit-q` filter in `config.InboundQueues` and `scripts/init-floci.sh`, plus the RELEASE_CHECKLIST Terraform policy (D-33).
 - **A producer for a producer-restricted direct-write type:** a taxonomy row's `producers` list (`legal.terms.accepted` → `termsAcceptedProducers`, today `iam-realm-provisioner`; `config.group_mapping.purged` → `groupMappingPurgedProducers`, `iam-group-mapping`) is the closed set of `source_service` values AL-5/AL-6 accept it from; anything else is 422 `unknown_entry_type`. A future terms re-acceptance flow (e.g. `iam-org-membership`) is one entry in that list, plus the Helm internal-caller lists if missing, plus the LLD §7.1 note.
 - **A metric** (Enterprise Platform Observability Standard, LLD §11):
   - Pick the tier by the decision tree. A new `platform_*` or `iam_*` name needs registry ratification first (standard rules 11–12), so default to Tier-3 `iam_audit_log_*`.
