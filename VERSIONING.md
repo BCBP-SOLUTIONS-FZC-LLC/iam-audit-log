@@ -224,7 +224,7 @@ None of those libraries is re-exported. A consumer of this *service* never needs
 | [README.md](./README.md) | Mental model, API overview, integration, local dev, CI/CD summary |
 | [CONTRIBUTING.md](./CONTRIBUTING.md#deployment) | Deployment pipeline as it exists today (`ci.yml` / `release.yml`) |
 | [docs/lld/iam-lld-audit-log-service.md](./docs/lld/iam-lld-audit-log-service.md) | The runtime contract in full: §5 API, §7 events and taxonomy, §12 configuration, §16 open-question register, §17 error taxonomy, §25 name inventory |
-| [docs/implementation/BUILD_PLAN.md](./docs/implementation/BUILD_PLAN.md) | Build decisions D-1..D-32 and the spec-gap register (gaps 1–46) |
+| [docs/implementation/BUILD_PLAN.md](./docs/implementation/BUILD_PLAN.md) | Build decisions D-1..D-33 and the spec-gap register (gaps 1–46) |
 | [docs/implementation/RELEASE_CHECKLIST.md](./docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites that must be met before the first deployment |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Layer model, flows, key invariants, threat model |
 | [deploy/monitoring/metric-registry.yaml](./deploy/monitoring/metric-registry.yaml) | The metric contract: tiers, label vocabulary, deprecations with replacement and sunset |

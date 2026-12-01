@@ -4,6 +4,12 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed (2026-12-01 — `usage-audit-q` filter, Usage & Metering note; LLD rev 0.43)
+
+- **D-33: `usage-audit-q` is filtered to the audited quota types.** Its SNS subscription takes only `TenantQuotaWarning`, `TenantQuotaExceeded` and `TenantQuotaRestored` (`FilterPolicy` on the `EventType` message attribute). Usage & Metering's monthly `UsagePeriodClosed` is Billing's input, not an audit event; without the filter each one would be stored as `usage.unknown` for 3 years and fire `IAMAuditLogUnknownEventTypes`. Every other subscription stays catch-all (AL-EVT-2, amended).
+- `config.InboundQueues` carries the filter (`FilterEventTypes`); `scripts/init-floci.sh` applies it locally. New `TestQueueCatalog_FilterPolicies_D33` keeps the filter equal to the types mapped on `usage.events`, and `TestQueueCatalog_InitFlociFilterPolicies` keeps the script in step.
+- **Deploy action:** set the same `FilterPolicy` on the `usage-audit-q` subscription in platform Terraform in each environment (RELEASE_CHECKLIST item 12), before Usage & Metering publishes `UsagePeriodClosed` there. No entry type, route, schema, migration, metric or mesh change.
+
 ### Added (2026-11-30 — Usage & Metering admitted to AL-5, UM-OQ-10; LLD rev 0.42)
 
 - **Mesh identity admitted:** Usage & Metering (`commercial-usage-metering`, SPIFFE `cluster.local/ns/commercial/sa/commercial-usage-metering`) added to `mesh.authorizationPolicy.internalCallerPrincipals` and `networkPolicy.internalCallers` (namespace `commercial`, pod label `app.kubernetes.io/name: commercial-usage-metering`). It writes through `platform-audit` in outbox mode as `commercial-system` (D-25).
