@@ -275,6 +275,23 @@ func TestBus_CommercialEntitlementSource_CD17(t *testing.T) {
 	assert.Equal(t, "commercial-entitlements", srcSvc, "CD-17: source_service must carry the agreed name verbatim")
 }
 
+// D-33: usage-audit-q's SNS filter keeps Billing's UsagePeriodClosed out of
+// the audit trail entirely (no usage.unknown row, so no unknown-type alert),
+// while the audited quota types still arrive. The quota event is published
+// after the period close, so once it is stored the filtered event has had
+// the same chance to be delivered.
+func TestBus_UsagePeriodClosedFilteredOut_D33(t *testing.T) {
+	s := newBusStack(t, "usage-audit-q")
+	closed, warning := uuid.NewString(), uuid.NewString()
+	s.env.publish(t, "usage-events", rawEnvelope(t, map[string]any{"id": closed, "type": "UsagePeriodClosed", "source": "commercial-usage-metering",
+		"data": map[string]any{"period": "2026-11", "llm_tokens": 1000}}))
+	s.env.publish(t, "usage-events", rawEnvelope(t, map[string]any{"id": warning, "type": "TenantQuotaWarning", "source": "commercial-usage-metering",
+		"data": map[string]any{"quota": "llm_tokens", "percent": 80}}))
+	assert.Equal(t, "usage.quota.warning", s.waitRow(t, warning).EntryType)
+	time.Sleep(3 * time.Second)
+	assert.Zero(t, s.count(t, closed), "UsagePeriodClosed must be filtered out by usage-audit-q (D-33)")
+}
+
 // AL-INV-2: a bus row and a direct-write row share one table, one RLS
 // policy and one shape — only ingest_mode/source_topic differ.
 func TestBus_SameRowShapeAsDirectWrite_ALINV2(t *testing.T) {
