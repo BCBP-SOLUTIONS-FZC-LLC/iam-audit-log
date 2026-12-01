@@ -28,6 +28,8 @@ const (
 	TopicEntitlement    = "entitlement.events" // Commercial domain Entitlements service (CD-21)
 	TopicWFWorkflow     = "wf.workflow.events"
 	TopicWFTemplate     = "wf.template.events"
+	TopicLLMGeneration  = "llm-generation-events" // AI team confirmed 2026-12-01; D-33
+	TopicLLMIndex       = "llm-index-events"      // AI team confirmed 2026-12-01; D-33
 )
 
 // entryTypeShape is the CI-asserted vocabulary shape (LLD §4.1).
@@ -130,6 +132,10 @@ var entryTypes = map[string]taxonomyEntry{
 	"tender.contracted":                   {tier: TierCompliance7y},
 	"tender.purged":                       {tier: TierCompliance7y},
 	"tender.document.purged":              {tier: TierCompliance7y},
+	// IAM-D (Tender, 2026-12-01; LLD rev 0.43): departed-tenant key destruction, export download and erasure records
+	"tender.tenant_key.destroyed":         {tier: TierCompliance7y},
+	"tender.tenant_export.downloaded":     {tier: TierCompliance7y},
+	"tender.erasure.applied":              {tier: TierCompliance7y},
 	"tender.deliverable.abandoned":        {tier: TierSecurity3y},
 	"tender.received":                     {tier: TierSecurity3y},
 	"tender.accepted":                     {tier: TierSecurity3y},
@@ -180,6 +186,19 @@ var entryTypes = map[string]taxonomyEntry{
 	"usage.quota.restored": {tier: TierAccess90d}, // CD-21: new v0.7 event; headroom restored after exhaustion
 	// entitlement.events (CD-21: Commercial domain Entitlements service)
 	"entitlement.tenant_changed": {tier: TierSecurity3y},
+	// llm-generation-events / llm-index-events (AI team, 2026-12-01; D-33, LLD rev 0.44)
+	// compliance_7y: generation output used in legal/tender work; artifact purge = data destruction.
+	// Wire types confirmed by HLD v1.60 §9.4: GenerationCompleted, GenerationFailed, GenerationCancelled.
+	// SectionRegenerated, FactConflictResolved, ArtefactPurged, ArtefactArchived, SectionFlagged not yet
+	// in HLD catalog — confirm with AI team before first deployment (LLD D-33).
+	"llm.generation.completed":   {tier: TierCompliance7y},
+	"llm.section.regenerated":    {tier: TierCompliance7y},
+	"llm.fact_conflict.resolved": {tier: TierCompliance7y},
+	"llm.artefact.purged":        {tier: TierCompliance7y},
+	"llm.generation.failed":      {tier: TierAccess90d},
+	"llm.generation.cancelled":   {tier: TierAccess90d},
+	"llm.artefact.archived":      {tier: TierSecurity3y},
+	"llm.section.flagged":        {tier: TierSecurity3y},
 	// wf.workflow.events / wf.template.events
 	"workflow.task.created":       {tier: TierAccess90d},
 	"workflow.task.sla_warning":   {tier: TierAccess90d},
@@ -362,6 +381,9 @@ var busTypes = map[busKey]string{
 	{TopicTender, "TenderKeyInformationExtracted"}:    "tender.key_information.extracted",
 	{TopicTender, "TenderKeyInformationReExtracted"}:  "tender.key_information.re_extracted",
 	{TopicTender, "TenderDeadlineApproaching"}:        "tender.deadline.approaching",
+	{TopicTender, "TenderTenantKeyDestroyed"}:         "tender.tenant_key.destroyed",
+	{TopicTender, "TenderTenantExportDownloaded"}:     "tender.tenant_export.downloaded",
+	{TopicTender, "TenderErasureApplied"}:             "tender.erasure.applied",
 
 	{TopicBilling, "TenantPlanChanged"}:           "tenant.plan_changed",
 	{TopicBilling, "TenantPaymentPastDue"}:        "tenant.payment_past_due",
@@ -385,6 +407,18 @@ var busTypes = map[busKey]string{
 
 	{TopicWFTemplate, "TemplatePublished"}: "workflow.template.published",
 
+	// llm-generation-events (D-33). Confirmed by HLD v1.60 §9.4: GenerationCompleted/Failed/Cancelled.
+	// SectionRegenerated/FactConflictResolved/ArtefactPurged not yet in HLD catalog — pending AI team.
+	{TopicLLMGeneration, "GenerationCompleted"}:  "llm.generation.completed",   // confirmed HLD v1.60
+	{TopicLLMGeneration, "SectionRegenerated"}:   "llm.section.regenerated",    // pending AI team
+	{TopicLLMGeneration, "FactConflictResolved"}: "llm.fact_conflict.resolved", // pending AI team
+	{TopicLLMGeneration, "ArtefactPurged"}:       "llm.artefact.purged",        // pending AI team
+	{TopicLLMGeneration, "GenerationFailed"}:     "llm.generation.failed",      // confirmed HLD v1.60
+	{TopicLLMGeneration, "GenerationCancelled"}:  "llm.generation.cancelled",   // confirmed HLD v1.60
+	// llm-index-events (D-33). ArtefactArchived/SectionFlagged not yet in HLD catalog — pending AI team.
+	{TopicLLMIndex, "ArtefactArchived"}: "llm.artefact.archived", // pending AI team
+	{TopicLLMIndex, "SectionFlagged"}:   "llm.section.flagged",   // pending AI team
+
 	// Decision D-7: Workflow Engine's actual wire types (dotted lowercase,
 	// Workflow execution/definition service docs) map to the same entries.
 	{TopicWFWorkflow, "workflow.task.created"}:       "workflow.task.created",
@@ -406,6 +440,7 @@ var topicDomains = map[string]string{
 	TopicDelegation: "delegation", TopicServiceAccount: "serviceaccount", TopicTender: "tender",
 	TopicBilling: "billing", TopicUsage: "usage", TopicEntitlement: "entitlement",
 	TopicWFWorkflow: "workflow", TopicWFTemplate: "workflow",
+	TopicLLMGeneration: "llm", TopicLLMIndex: "llm",
 }
 
 // TierFor returns the retention tier of a known entry_type.

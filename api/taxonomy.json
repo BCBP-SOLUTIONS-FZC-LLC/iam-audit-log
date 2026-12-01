@@ -348,6 +348,54 @@
       ]
     },
     {
+      "entry_type": "llm.artefact.archived",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "llm.artefact.purged",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "llm.fact_conflict.resolved",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "llm.generation.cancelled",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "llm.generation.completed",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "llm.generation.failed",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "llm.section.flagged",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "llm.section.regenerated",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "membership.department.granted",
       "tier": "compliance_7y",
       "direct_write": false,
@@ -690,6 +738,12 @@
       "producers": []
     },
     {
+      "entry_type": "tender.erasure.applied",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "tender.gap.accepted",
       "tier": "compliance_7y",
       "direct_write": false,
@@ -829,6 +883,18 @@
     },
     {
       "entry_type": "tender.submitted",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.tenant_export.downloaded",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.tenant_key.destroyed",
       "tier": "compliance_7y",
       "direct_write": false,
       "producers": []

@@ -4,6 +4,19 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-12-01 — LLM Retrieval & Generation audit queues, AI team item 2, D-33; LLD rev 0.44)
+
+- **Decision D-33:** bus queues chosen over AL-5 direct-write — LLM events are genuine domain events; volumes may exceed the per-tenant rate limiter; bus decouples LLM from our HTTP endpoint.
+- **2 new inbound queues (12 → 14):** `llm-generation-audit-q` (subscribed to `llm-generation-events`) and `llm-index-audit-q` (subscribed to `llm-index-events`), each with its `-dlq` and `maxReceiveCount=5`. `llm-document-audit-q` dropped — AI team confirmed `llm.document.events` does not exist as a separate topic.
+- **8 new bus-derived entry types** (all `llm.*`): `llm.generation.completed`, `llm.section.regenerated`, `llm.fact_conflict.resolved`, `llm.artefact.purged` (`compliance_7y`); `llm.artefact.archived`, `llm.section.flagged` (`security_3y`); `llm.generation.failed`, `llm.generation.cancelled` (`access_90d`). Tiers proposed by AI team and confirmed by Audit Log against AL-D2.
+- **Wire types:** 3 of 8 confirmed by HLD v1.60 §9.4 (`GenerationCompleted`, `GenerationFailed`, `GenerationCancelled`); 5 assumed PascalCase — pending AI team confirmation before first deployment (LLD D-33 note).
+- Vocabulary 158 → 166. `api/taxonomy.json` regenerated. LLD §7.1, §25 updated (rev 0.44); HLD updated v1.60 (§9.1, §9.4, §9.5). Queue count 12 → 14 propagated through README, ARCHITECTURE, CONTRIBUTING, VERSIONING, diagrams, `.claude/` and `scripts/init-floci.sh`. No mesh / `internalCallers` / migration change.
+
+### Added (2026-11-30 — Tender departure-lifecycle taxonomy, Tender IAM-D; LLD rev 0.43)
+
+- **3 new bus-derived entry types** on `tender.events`: `tender.tenant_key.destroyed`, `tender.tenant_export.downloaded`, `tender.erasure.applied` — all `compliance_7y` (7-year retention, survives GDPR erasure). No new queue, mesh or migration change.
+- Vocabulary 155 → 158. `api/taxonomy.json` regenerated. LLD §7.1 and §25 updated (rev 0.43).
+
 ### Added (2026-11-30 — Usage & Metering admitted to AL-5, UM-OQ-10; LLD rev 0.42)
 
 - **Mesh identity admitted:** Usage & Metering (`commercial-usage-metering`, SPIFFE `cluster.local/ns/commercial/sa/commercial-usage-metering`) added to `mesh.authorizationPolicy.internalCallerPrincipals` and `networkPolicy.internalCallers` (namespace `commercial`, pod label `app.kubernetes.io/name: commercial-usage-metering`). It writes through `platform-audit` in outbox mode as `commercial-system` (D-25).

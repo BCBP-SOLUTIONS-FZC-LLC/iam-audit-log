@@ -69,6 +69,7 @@ func TestInboundQueues_Frozen(t *testing.T) {
 		"billing-audit-q": "billing", "usage-audit-q": "usage",
 		"entitlement-audit-q": "entitlement",
 		"wf-workflow-audit-q": "wf_workflow", "wf-template-audit-q": "wf_template",
+		"llm-generation-audit-q": "llm_generation", "llm-index-audit-q": "llm_index", // D-33
 	}
 	qs := InboundQueues()
 	if len(qs) != len(want) {
