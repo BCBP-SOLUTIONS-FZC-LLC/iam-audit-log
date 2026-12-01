@@ -102,6 +102,7 @@ var lldTable = []struct {
 	{TopicTender, "TenderKeyInformationExtracted", "tender.key_information.extracted", TierAccess90d},
 	{TopicTender, "TenderKeyInformationReExtracted", "tender.key_information.re_extracted", TierAccess90d},
 	{TopicTender, "TenderDeadlineApproaching", "tender.deadline.approaching", TierAccess90d},
+	// IAM-D (Tender departure-lifecycle, LLD rev 0.43)
 	{TopicTender, "TenderTenantKeyDestroyed", "tender.tenant_key.destroyed", TierCompliance7y},
 	{TopicTender, "TenderTenantExportDownloaded", "tender.tenant_export.downloaded", TierCompliance7y},
 	{TopicTender, "TenderErasureApplied", "tender.erasure.applied", TierCompliance7y},
@@ -114,7 +115,7 @@ var lldTable = []struct {
 	{TopicUsage, "TenantQuotaWarning", "usage.quota.warning", TierAccess90d},
 	{TopicUsage, "TenantQuotaExceeded", "usage.quota.exceeded", TierAccess90d},
 	{TopicUsage, "TenantQuotaRestored", "usage.quota.restored", TierAccess90d},
-	{TopicEntitlement, "TenantEntitlementsChanged", "entitlement.tenant_changed", TierSecurity3y},
+	{TopicEntitlement, "tenant_entitlements_changed", "entitlement.tenant_changed", TierSecurity3y},
 	{TopicWFWorkflow, "TaskCreated", "workflow.task.created", TierAccess90d},
 	{TopicWFWorkflow, "TaskSLAWarning", "workflow.task.sla_warning", TierAccess90d},
 	{TopicWFWorkflow, "TaskSLABreached", "workflow.task.sla_breached", TierAccess90d},
@@ -163,6 +164,7 @@ var lldDirectWrite = map[string]RetentionTier{
 	"billing.token_addon.revoked":                   TierSecurity3y,
 	"billing.token_addon.expired":                   TierSecurity3y,
 	"billing.token_addon.expiry_deferred":           TierSecurity3y,
+	"billing.token_addon.shortfall_resolved":        TierSecurity3y,
 	"commercial.cross_tenant_job.ran":               TierSecurity3y,
 	"commercial.usage.corrected":                    TierSecurity3y,
 	"legal.terms.accepted":                          TierCompliance7y,
@@ -239,8 +241,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 166 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 166 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 167 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 167 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 

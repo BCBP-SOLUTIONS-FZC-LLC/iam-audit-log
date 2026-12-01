@@ -20,6 +20,7 @@ Then make the changes in this order:
 - Bus type: add to `busTypes` map as `{TopicX, "EventName"}: "entry.type"`
 - Direct-write: add to `entryTypes` map with `{tier: TierX, directWrite: true}`
 - Producer-restricted: also add a `producers` slice and reference it in the entry
+- `usage.events` bus type: also add the `EventName` to the `usage-audit-q` `FilterEventTypes` in `internal/config/config.go`, to `filter_policy_for` in `scripts/init-floci.sh`, and to the JSON in `docs/implementation/RELEASE_CHECKLIST.md` (platform Terraform must admit it before the producer publishes it), D-33. `TestQueueCatalog_FilterPolicies_D33` and `TestQueueCatalog_InitFlociFilterPolicies` enforce this
 
 **Step 2 — `api/asyncapi.yaml`** (bus types only)
 - Add the message definition under `components.messages`

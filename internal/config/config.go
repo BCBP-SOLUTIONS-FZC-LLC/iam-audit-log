@@ -29,6 +29,21 @@ type Queue struct {
 	Topic    string // logical topic (LLD §7.1)
 	Consumer string
 	URL      string
+	// FilterEventTypes, when non-nil, is the SNS filter policy on the
+	// subscription's EventType message attribute (set by platform-events on
+	// every publish). nil means catch-all, the default (AL-EVT-2). The one
+	// exception is usage-audit-q (D-33): usage.events also carries
+	// UsagePeriodClosed, which is a Billing input, not an audit event.
+	FilterEventTypes []string
+}
+
+// FilterPolicy is the SNS subscription FilterPolicy JSON for q, or "" for a
+// catch-all subscription.
+func (q Queue) FilterPolicy() string {
+	if q.FilterEventTypes == nil {
+		return ""
+	}
+	return `{"EventType":["` + strings.Join(q.FilterEventTypes, `","`) + `"]}`
 }
 
 // InboundQueues is the frozen §7.1 / §25 inbound catalog, in LLD order.
@@ -42,7 +57,8 @@ func InboundQueues() []Queue {
 		{EnvVar: "SERVICEACCOUNT_AUDIT_QUEUE_URL", Name: "serviceaccount-audit-q", Topic: "iam.serviceaccount.events", Consumer: "serviceaccount"},
 		{EnvVar: "TENDER_AUDIT_QUEUE_URL", Name: "tender-audit-q", Topic: "tender.events", Consumer: "tender"},
 		{EnvVar: "BILLING_AUDIT_QUEUE_URL", Name: "billing-audit-q", Topic: "billing.events", Consumer: "billing"},
-		{EnvVar: "USAGE_AUDIT_QUEUE_URL", Name: "usage-audit-q", Topic: "usage.events", Consumer: "usage"},
+		{EnvVar: "USAGE_AUDIT_QUEUE_URL", Name: "usage-audit-q", Topic: "usage.events", Consumer: "usage",
+			FilterEventTypes: []string{"TenantQuotaWarning", "TenantQuotaExceeded", "TenantQuotaRestored"}}, // D-33
 		{EnvVar: "ENTITLEMENT_AUDIT_QUEUE_URL", Name: "entitlement-audit-q", Topic: "entitlement.events", Consumer: "entitlement"},
 		{EnvVar: "WF_WORKFLOW_AUDIT_QUEUE_URL", Name: "wf-workflow-audit-q", Topic: "wf.workflow.events", Consumer: "wf_workflow"},
 		{EnvVar: "WF_TEMPLATE_AUDIT_QUEUE_URL", Name: "wf-template-audit-q", Topic: "wf.template.events", Consumer: "wf_template"},

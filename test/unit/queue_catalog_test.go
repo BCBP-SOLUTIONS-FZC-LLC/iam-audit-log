@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/config"
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/domain"
 )
 
 func catalogNames() []string {
@@ -74,6 +75,65 @@ func TestQueueCatalog_MatchesInitFloci(t *testing.T) {
 		got = append(got, m[1])
 	}
 	assertSameSet(t, "scripts/init-floci.sh", got)
+}
+
+// AL-EVT-2 / D-33: every subscription is catch-all except usage-audit-q, and a
+// filtered queue's EventType list is exactly the types the §7.1 taxonomy maps
+// on its topic. A new mapped type therefore fails here until the filter (and
+// the platform Terraform subscription) admits it, and an unmapped type such
+// as UsagePeriodClosed can never be let through by accident.
+func TestQueueCatalog_FilterPolicies_D33(t *testing.T) {
+	mapped := map[string][]string{}
+	for _, m := range domain.BusMappings() {
+		mapped[m.Topic] = append(mapped[m.Topic], m.SourceEventType)
+	}
+	var filtered []string
+	for _, q := range config.InboundQueues() {
+		if q.FilterEventTypes == nil {
+			if q.FilterPolicy() != "" {
+				t.Errorf("%s: catch-all queue has a filter policy", q.Name)
+			}
+			continue
+		}
+		filtered = append(filtered, q.Name)
+		got := append([]string(nil), q.FilterEventTypes...)
+		want := append([]string(nil), mapped[q.Topic]...)
+		sort.Strings(got)
+		sort.Strings(want)
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("%s filter %v != types mapped on %s %v", q.Name, got, q.Topic, want)
+		}
+		var pol map[string][]string
+		if err := json.Unmarshal([]byte(q.FilterPolicy()), &pol); err != nil || len(pol) != 1 || len(pol["EventType"]) != len(q.FilterEventTypes) {
+			t.Errorf("%s: malformed filter policy %q (%v)", q.Name, q.FilterPolicy(), err)
+		}
+	}
+	if strings.Join(filtered, ",") != "usage-audit-q" {
+		t.Errorf("filtered queues = %v; only usage-audit-q may carry a filter (D-33), the rest are catch-all (AL-EVT-2)", filtered)
+	}
+}
+
+// The dev topology script applies exactly the catalog's filter policies.
+func TestQueueCatalog_InitFlociFilterPolicies(t *testing.T) {
+	re := regexp.MustCompile(`(?m)^\s+([a-z0-9-]+-audit-q)\) echo '(\{.*\})' ;;$`)
+	got := map[string]string{}
+	for _, m := range re.FindAllStringSubmatch(string(repoFile(t, "scripts/init-floci.sh")), -1) {
+		got[m[1]] = m[2]
+	}
+	want := map[string]string{}
+	for _, q := range config.InboundQueues() {
+		if p := q.FilterPolicy(); p != "" {
+			want[q.Name] = p
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("scripts/init-floci.sh filter policies %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("scripts/init-floci.sh %s policy %q, want %q", k, got[k], v)
+		}
+	}
 }
 
 // The IRSA policy grants consume on exactly the catalog queues.

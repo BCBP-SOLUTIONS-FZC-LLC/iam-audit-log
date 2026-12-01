@@ -41,7 +41,7 @@ is the other team's bug, but Audit Log must know which one is live. Note the com
 For the contract(s) or producer(s) the caller names (default: all of them):
 
 1. **Vocabulary:**
-   - every event type a producer publishes on a topic we consume has a taxonomy row and an `api/asyncapi.yaml` message, with the right tier (AL-INV-6); types we map that the producer no longer publishes;
+   - every event type a producer publishes on a topic we consume has a taxonomy row and an `api/asyncapi.yaml` message, with the right tier (AL-INV-6), except types a filtered subscription excludes on purpose (`usage-audit-q` admits only `config.InboundQueues` `FilterEventTypes`, D-33, so `UsagePeriodClosed` is excluded by design; a mapped `usage.events` type missing from that filter is a finding); types we map that the producer no longer publishes;
    - every entry type an AL-5/AL-6 producer sends is `directWrite`, and for producer-restricted types (`legal.terms.accepted`, `config.group_mapping.purged`) its `source_service` is in the `producers` list; an unknown type is a `422 unknown_entry_type` at the producer;
    - `api/taxonomy.json` matches the code, and the `platform-audit` version each producer pins reads it (or embeds a copy: report its staleness).
 2. **Envelope and payload (bus):** `Envelope.ID` (our dedup key, AL-INV-4; deterministic UUIDv5 where the producer promises it), `type`, `source`, `subject`, `tenant_id`, `time`, `dataschema`, Glue registry name/schema; every payload field we read (actor, target, tenant, `reason`, `source`, `signature_hash`, plan fields) by name, type, format and required/optional. Payload-dispatched types (e.g. `TenantQuotaAddOnChanged` by `reason`, `TenantReactivated` by `source`) need every producer value handled.

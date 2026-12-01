@@ -50,8 +50,9 @@ func TestTopology_QueuesAndDLQsMatchCatalog(t *testing.T) {
 	}
 }
 
-// AL-EVT-2: every audit subscription is catch-all (no filter policy) and
-// uses raw delivery (platform-events requires RawMessageDelivery=true).
+// AL-EVT-2: every audit subscription is catch-all (no filter policy), except
+// usage-audit-q, filtered to the audited EventTypes (D-33); all use raw
+// delivery (platform-events requires RawMessageDelivery=true).
 func TestTopology_SubscriptionsAreCatchAllRawDelivery_ALEVT2(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -69,7 +70,11 @@ func TestTopology_SubscriptionsAreCatchAllRawDelivery_ALEVT2(t *testing.T) {
 		attrs, err := e.sns.GetSubscriptionAttributes(ctx, &sns.GetSubscriptionAttributesInput{SubscriptionArn: aws.String(subARN)})
 		require.NoError(t, err)
 		assert.Equal(t, "true", attrs.Attributes["RawMessageDelivery"], q.Name)
-		assert.Empty(t, attrs.Attributes["FilterPolicy"], "%s must be catch-all (AL-EVT-2)", q.Name)
+		if want := q.FilterPolicy(); want != "" {
+			assert.JSONEq(t, want, attrs.Attributes["FilterPolicy"], "%s filter policy (D-33)", q.Name)
+		} else {
+			assert.Empty(t, attrs.Attributes["FilterPolicy"], "%s must be catch-all (AL-EVT-2)", q.Name)
+		}
 	}
 }
 

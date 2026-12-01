@@ -9,7 +9,8 @@
 #                        production; created here so local dev can publish)
 #   14 SQS queues+DLQs — <topic-short>-audit-q / -dlq, maxReceiveCount=5,
 #                        each subscribed catch-all (no filter, AL-EVT-2)
-#                        with RawMessageDelivery=true
+#                        with RawMessageDelivery=true, except usage-audit-q,
+#                        filtered to the audited EventTypes (D-33)
 #   1 S3 bucket        — iam-audit-archive, Object Lock enabled (§15.4)
 #   6 Glue registries  — iam-auth-events … iam-serviceaccount-events,
 #                        read-only for this service (it registers nothing);
@@ -37,12 +38,26 @@ JSON
   echo "$queue_url"
 }
 
+# SNS filter policy per queue (must equal config.Queue.FilterPolicy; checked by
+# test/unit/queue_catalog_test.go). Empty = catch-all (AL-EVT-2). D-33:
+# usage-audit-q takes only the quota types, never UsagePeriodClosed.
+filter_policy_for() {
+  case "$1" in
+    usage-audit-q) echo '{"EventType":["TenantQuotaWarning","TenantQuotaExceeded","TenantQuotaRestored"]}' ;;
+    *) echo "" ;;
+  esac
+}
+
 subscribe_queue() {
-  local topic_arn="$1" queue_url="$2" queue_arn sub_arn
+  local topic_arn="$1" queue_url="$2" queue_name="$3" queue_arn sub_arn policy
   queue_arn=$(aws sqs get-queue-attributes --queue-url "$queue_url" --attribute-names QueueArn --query Attributes.QueueArn --output text)
   sub_arn=$(aws sns subscribe --topic-arn "$topic_arn" --protocol sqs --notification-endpoint "$queue_arn" --query SubscriptionArn --output text)
   # RawMessageDelivery=true is required by platform-events' consumer.
   aws sns set-subscription-attributes --subscription-arn "$sub_arn" --attribute-name RawMessageDelivery --attribute-value true >/dev/null
+  policy=$(filter_policy_for "$queue_name")
+  if [ -n "$policy" ]; then
+    aws sns set-subscription-attributes --subscription-arn "$sub_arn" --attribute-name FilterPolicy --attribute-value "$policy" >/dev/null
+  fi
 }
 
 # topic (SNS name) : queue : env var
@@ -68,7 +83,7 @@ for pair in $PAIRS; do
   topic="${pair%%:*}"; rest="${pair#*:}"; queue="${rest%%:*}"; envvar="${rest#*:}"
   topic_arn=$(aws sns create-topic --name "$topic" --query TopicArn --output text)
   queue_url=$(create_queue_with_dlq "$queue")
-  subscribe_queue "$topic_arn" "$queue_url"
+  subscribe_queue "$topic_arn" "$queue_url" "$queue"
   summary="${summary}  ${envvar}=${queue_url}\n"
 done
 

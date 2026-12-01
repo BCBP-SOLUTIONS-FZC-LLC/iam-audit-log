@@ -241,11 +241,12 @@ var entryTypes = map[string]taxonomyEntry{
 	"billing.adjustment.issued":           {tier: TierSecurity3y, directWrite: true},
 	"billing.refund.issued":               {tier: TierSecurity3y, directWrite: true},
 	// Token add-on lifecycle (IAM-8/IAM-11; CD-55): purchased arrives on the bus; granted/adjusted/revoked/expired via AL-5 from Entitlements.
-	"billing.token_addon.granted":         {tier: TierSecurity3y, directWrite: true},
-	"billing.token_addon.adjusted":        {tier: TierSecurity3y, directWrite: true},
-	"billing.token_addon.revoked":         {tier: TierSecurity3y, directWrite: true},
-	"billing.token_addon.expired":         {tier: TierSecurity3y, directWrite: true}, // IAM-11: pack reaches 12 months after purchase with tokens unused
-	"billing.token_addon.expiry_deferred": {tier: TierSecurity3y, directWrite: true}, // ENT-D8: expiry deferred because Usage & Metering settlement (UM-I2) failed; once per pack per due date
+	"billing.token_addon.granted":            {tier: TierSecurity3y, directWrite: true},
+	"billing.token_addon.adjusted":           {tier: TierSecurity3y, directWrite: true},
+	"billing.token_addon.revoked":            {tier: TierSecurity3y, directWrite: true},
+	"billing.token_addon.expired":            {tier: TierSecurity3y, directWrite: true}, // IAM-11: pack reaches 12 months after purchase with tokens unused
+	"billing.token_addon.expiry_deferred":    {tier: TierSecurity3y, directWrite: true}, // ENT-D8: expiry deferred because Usage & Metering settlement (UM-I2) failed; once per pack per due date
+	"billing.token_addon.shortfall_resolved": {tier: TierSecurity3y, directWrite: true}, // ENT-D11: disposition of an add-on shortfall (operator ENT-O7 or auto-accept ENT-I3); once per shortfall
 	// Cross-tenant bulk jobs (period rollover, limit sync, reconciliation) audit one entry
 	// per run, not per tenant, using the platform_tenant sentinel UUID (CD-21; HLD §7.2).
 	"commercial.cross_tenant_job.ran": {tier: TierSecurity3y, directWrite: true},
@@ -396,7 +397,7 @@ var busTypes = map[busKey]string{
 	{TopicUsage, "TenantQuotaExceeded"}: "usage.quota.exceeded",
 	{TopicUsage, "TenantQuotaRestored"}: "usage.quota.restored", // CD-21: new v0.7 event
 
-	{TopicEntitlement, "TenantEntitlementsChanged"}: "entitlement.tenant_changed", // CD-21
+	{TopicEntitlement, "tenant_entitlements_changed"}: "entitlement.tenant_changed", // CD-21; the wire type (envelope type, SNS EventType, Glue schema name), not the HLD name TenantEntitlementsChanged (rev 0.44)
 
 	{TopicWFWorkflow, "TaskCreated"}:      "workflow.task.created",
 	{TopicWFWorkflow, "TaskSLAWarning"}:   "workflow.task.sla_warning",

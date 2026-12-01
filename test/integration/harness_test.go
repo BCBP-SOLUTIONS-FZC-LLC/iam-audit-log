@@ -23,6 +23,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
+	snstypes "github.com/aws/aws-sdk-go-v2/service/sns/types"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	sqstypes "github.com/aws/aws-sdk-go-v2/service/sqs/types"
 	"github.com/stretchr/testify/require"
@@ -78,12 +79,25 @@ func (e *env) topicARN(name string) string {
 }
 
 // publish sends body to topic the way a producer's SNS publisher does.
+// publish sends body to topic as platform-events' SNS publisher does: with
+// the reserved EventType message attribute taken from the envelope's type,
+// which subscription filter policies match on (usage-audit-q, D-33). A body
+// that is not a JSON envelope (malformed-message tests) goes without it.
 func (e *env) publish(t *testing.T, topic string, body []byte) {
 	t.Helper()
-	_, err := e.sns.Publish(context.Background(), &sns.PublishInput{
+	in := &sns.PublishInput{
 		TopicArn: aws.String(e.topicARN(topic)),
 		Message:  aws.String(string(body)),
-	})
+	}
+	var env struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(body, &env) == nil && env.Type != "" {
+		in.MessageAttributes = map[string]snstypes.MessageAttributeValue{
+			"EventType": {DataType: aws.String("String"), StringValue: aws.String(env.Type)},
+		}
+	}
+	_, err := e.sns.Publish(context.Background(), in)
 	require.NoError(t, err)
 }
 

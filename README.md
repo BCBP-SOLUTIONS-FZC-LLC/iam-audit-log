@@ -1,10 +1,10 @@
 # iam-audit-log
 
-The Audit Log Service is the **compliance system of record** for the Tender Management SaaS platform. It keeps one append-only, tenant-scoped store that answers *"who did what, to what, when, and from where"* for every IAM and domain service. It is a **pure sink**: it consumes every audit-bearing SNS topic through 14 SQS queues and accepts a small set of non-bus "direct audit writes" over the mesh. It publishes nothing and has no outbox (AL-INV-10). Tenant admins read their trail through a plan-window-clamped query and export API. Compliance callers read it through a mesh-only provenance endpoint.
+The Audit Log Service is the **compliance system of record** for the Tender Management SaaS platform. It keeps one append-only, tenant-scoped store that answers *"who did what, to what, when, and from where"* for every IAM and domain service. It is a **pure sink**: it consumes every audit-bearing SNS topic through 12 SQS queues and accepts a small set of non-bus "direct audit writes" over the mesh. It publishes nothing and has no outbox (AL-INV-10). Tenant admins read their trail through a plan-window-clamped query and export API. Compliance callers read it through a mesh-only provenance endpoint.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`
 **Module:** Go 1.26.11 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
-**Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.44**. Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-33) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
+**Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.45** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, the platform-audit open items D-25..D-28, the Tender, Entitlements and Usage & Metering taxonomy and admissions, and the `usage-audit-q` filter, D-32/D-33). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-33) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
 
 **Status:** **v0.5.0** released 2026-11-29 (MINOR: 47 `tender.events` entry types for Tender TND-Q7, taxonomy 152). `v0.4.0` (2026-11-29) added `billing.trial_addon_cap.changed` (Billing B-O18, taxonomy 105). `v0.3.0` (2026-11-28) added Billing operator types `billing.invoice.suspension_disposition` and `billing.provider.certification_reviewed`, `billing.token_addon.refunded` (taxonomy 104) and attributed automated Commercial bus events to `{service_account, …00c1}` (D-30); `v0.2.0` (2026-11-18) added `config.plan.trial_profile.updated` and the Catalog CAT-I2 port fix; `v0.1.1` (2026-11-16) was the first published release; `v0.1.0` is a tag with no published release. Signed image and chart; not yet deployed: the release deploy gate is opt-in, D-29. Shared libraries: platform-gincommon/v2 v2.7.0, platform-events/v2 v2.3.0, platform-pgcommon/v2 v2.0.2; merged test coverage **96.3%** (gate 95%); deployment prerequisites outside this repo (Terraform roles, Istio, the KMS key ARN, the Object Lock bucket) are tracked in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
 ---
@@ -179,7 +179,7 @@ iam-audit-log/
 ├── api/asyncapi.yaml                  # 14 consumed channels, receive-only
 ├── docs/
 │   ├── lld/                           # The spec: §17 error taxonomy, §16 open questions, §22 decisions
-│   ├── implementation/                # BUILD_PLAN.md (phases, D-1..D-32, gaps), RELEASE_CHECKLIST.md
+│   ├── implementation/                # BUILD_PLAN.md (phases, D-1..D-33, gaps), RELEASE_CHECKLIST.md
 │   ├── architecture/                  # Mermaid diagrams
 │   ├── swagger/                       # Generated REST contract (make swag)
 │   ├── observability/                 # Observability standard here, generated metric inventory, migration, per-alert runbooks
@@ -219,7 +219,7 @@ iam-audit-log/
 | **Primary store** | PostgreSQL 15, database `audit` (PgBouncer transaction pooling in production) | `audit_events` is partitioned monthly on `occurred_at`, with a DEFAULT partition as a safety net. `FORCE ROW LEVEL SECURITY` and GUC `app.tenant_id`. Three roles: `audit_app` (server, INSERT+SELECT on `audit_events`, RLS-bound), `audit_reconciler` (BYPASSRLS, jobs only) and `audit_migrator` (DDL). |
 | **Cache** | None | No cache means no invalidation cost. Every read hits Postgres or S3, which is the right posture for a compliance store (LLD §6, §21). |
 | **Events (outbound)** | **None** | No SNS publisher, no outbox (AL-INV-10). The server warns and ignores `SNS_TOPIC_ARN`/`OUTBOX_DATABASE_URL` if they are set. |
-| **Events (inbound)** | AWS SQS, 14 queues | `<topic>-audit-q`, each with a `-dlq` and `maxReceiveCount=5`. Each is subscribed catch-all (no filter policy, AL-EVT-2) with `RawMessageDelivery=true`. Consumed through `platform-events`. Dedup is on `Envelope.ID` in the same transaction as the insert. |
+| **Events (inbound)** | AWS SQS, 14 queues | `<topic>-audit-q`, each with a `-dlq` and `maxReceiveCount=5`. Each is subscribed catch-all (no filter policy, AL-EVT-2), except `usage-audit-q`, filtered to the three quota types (D-33), with `RawMessageDelivery=true`. Consumed through `platform-events`. Dedup is on `Envelope.ID` in the same transaction as the insert. |
 | **Schema registry** | AWS Glue, 6 IAM registries (read-only) | The codec is invoked only when the envelope's `dataschema` is set. A plain-JSON envelope skips it (AL-D12). This service registers no schemas. |
 | **Archive / exports** | AWS S3 `iam-audit-archive`, SSE-KMS `alias/iam-audit-archive`, Object Lock `COMPLIANCE` | Per-tenant, per-tier parts (`ARCHIVE_PART_MAX_ROWS`) go into a sealed manifest (D-12/D-20). Exports are written to the same bucket and read back through presigned URLs. |
 
@@ -241,7 +241,7 @@ Every caller of `/api/v1/internal/*` must run on the internal service mesh (mTLS
 
 ### 2. Bus producers: publish to your own topic, and nothing else is needed
 
-Every producer below publishes to its own topic as usual. This service owns the catch-all audit subscription on each one (LLD §18.1):
+Every producer below publishes to its own topic as usual. This service owns the audit subscription on each one (LLD §18.1), catch-all except on `usage.events` (D-33):
 
 | Producer | Topic | Audit queue |
 |---|---|---|
@@ -253,7 +253,7 @@ Every producer below publishes to its own topic as usual. This service owns the 
 | Token Service | `iam.serviceaccount.events` | `serviceaccount-audit-q` |
 | Tender Service | `tender.events` | `tender-audit-q` |
 | Billing | `billing.events` | `billing-audit-q` (also drives `tenant_plan_window`) |
-| Usage & Metering | `usage.events` | `usage-audit-q` |
+| Usage & Metering | `usage.events` | `usage-audit-q` (only the three quota types; `UsagePeriodClosed` is filtered out, D-33) |
 | Workflow Engine | `wf.workflow.events`, `wf.template.events` | `wf-workflow-audit-q`, `wf-template-audit-q` |
 | Commercial Entitlements | `entitlement.events` | `entitlement-audit-q` |
 | LLM Retrieval & Generation | `llm-generation-events`, `llm-index-events` | `llm-generation-audit-q`, `llm-index-audit-q` |
@@ -278,7 +278,7 @@ This path is for audit facts that have no bus event (AL-D1). The **caller invari
 | Realm Provisioner | `config.idp.changed`; `legal.terms.accepted` (the tenant owner's terms acceptance at RP-1/RP-2: `compliance_7y`, kept through GDPR erasure; key `TermsAccepted:<tenant_id>:<user_id>:<version>`; only this producer may write it today) |
 | Signup / onboarding | `tenant.owner_signed_up` |
 | Operator tooling | `security.cross_tenant_access` on every `admin_readonly` session |
-| Commercial Entitlements (ns `commercial`) | `config.entitlement_override.set`, `.removed`, `.expired` (incl. trial overrides, `scope: "trial"`, D-32); `config.trial_assignment.set`; `billing.token_addon.granted`, `.adjusted`, `.revoked`, `.expired`, `.expiry_deferred` |
+| Commercial Entitlements (ns `commercial`) | `config.entitlement_override.set`, `.removed`, `.expired` (incl. trial overrides, `scope: "trial"`, D-32); `config.trial_assignment.set`; `billing.token_addon.granted`, `.adjusted`, `.revoked`, `.expired`, `.expiry_deferred`, `.shortfall_resolved` |
 | Commercial Billing (ns `billing`) | `billing.adjustment.issued`; `billing.refund.issued`; `billing.conversion.stub`, `.conversion.reverted`; `billing.saga.resolved`; `billing.collection.paused`; `billing.price_book.changed`; `billing.provider.certified`, `.provider.certification_revoked` |
 | Commercial Usage & Metering (ns `commercial`) | `commercial.cross_tenant_job.ran` per job run; `commercial.usage.corrected` (UM-O4 operator correction, under the tenant) |
 | Platform cross-tenant jobs | `commercial.cross_tenant_job.ran` under the `platform_tenant` sentinel UUID (AL-D14) |
@@ -486,7 +486,7 @@ make docker-up
 `scripts/init-floci.sh` runs automatically as floci's ready hook. It provisions:
 
 - 14 SNS topics
-- 12 `*-audit-q` queues, each with a `-dlq` and `maxReceiveCount=5`, subscribed catch-all with `RawMessageDelivery=true`
+- 12 `*-audit-q` queues, each with a `-dlq` and `maxReceiveCount=5`, subscribed catch-all (except `usage-audit-q`, D-33) with `RawMessageDelivery=true`
 - the `iam-audit-archive` S3 bucket with Object Lock enabled
 - 6 Glue registries (`iam-auth-events` … `iam-serviceaccount-events`), created last
 
@@ -503,7 +503,7 @@ docker compose exec floci aws --region ap-south-1 s3api get-object-lock-configur
 docker compose exec floci aws --region ap-south-1 glue list-registries
 ```
 
-Every queue should be subscribed with no `FilterPolicy` (catch-all, AL-EVT-2):
+Every queue should be subscribed with no `FilterPolicy` (catch-all, AL-EVT-2), except `usage-audit-q`, whose policy admits only `TenantQuotaWarning`, `TenantQuotaExceeded` and `TenantQuotaRestored` (D-33):
 
 ```bash
 docker compose exec floci aws --region ap-south-1 sns list-subscriptions \
@@ -870,7 +870,7 @@ Hot-path writes (AL-5/AL-6 and bus ingest) depend on **Postgres only**.
 
 ### 3. Async event dependencies
 
-**Events this service consumes:** all 14 queues in [Integrating §2](#2-bus-producers-publish-to-your-own-topic-and-nothing-else-is-needed). Each is catch-all, so every type on the topic is recorded. Two event families also drive side effects beyond the audit row:
+**Events this service consumes:** all 14 queues in [Integrating §2](#2-bus-producers-publish-to-your-own-topic-and-nothing-else-is-needed). Each is catch-all, so every type on the topic is recorded, except `usage-audit-q`, which takes only the three quota types (D-33). Two event families also drive side effects beyond the audit row:
 
 | Event | Queue | Side effect |
 |---|---|---|
@@ -885,7 +885,7 @@ Hot-path writes (AL-5/AL-6 and bus ingest) depend on **Postgres only**.
 |---|---|
 | **PostgreSQL** (`audit` DB) | The trail, the ledger, the archive state, export jobs and redaction tasks. RLS, monthly partitions, three roles. |
 | **AWS SQS** | 12 `*-audit-q` queues, each with a `-dlq` (`maxReceiveCount=5`) |
-| **AWS SNS** | Producer-owned topics. This service only holds the catch-all subscriptions. |
+| **AWS SNS** | Producer-owned topics. This service only holds the audit subscriptions (catch-all, except `usage-audit-q`, filtered to the quota types, D-33). |
 | **AWS S3 + KMS** | `iam-audit-archive`: Object Lock COMPLIANCE archive and export objects, SSE-KMS `alias/iam-audit-archive` |
 | **AWS Glue Schema Registry** | 6 IAM registries, read-only, used only for envelopes that carry `dataschema` |
 
@@ -922,7 +922,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, extending the taxo
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Detailed architecture narrative |
 | [`docs/architecture/`](docs/architecture/README.md) | Mermaid diagrams |
 | [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | The LLD: §5 API, §7 events, §11 observability, §17 error taxonomy, §22 decisions |
-| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-32, gaps |
+| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-33, gaps |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo |
 | [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented here, metric inventory, migration, per-alert runbooks |

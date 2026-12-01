@@ -4,18 +4,21 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-### Added (2026-12-01 — LLM Retrieval & Generation audit queues, AI team item 2, D-33; LLD rev 0.44)
+### Added (2026-12-01 — Entitlements: add-on shortfall disposition ENT-D11; LLD rev 0.45)
 
-- **Decision D-33:** bus queues chosen over AL-5 direct-write — LLM events are genuine domain events; volumes may exceed the per-tenant rate limiter; bus decouples LLM from our HTTP endpoint.
-- **2 new inbound queues (12 → 14):** `llm-generation-audit-q` (subscribed to `llm-generation-events`) and `llm-index-audit-q` (subscribed to `llm-index-events`), each with its `-dlq` and `maxReceiveCount=5`. `llm-document-audit-q` dropped — AI team confirmed `llm.document.events` does not exist as a separate topic.
-- **8 new bus-derived entry types** (all `llm.*`): `llm.generation.completed`, `llm.section.regenerated`, `llm.fact_conflict.resolved`, `llm.artefact.purged` (`compliance_7y`); `llm.artefact.archived`, `llm.section.flagged` (`security_3y`); `llm.generation.failed`, `llm.generation.cancelled` (`access_90d`). Tiers proposed by AI team and confirmed by Audit Log against AL-D2.
-- **Wire types:** 3 of 8 confirmed by HLD v1.60 §9.4 (`GenerationCompleted`, `GenerationFailed`, `GenerationCancelled`); 5 assumed PascalCase — pending AI team confirmation before first deployment (LLD D-33 note).
-- Vocabulary 158 → 166. `api/taxonomy.json` regenerated. LLD §7.1, §25 updated (rev 0.44); HLD updated v1.60 (§9.1, §9.4, §9.5). Queue count 12 → 14 propagated through README, ARCHITECTURE, CONTRIBUTING, VERSIONING, diagrams, `.claude/` and `scripts/init-floci.sh`. No mesh / `internalCallers` / migration change.
+- **New direct-write entry type `billing.token_addon.shortfall_resolved`** (`security_3y`, AL-5/AL-6, any producer like the other `billing.token_addon.*` types). Written by Entitlements once per add-on shortfall when it is resolved: by an operator (ENT-O7, actor `{user, <operator sub>}`) or auto-accepted within tolerance (ENT-I3, actor `{service_account, …00c1}`). Target `{quota_addon_shortfall, <shortfall_id>}`; metadata includes `resolution`, `disposition_owner` and `disposition_ref` (Usage & Metering's `correction_id` for a `metering_correction`).
+- Vocabulary 155 → 156. `api/taxonomy.json` regenerated. LLD §7.1 and §25 updated (rev 0.45). No route, schema, migration, queue, metric or mesh change: Entitlements is already admitted.
 
-### Added (2026-11-30 — Tender departure-lifecycle taxonomy, Tender IAM-D; LLD rev 0.43)
+### Fixed (2026-12-01 — Entitlements event type on the wire; LLD rev 0.44)
 
-- **3 new bus-derived entry types** on `tender.events`: `tender.tenant_key.destroyed`, `tender.tenant_export.downloaded`, `tender.erasure.applied` — all `compliance_7y` (7-year retention, survives GDPR erasure). No new queue, mesh or migration change.
-- Vocabulary 155 → 158. `api/taxonomy.json` regenerated. LLD §7.1 and §25 updated (rev 0.43).
+- **`entitlement.events` now maps `tenant_entitlements_changed`**, the type Entitlements actually publishes (envelope `type`, SNS `EventType`, Glue schema name), to `entitlement.tenant_changed` (`security_3y`). The old key was the HLD name `TenantEntitlementsChanged`, which never appears on the wire, so every Entitlements event would have been stored as `entitlement.unknown` and raised `IAMAuditLogUnknownEventTypes`. The PascalCase key is dropped; nothing was deployed, so no rows are affected.
+- AsyncAPI message `name` follows the wire type. `entitlement-audit-q` stays catch-all (AL-EVT-2). No entry type, vocabulary count, route, schema, migration, metric or mesh change.
+
+### Changed (2026-12-01 — `usage-audit-q` filter, Usage & Metering note; LLD rev 0.43)
+
+- **D-33: `usage-audit-q` is filtered to the audited quota types.** Its SNS subscription takes only `TenantQuotaWarning`, `TenantQuotaExceeded` and `TenantQuotaRestored` (`FilterPolicy` on the `EventType` message attribute). Usage & Metering's monthly `UsagePeriodClosed` is Billing's input, not an audit event; without the filter each one would be stored as `usage.unknown` for 3 years and fire `IAMAuditLogUnknownEventTypes`. Every other subscription stays catch-all (AL-EVT-2, amended).
+- `config.InboundQueues` carries the filter (`FilterEventTypes`); `scripts/init-floci.sh` applies it locally. New `TestQueueCatalog_FilterPolicies_D33` keeps the filter equal to the types mapped on `usage.events`, and `TestQueueCatalog_InitFlociFilterPolicies` keeps the script in step.
+- **Deploy action:** set the same `FilterPolicy` on the `usage-audit-q` subscription in platform Terraform in each environment (RELEASE_CHECKLIST item 12), before Usage & Metering publishes `UsagePeriodClosed` there. No entry type, route, schema, migration, metric or mesh change.
 
 ### Added (2026-11-30 — Usage & Metering admitted to AL-5, UM-OQ-10; LLD rev 0.42)
 
