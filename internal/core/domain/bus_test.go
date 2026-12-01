@@ -265,7 +265,7 @@ func TestBuildBusEntry_CommercialSources_CD17(t *testing.T) {
 		{
 			source:    CommercialSourceEntitlements,
 			topic:     TopicEntitlement,
-			typ:       "TenantEntitlementsChanged",
+			typ:       "tenant_entitlements_changed",
 			actor:     opID,
 			wantEntry: "entitlement.tenant_changed",
 			wantActor: ActorUser,

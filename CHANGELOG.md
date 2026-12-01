@@ -4,6 +4,11 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed (2026-12-01 — Entitlements event type on the wire; LLD rev 0.44)
+
+- **`entitlement.events` now maps `tenant_entitlements_changed`**, the type Entitlements actually publishes (envelope `type`, SNS `EventType`, Glue schema name), to `entitlement.tenant_changed` (`security_3y`). The old key was the HLD name `TenantEntitlementsChanged`, which never appears on the wire, so every Entitlements event would have been stored as `entitlement.unknown` and raised `IAMAuditLogUnknownEventTypes`. The PascalCase key is dropped; nothing was deployed, so no rows are affected.
+- AsyncAPI message `name` follows the wire type. `entitlement-audit-q` stays catch-all (AL-EVT-2). No entry type, vocabulary count, route, schema, migration, metric or mesh change.
+
 ### Changed (2026-12-01 — `usage-audit-q` filter, Usage & Metering note; LLD rev 0.43)
 
 - **D-33: `usage-audit-q` is filtered to the audited quota types.** Its SNS subscription takes only `TenantQuotaWarning`, `TenantQuotaExceeded` and `TenantQuotaRestored` (`FilterPolicy` on the `EventType` message attribute). Usage & Metering's monthly `UsagePeriodClosed` is Billing's input, not an audit event; without the filter each one would be stored as `usage.unknown` for 3 years and fire `IAMAuditLogUnknownEventTypes`. Every other subscription stays catch-all (AL-EVT-2, amended).
