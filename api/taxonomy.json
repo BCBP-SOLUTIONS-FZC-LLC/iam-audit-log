@@ -146,6 +146,12 @@
       "producers": []
     },
     {
+      "entry_type": "billing.token_addon.shortfall_resolved",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": []
+    },
+    {
       "entry_type": "billing.trial_addon_cap.changed",
       "tier": "security_3y",
       "direct_write": true,

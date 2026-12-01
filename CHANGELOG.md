@@ -4,6 +4,11 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-12-01 — Entitlements: add-on shortfall disposition ENT-D11; LLD rev 0.45)
+
+- **New direct-write entry type `billing.token_addon.shortfall_resolved`** (`security_3y`, AL-5/AL-6, any producer like the other `billing.token_addon.*` types). Written by Entitlements once per add-on shortfall when it is resolved: by an operator (ENT-O7, actor `{user, <operator sub>}`) or auto-accepted within tolerance (ENT-I3, actor `{service_account, …00c1}`). Target `{quota_addon_shortfall, <shortfall_id>}`; metadata includes `resolution`, `disposition_owner` and `disposition_ref` (Usage & Metering's `correction_id` for a `metering_correction`).
+- Vocabulary 155 → 156. `api/taxonomy.json` regenerated. LLD §7.1 and §25 updated (rev 0.45). No route, schema, migration, queue, metric or mesh change: Entitlements is already admitted.
+
 ### Fixed (2026-12-01 — Entitlements event type on the wire; LLD rev 0.44)
 
 - **`entitlement.events` now maps `tenant_entitlements_changed`**, the type Entitlements actually publishes (envelope `type`, SNS `EventType`, Glue schema name), to `entitlement.tenant_changed` (`security_3y`). The old key was the HLD name `TenantEntitlementsChanged`, which never appears on the wire, so every Entitlements event would have been stored as `entitlement.unknown` and raised `IAMAuditLogUnknownEventTypes`. The PascalCase key is dropped; nothing was deployed, so no rows are affected.
