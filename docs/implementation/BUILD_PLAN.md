@@ -141,7 +141,7 @@ Pinned (from sibling `go.mod`, matches LLD §3.1): Go `1.26.6`, `platform-events
 
   Caller-supplied label values (`source_service`, `plan_code`) are bounded to slugs, else `other`, so cardinality can't explode.
 - [x] Log hygiene: an audit of every log call found IDs only, no metadata or payload. Schema-validation errors are now rendered as instance paths plus keywords only, because the validator's messages quote payload values and reach logs through the retry/DLQ path.
-- [x] Alerts: `deploy/helm/templates/prometheusrule.yaml` (`prometheusRule.enabled`) plus the static mirror `deploy/monitoring/app-alerts.yml`, 19 rules:
+- [x] Alerts: `deploy/helm/templates/prometheusrule.yaml` (`prometheusRule.enabled`) plus the static mirror `deploy/observability/app-alerts.yml`, 19 rules:
   - DLQ > 0, malformed envelopes > 0 (D-3), DEFAULT rows > 0, archive stalled, stuck pending redactions and RLS cross-tenant are Critical;
   - catalog stale 2×/10×, archive lag 1 d/3 d, unknown types, direct-write errors, ingest-lag SLO and CronJob failures (gap 40 ops note) are graded.
   Each carries a `runbook_url`.
@@ -373,8 +373,8 @@ Found during Phase 8:
   - **Tier 2 (`iam_*`):** `iam_rls_violations_total{violation_type}`, user-profile's IAM domain metric. It was registered but **never fed**, so the Critical RLS alert could not fire. Migration `000010` adds `audit_rls_violation_counts()`, a watermark-advancing SECURITY DEFINER function that counts each logged violation exactly once across all replicas; `OpsMonitor` feeds it every pass.
   - **Tier 3 (`iam_audit_log_*`):**
     - gauge names fixed: `default_partition_rows_total` → `default_partition_rows`; `archive_stalled` → `archive_stalled_partitions`; `iam_audit_log_dlq_messages_total` (gauge) → Canonical `platform_dlq_depth{queue}`;
-    - the old names are **emitted in parallel, marked deprecated with replacement and sunset** in `deploy/monitoring/metric-registry.yaml`.
+    - the old names are **emitted in parallel, marked deprecated with replacement and sunset** in `deploy/observability/metric-registry.yaml`.
   - **Labels:**
     - `service` is now injected centrally as `"audit-log"`, the service name within the domain, overriding gincommon's `iam-audit-log`, as event-consumer does. `domain`/`service`/`environment` are injected in `platformLabels`/`serviceLabels` only.
     - Label-set and value changes on unchanged names can't be dual-emitted, since Prometheus allows one label set per name. They are applied directly because **the service has never been released** (no tag, no deployment). The compatibility period applies to the renamed series.
-  - **Governance:** `metrics/registry.go` (`PlatformRegistry` + `DomainRegistry`, read by `metrics-registry-lint.sh`), `deploy/monitoring/metric-registry.yaml` (the full inventory with the label vocabulary) and `metric-lint.yaml` (the CI checks).
+  - **Governance:** `metrics/registry.go` (`PlatformRegistry` + `DomainRegistry`, read by `metrics-registry-lint.sh`), `deploy/observability/metric-registry.yaml` (the full inventory with the label vocabulary) and `metric-lint.yaml` (the CI checks).

@@ -184,7 +184,7 @@ iam-audit-log/
 │   ├── swagger/                       # Generated REST contract (make swag)
 │   ├── observability/                 # Observability standard here, generated metric inventory, migration, per-alert runbooks
 │   └── runbook.md                     # RB-1..RB-10
-├── deploy/                            # helm/ (Deployment + 4 CronJobs, NetworkPolicy, Istio mesh policy), monitoring/ (rules, registry,
+├── deploy/                            # helm/ (Deployment + 4 CronJobs, NetworkPolicy, Istio mesh policy), observability/ (rules, registry,
 │                                      #   dashboard), iam/policy.json
 ├── scripts/                           # init-floci.sh, merge_coverage.py, gen-prometheusrule.py
 ├── .githooks/pre-commit               # tidy + fmt-check + vet + lint; installed by make setup
@@ -382,7 +382,7 @@ In dev, `.env-example` points all three DSNs at the local `postgres` superuser. 
 | `make swag` / `make swag-check` | Regenerate / verify `docs/swagger` |
 | `make metrics-lint` / `make metrics-inventory` | platform-gincommon `metricslint` + inventory drift / regenerate `docs/observability/metric-registry.md` |
 | `make docs-serve` | Run the server and print the `/asyncapi` doc URLs |
-| `make prometheusrule` | Regenerate the Helm `PrometheusRule` from `deploy/monitoring/` (`scripts/gen-prometheusrule.py`) |
+| `make prometheusrule` | Regenerate the Helm `PrometheusRule` from `deploy/observability/` (`scripts/gen-prometheusrule.py`) |
 | `make migrate-create NAME=<x>` | New `NNNNNN_<x>.up.sql`/`.down.sql` pair |
 | `make pin-base-images` | Re-pin the Dockerfile base-image digests and write `.docker-digests` |
 | `make install-hooks` / `make godoc` / `make help` | Install the pre-commit hook / serve pkgsite at `:8080` / list every target |
@@ -581,7 +581,7 @@ docker compose exec floci aws --region ap-south-1 sqs receive-message \
 - **`test/postgres/role_confinement_test.go`** and **`job_lease_test.go`**: the reconciler's repositories are refused as `audit_app` (42501) and its reads stay fail-closed; one reconciler run per job (migration `000011`).
 - **`test/integration/wire_test.go`**: `TestWire_MalformedEnvelopeForwardedToDLQ_D22`, a non-envelope body lands in its queue's DLQ instead of being deleted.
 - **`test/unit/deploy_contract_test.go`** / **`observability_contract_test.go`**: `TestHelm_InternalRoutesRequireMeshIdentity` (mesh policy + caller allow-list), `TestIAMPolicy_LeastPrivilege` (DLQ send only), `TestAlerts_RunbookURLsResolve`.
-- **`test/unit/metrics_registry_test.go`**: `TestMetricRegistry_Conformance`, `…_VocabularyMatchesCode`, `…_ForbiddenLabelsAgree`, `…_ChecksAreGated`. They keep `registry.go`, the code and `deploy/monitoring/metric-registry.yaml` in lockstep. `TestAlerts_StaticMirrorMatchesHelm` keeps the static rule files and the Helm `PrometheusRule` identical.
+- **`test/unit/metrics_registry_test.go`**: `TestMetricRegistry_Conformance`, `…_VocabularyMatchesCode`, `…_ForbiddenLabelsAgree`, `…_ChecksAreGated`. They keep `registry.go`, the code and `deploy/observability/metric-registry.yaml` in lockstep. `TestAlerts_StaticMirrorMatchesHelm` keeps the static rule files and the Helm `PrometheusRule` identical.
 
 ### Coverage
 
@@ -659,7 +659,7 @@ These come from `internal/config/config.go`, with defaults as coded. `.env-examp
 
 ## Observability
 
-**SLOs** (`deploy/monitoring/slo-rules.yml`, multi-window burn-rate alerts):
+**SLOs** (`deploy/observability/slo-rules.yml`, multi-window burn-rate alerts):
 
 | SLO | Objective |
 |---|---|
@@ -691,7 +691,7 @@ Metrics follow the **Enterprise Platform Observability Standard** (LLD §11, gap
 
 ### Alerts, dashboards and runbooks
 
-`deploy/monitoring/` holds four files:
+`deploy/observability/` holds four files:
 
 - `app-alerts.yml`: 24 alerts
 - `slo-rules.yml`: 6 burn-rate alerts
@@ -925,7 +925,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, extending the taxo
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo |
 | [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented here, metric inventory, migration, per-alert runbooks |
-| [`deploy/monitoring/README.md`](deploy/monitoring/README.md) | Metric inventory, rule files, dashboard |
+| [`deploy/observability/README.md`](deploy/observability/README.md) | Metric inventory, rule files, dashboard |
 | [`CHANGELOG.md`](CHANGELOG.md) / [`VERSIONING.md`](VERSIONING.md) | Release history / versioning policy |
 
 ---

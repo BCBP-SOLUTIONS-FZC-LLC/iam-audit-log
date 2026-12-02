@@ -10,7 +10,7 @@ compliance system of record. Its two standing rules:
   functions.
 
 Alert, recording and SLO rules live in `deploy/helm/templates/prometheusrule.yaml`
-(generated from `deploy/monitoring/{app-alerts,recording-rules,slo-rules}.yml`).
+(generated from `deploy/observability/{app-alerts,recording-rules,slo-rules}.yml`).
 The Critical archival, redaction and DLQ gauges are published by `cmd/server` from
 DB/SQS state (D-21), so they fire even though the reconciler CronJob is not scraped.
 
@@ -24,7 +24,7 @@ Tier 3 gauges renamed in gap 46, are no longer emitted; their replacements are i
 index is [`observability/runbooks.md`](observability/runbooks.md); the procedures
 below are the full steps it links to.
 
-Dashboard: `deploy/monitoring/dashboard-audit-log.json` (Grafana uid `iam-audit-log`).
+Dashboard: `deploy/observability/dashboard-audit-log.json` (Grafana uid `iam-audit-log`).
 
 Conventions used below:
 

@@ -35,7 +35,7 @@ type RegistryEntry struct {
 // records (business.go builds each with gincommon.NewShared*Vec, so name,
 // help, labels and buckets are the central registry's). platform-events
 // registers the same names and reuses these collectors. Keep in lockstep
-// with deploy/monitoring/metric-registry.yaml, which TestMetricRegistry_*
+// with deploy/observability/metric-registry.yaml, which TestMetricRegistry_*
 // checks.
 //
 // One field per line, gofmt-aligned: metrics-registry-lint.sh's awk parser

@@ -66,7 +66,7 @@ type OpsMetrics interface {
 // emits. They are part of the observability contract (Enterprise Platform
 // Observability Standard, "Label governance"), use the Platform
 // Observability Registry's vocabulary, and mirror the allowed values in
-// deploy/monitoring/metric-registry.yaml; TestMetricRegistry_* checks the
+// deploy/observability/metric-registry.yaml; TestMetricRegistry_* checks the
 // two agree.
 const (
 	// ReasonMaxReceiveCount: the message reached the dead-letter threshold

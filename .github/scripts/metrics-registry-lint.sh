@@ -39,12 +39,12 @@ except ImportError:
 
 REGISTRY_GO = "internal/adapter/outbound/metrics/registry.go"
 RULE_FILES = [
-    "deploy/monitoring/app-alerts.yml",
-    "deploy/monitoring/recording-rules.yml",
-    "deploy/monitoring/slo-rules.yml",
+    "deploy/observability/app-alerts.yml",
+    "deploy/observability/recording-rules.yml",
+    "deploy/observability/slo-rules.yml",
 ]
-DASHBOARD = "deploy/monitoring/dashboard-audit-log.json"
-ADAPTER = "deploy/monitoring/prometheus-adapter-rule.yaml"
+DASHBOARD = "deploy/observability/dashboard-audit-log.json"
+ADAPTER = "deploy/observability/prometheus-adapter-rule.yaml"
 HPA = "deploy/helm/templates/hpa.yaml"
 MARK = "metric_status: proposed"
 

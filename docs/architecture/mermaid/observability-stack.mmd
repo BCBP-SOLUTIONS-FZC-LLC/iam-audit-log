@@ -26,7 +26,7 @@ graph LR
         poller["PlanPoller → catalog_plans_poll_total / stale_seconds"]
     end
 
-    subgraph rules["deploy/monitoring"]
+    subgraph rules["deploy/observability"]
         rec["recording-rules.yml\nservice:<metric>:<agg>"]
         slo["slo-rules.yml\ningest lag · propagation · availability · DLQ = 0"]
         alerts["app-alerts.yml ≡ helm PrometheusRule\n(gen-prometheusrule.py)"]

@@ -36,7 +36,7 @@ This service has no Go package for another service to import. Its "public API" i
 | Database objects consumers and operators rely on (LLD §4, §25): tables, enums, roles (`audit_app`, `audit_reconciler`, `audit_migrator`, `admin_readonly`), RLS policy / function names; the migration sequence `000001`–`000010` is append-only | Index tuning; the internals of definer function bodies, so long as their name, signature and grants are unchanged |
 | The **S3 key schemes** (LLD §15.4, §25): archive `{retention_tier}/{tenant_id}/{yyyy}/{mm}/audit_events_{yyyy}_{mm}-part-NNNN.jsonl.gz` (D-10), export `exports/{tenant_id}/{export_id}.jsonl.gz`, and the gzipped-JSONL record shape | Object part sizes (`ARCHIVE_PART_MAX_ROWS`) |
 | `deploy/helm/values.yaml` top-level key names and shapes consumers actually set (`image.*`, `env`, `serverEnv`, `reconcilerEnv`, `secrets.*`, `cronjobs.*`, `autoscaling.*`, `prometheusRule.*`, `serviceMonitor.*`, `networkPolicy.*`, replica fields) | Chart internals (`_helpers.tpl`, template structure) not exposed as a `values.yaml` key |
-| Prometheus metric **names, label sets and label vocabularies** under the Enterprise Platform Observability Standard (`deploy/monitoring/metric-registry.yaml`, `metrics/registry.go`): the 10 Canonical Tier-1 `platform_*` series, Tier-2 `iam_rls_violations_total`, and the Tier-3 `iam_audit_log_*` series. A rename follows the standard's compatibility period: old and new emitted in parallel, the old marked `deprecated` with `replaced_by` / `sunset`, and removed only after the sunset (a MINOR bump while in parallel, and removal in a MAJOR bump, or after the approved sunset) | Histogram bucket boundaries; recording-rule names; dashboard layout |
+| Prometheus metric **names, label sets and label vocabularies** under the Enterprise Platform Observability Standard (`deploy/observability/metric-registry.yaml`, `metrics/registry.go`): the 10 Canonical Tier-1 `platform_*` series, Tier-2 `iam_rls_violations_total`, and the Tier-3 `iam_audit_log_*` series. A rename follows the standard's compatibility period: old and new emitted in parallel, the old marked `deprecated` with `replaced_by` / `sunset`, and removed only after the sunset (a MINOR bump while in parallel, and removal in a MAJOR bump, or after the approved sunset) | Histogram bucket boundaries; recording-rule names; dashboard layout |
 | `GET /healthz` / `GET /readyz`: existence and meaning (`/readyz` checks Postgres and every SQS consumer; `503` otherwise) | `GET /asyncapi` and `/asyncapi.yaml` content shape (documentation surfaces, not a contract a caller must hold stable); `METRICS_PORT`'s default (a Helm default, not a SemVer surface) |
 
 AL route ids are **permanently assigned**: a removed AL-n is never reused for a new endpoint. Reusing a retired id would itself be a breaking, confusing change, even though the id is technically free.
@@ -148,7 +148,7 @@ The chart deploys **one** `Deployment` (`iam-audit-log`: the HTTP API on both ro
 | `redaction-sweep` | `30 3 * * *` |
 | `processed-events-prune` | `0 3 * * *` |
 
-All run from the same image, which carries both the `iam-audit-log-server` (`ENTRYPOINT`) and `iam-audit-log-reconciler` binaries. The chart also renders the `PrometheusRule` (alerts, recording rules and SLOs, generated from `deploy/monitoring/` by `scripts/gen-prometheusrule.py`), the `ServiceMonitor`, and an optional HPA.
+All run from the same image, which carries both the `iam-audit-log-server` (`ENTRYPOINT`) and `iam-audit-log-reconciler` binaries. The chart also renders the `PrometheusRule` (alerts, recording rules and SLOs, generated from `deploy/observability/` by `scripts/gen-prometheusrule.py`), the `ServiceMonitor`, and an optional HPA.
 
 ## Maintainer release process
 
@@ -227,7 +227,7 @@ None of those libraries is re-exported. A consumer of this *service* never needs
 | [docs/implementation/BUILD_PLAN.md](./docs/implementation/BUILD_PLAN.md) | Build decisions D-1..D-33 and the spec-gap register (gaps 1–46) |
 | [docs/implementation/RELEASE_CHECKLIST.md](./docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites that must be met before the first deployment |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Layer model, flows, key invariants, threat model |
-| [deploy/monitoring/metric-registry.yaml](./deploy/monitoring/metric-registry.yaml) | The metric contract: tiers, label vocabulary, deprecations with replacement and sunset |
+| [deploy/observability/metric-registry.yaml](./deploy/observability/metric-registry.yaml) | The metric contract: tiers, label vocabulary, deprecations with replacement and sunset |
 | [.github/workflows/ci.yml](./.github/workflows/ci.yml) | Current image build / Trivy / Cosign-on-`main` pipeline |
 | [.github/workflows/release.yml](./.github/workflows/release.yml) | Tag-triggered release pipeline (validate → build → docker → deploy-gate → publish) |
 | [deploy/helm/Chart.yaml](./deploy/helm/Chart.yaml) | Helm chart version / app version |
