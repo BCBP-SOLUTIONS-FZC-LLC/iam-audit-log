@@ -4,6 +4,18 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Security and production hardening (2026-12-03)
+
+- **Mesh (D-31):** the AuthorizationPolicy now splits AL-5/AL-6 writes (`internalCallerPrincipals`) from the AL-7 provenance read (new `mesh.authorizationPolicy.provenanceReaderPrincipals`, `iam` namespace principals only; Commercial and Billing excluded). Deploy action: review the reader list per environment.
+- **Helm:** NetworkPolicy egress destinations are values-driven (`networkPolicy.egress.*`; required in prod unless `allowUnrestricted`), soft zone topology spread, `preStop` sleep (Kubernetes 1.30+), startup probe budget 300 s. Deploy action: set the egress values before the next prod render.
+- **Consumer:** a failed queue consumer restarts with capped exponential backoff instead of leaving the pod permanently unready.
+- **Redaction:** user target ids are lowercased on ingest and redaction compares `lower(target_id)` (migration 000012), so uppercase-UUID producers are no longer missed. Migration 000012 also moves definer `search_path` to `public, pg_catalog, pg_temp`, revokes TEMP from PUBLIC and `log_rls_violation` from `audit_app`.
+- **Validation:** direct-write rejects over-long text fields and NUL bytes (400); query filters reject NUL / over-long values (400, was 500); the bus builder sanitizes (strip NUL, truncate, `_sanitized` marker).
+- **Server:** prod refuses `DOCS_ENABLED` without `DOCS_AUTH_TOKEN`; `SHUTDOWN_DRAIN` flips `/readyz` before the listener closes and background waits are bounded; DLQ URLs validated (optional `<NAME>_AUDIT_DLQ_URL`).
+- **Archive:** reads reject records of another tenant and cap decompressed object size at 2 GiB.
+- **Reconciler:** per-job deadline and lease TTL (deadline + 1 m); `redaction-retry` lease 35 m to 10 m.
+- **CI:** actions pinned to commit SHAs; dispatch inputs moved to `env:`. Docs: runbook RB-11 (backup, restore, DR), release checklist DR section, migration-safety and pool-sizing notes.
+
 ## [0.6.0] - 2026-12-03
 
 > **Versioning:** MINOR. New entry types (vocabulary 152 to 156) and a corrected Entitlements wire mapping; additive. `usage-audit-q` now has an SNS `FilterPolicy` (D-33): apply it in platform Terraform before Usage & Metering publishes `UsagePeriodClosed` (RELEASE_CHECKLIST item 12). `deploy/monitoring/` is renamed `deploy/observability/` (repo layout only). Entitlements' `FEATURE_AUDIT_EXPIRY_DEFERRED` / `FEATURE_AUDIT_SHORTFALL_RESOLVED` flags and Usage & Metering's AL-5 writes need this release deployed first.
