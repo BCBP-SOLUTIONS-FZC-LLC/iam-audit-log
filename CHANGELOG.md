@@ -4,6 +4,14 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
+> **Versioning:** MINOR. New entry types (vocabulary 152 to 156) and a corrected Entitlements wire mapping; additive. `usage-audit-q` now has an SNS `FilterPolicy` (D-33): apply it in platform Terraform before Usage & Metering publishes `UsagePeriodClosed` (RELEASE_CHECKLIST item 12). `deploy/monitoring/` is renamed `deploy/observability/` (repo layout only). Entitlements' `FEATURE_AUDIT_EXPIRY_DEFERRED` / `FEATURE_AUDIT_SHORTFALL_RESOLVED` flags and Usage & Metering's AL-5 writes need this release deployed first.
+
+### Changed (2026-12-03: directory rename)
+
+- `deploy/monitoring/` renamed `deploy/observability/` to match `docs/observability/`; every path reference updated. No behavior change.
+
 ### Added (2026-12-01 — Entitlements: add-on shortfall disposition ENT-D11; LLD rev 0.45)
 
 - **New direct-write entry type `billing.token_addon.shortfall_resolved`** (`security_3y`, AL-5/AL-6, any producer like the other `billing.token_addon.*` types). Written by Entitlements once per add-on shortfall when it is resolved: by an operator (ENT-O7, actor `{user, <operator sub>}`) or auto-accepted within tolerance (ENT-I3, actor `{service_account, …00c1}`). Target `{quota_addon_shortfall, <shortfall_id>}`; metadata includes `resolution`, `disposition_owner` and `disposition_ref` (Usage & Metering's `correction_id` for a `metering_correction`).
