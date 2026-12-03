@@ -55,7 +55,7 @@ Where the LLD and a BUILD_PLAN decision disagree, the decision is the implemente
    - the newest decision id (BUILD_PLAN vs CLAUDE.md "D-1..D-n");
    - the consumed topic/queue count (`api/asyncapi.yaml` receive operations vs README, VERSIONING, CLAUDE.md);
    - the entry_type count (taxonomy vs LLD §25 vs `taxonomy_test.go`);
-   - the coverage gate (95%) and the latest merged figure with its date;
+   - the coverage gate (98%) and the latest merged figure with its date;
    - which callers are admitted (Helm `internalCallerPrincipals` / `networkPolicy.internalCallers` vs LLD §10.2/§18.2 vs README);
    - the roles each internal route accepts;
    - what `[Unreleased]` holds;

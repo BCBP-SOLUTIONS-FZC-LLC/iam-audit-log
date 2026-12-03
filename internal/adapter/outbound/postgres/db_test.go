@@ -8,6 +8,7 @@ import (
 	"net"
 	"syscall"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/puddle/v2"
@@ -164,5 +165,20 @@ func TestWithTx_RoundTrip(t *testing.T) {
 	ctx := WithTx(context.Background(), nil)
 	if _, ok := TxFromContext(ctx); ok {
 		t.Fatal("a nil tx must not be reported as present")
+	}
+}
+
+// An empty migration set is a logged no-op, not a runner error (pgcommon's
+// runner rejects an empty source); it never touches the database.
+func TestRunMigrations_EmptySetIsNoOp(t *testing.T) {
+	log := &recLogger{}
+	if err := runMigrations(context.Background(), fstest.MapFS{}, "postgres://unused", log); err != nil {
+		t.Fatal(err)
+	}
+	if len(log.entries) != 1 || log.entries[0] != "info:migrations: none embedded — nothing to apply" {
+		t.Fatalf("log = %v", log.entries)
+	}
+	if err := runMigrations(context.Background(), fstest.MapFS{}, "postgres://unused", nil); err != nil {
+		t.Fatal(err)
 	}
 }

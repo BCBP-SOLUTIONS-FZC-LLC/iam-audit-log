@@ -4,6 +4,10 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed (2026-12-04: test coverage)
+
+- **Merged test coverage 95.8% to 98.1%**; the CI coverage gate (`COVERAGE_THRESHOLD`) is raised from 95% to **98%**. Tests only, no production change: failure and fallback paths of `cmd/server` and `cmd/reconciler` (exit codes, drain, pool failures), sanitization and fleet-restart edge cases, repository error mapping against a damaged schema, S3 archive-put retry limits, export row limits. Remaining uncovered statements are defensive branches with no reachable trigger (for example `main()`, marshal errors on valid data).
+
 ### Changed (2026-12-03: dependencies, images, Postgres 19)
 
 - **Go 1.27.4**; `platform-events/v2` v2.4.0, `platform-gincommon/v2` v2.8.0, `platform-pgcommon/v2` v2.1.0 and every other direct and indirect module updated to latest.

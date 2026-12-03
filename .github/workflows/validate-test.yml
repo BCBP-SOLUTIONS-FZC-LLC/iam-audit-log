@@ -26,10 +26,10 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-  # Merged unit+postgres+integration coverage floor — 95%, matching
+  # Merged unit+postgres+integration coverage floor — 98%, matching
   # iam-org-membership (coverage-gate.sh default). Measured 96.8% at
   # Phase 0. Never lower it to make a failing PR pass.
-  COVERAGE_THRESHOLD: '95'
+  COVERAGE_THRESHOLD: '98'
 
 jobs:
   test:
@@ -88,7 +88,7 @@ jobs:
       # make test-ci already merges all three coverage profiles into coverage.out
       # via _merge-coverage. Assert the combined statement coverage meets
       # COVERAGE_THRESHOLD (env above). Do not lower this threshold.
-      - name: Coverage threshold gate (≥ 95%)
+      - name: Coverage threshold gate (≥ 98%)
         id: gate
         run: bash .github/scripts/coverage-gate.sh
 
