@@ -49,6 +49,13 @@ func (f QueryFilter) Validate() error {
 	default:
 		return NewError(ErrInvalidRequest, "retention_tier must be one of compliance_7y|security_3y|access_90d")
 	}
+	for _, fv := range [...]struct{ name, v string }{
+		{"target_type", f.TargetType}, {"target_id", f.TargetID}, {"source_service", f.SourceService},
+	} {
+		if err := checkText(fv.name, fv.v, MaxFilterValueLen); err != nil {
+			return err
+		}
+	}
 	if f.TargetID != "" && f.TargetType == "" {
 		return NewError(ErrInvalidRequest, "target_id requires target_type")
 	}
