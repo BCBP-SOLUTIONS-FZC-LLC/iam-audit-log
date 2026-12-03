@@ -165,7 +165,7 @@ When cutting a tagged release:
 
 4. **Run the gates locally** to confirm everything is green before tagging:
    ```bash
-   make ci         # tidy + fmt-check + vet + lint + arch-lint + invariant-lint + test-ci (-race, 95% coverage gate) + build
+   make ci         # tidy + fmt-check + vet + lint + arch-lint + invariant-lint + test-ci (-race, 98% coverage gate) + build
    make test-e2e   # not part of make ci
    ```
    `make ci` includes `go-arch-lint` and every invariant script. The full run takes more than 10 minutes locally, so run it in the background.
@@ -178,7 +178,7 @@ When cutting a tagged release:
    Every release job checks out the **tag**, so `.github/scripts/*` run as they were at the tagged commit. A `workflow_dispatch` re-run (`-f tag=…`) picks up a fixed `release.yml` from the branch it is dispatched on, but not fixed scripts: those need a new tag.
 
 6. **The release workflow** (`.github/workflows/release.yml`) runs:
-   - **`validate-test` / `validate-quality`:** the same reusable gates `ci.yml` uses, re-run at the exact tagged commit, including the **95% coverage gate** (`.github/scripts/coverage-gate.sh`). Merged coverage is about 96.5%.
+   - **`validate-test` / `validate-quality`:** the same reusable gates `ci.yml` uses, re-run at the exact tagged commit, including the **98% coverage gate** (`.github/scripts/coverage-gate.sh`). Merged coverage is about 98.1%.
    - **`build`:**
      - verifies that the tag matches HEAD (`verify-release-tag.sh`) and that the CHANGELOG entry exists (`verify-changelog-entry.sh`);
      - cross-compiles **both** binaries, `server` (`./cmd/server`) and `reconciler` (`./cmd/reconciler`), for 5 platforms (linux/darwin amd64+arm64, windows amd64) with `prepare-release-binary.sh`.

@@ -133,7 +133,7 @@ help:
 	@echo "  make metrics-lint     - platform-gincommon metricslint (scrape, refs) + docs/observability inventory drift"
 	@echo "  make metrics-inventory - regenerate docs/observability/metric-registry.md"
 	@echo "  make test             - unit + postgres + integration tests (requires Docker)"
-	@echo "  make test-ci          - test with race detector + merged coverage (used in CI; 95% gate)"
+	@echo "  make test-ci          - test with race detector + merged coverage (used in CI; 98% gate)"
 	@echo "  make test-unit        - unit tests only (no Docker required)"
 	@echo "  make test-postgres    - Postgres/RLS/grant/partition tests (testcontainers)"
 	@echo "  make test-integration - SQS/Glue/S3 integration tests (testcontainers + floci)"

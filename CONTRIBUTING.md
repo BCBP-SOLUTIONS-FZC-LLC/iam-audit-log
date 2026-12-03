@@ -174,7 +174,7 @@ go test ./test/e2e/... -tags=e2e -run TestAL1_DirectWriteThenQueryReturnsEntry -
 
 ### Coverage gate
 
-CI enforces a single global statement-coverage gate of **95%** (`.github/scripts/coverage-gate.sh`, `COVERAGE_THRESHOLD`) on the merged `coverage.out` from the unit, postgres and integration suites, as part of the `validate-test` workflow. Coverage is measured over `./cmd/...`, `./internal/...` and `./pkg/...` (`COVER_PKG_LIST` in the Makefile). It currently sits at about 96.5%.
+CI enforces a single global statement-coverage gate of **98%** (`.github/scripts/coverage-gate.sh`, `COVERAGE_THRESHOLD`) on the merged `coverage.out` from the unit, postgres and integration suites, as part of the `validate-test` workflow. Coverage is measured over `./cmd/...`, `./internal/...` and `./pkg/...` (`COVER_PKG_LIST` in the Makefile). It currently sits at about 98.1%.
 
 ```bash
 make cover-func   # per-function summary in the terminal
@@ -249,7 +249,7 @@ The initial LLD build used `phase-N/<topic>` branches, one per phase. Base new b
 
 ## Pull request checklist
 
-- [ ] `make ci` passes locally. It runs `tidy` + `fmt-check` + `vet` + `lint` + `arch-lint` + `invariant-lint` + `test-ci` (which includes `-race` and the 95% coverage gate) + `build`, mirroring CI
+- [ ] `make ci` passes locally. It runs `tidy` + `fmt-check` + `vet` + `lint` + `arch-lint` + `invariant-lint` + `test-ci` (which includes `-race` and the 98% coverage gate) + `build`, mirroring CI
 - [ ] `make test-e2e` passes
 - [ ] **`make race` passes with zero data races detected**; CI blocks the merge on any race
 - [ ] New exported symbols have godoc comments
@@ -289,7 +289,7 @@ docs: update the Environment variables table for OPS_STATS_INTERVAL
 This service deploys as a containerised microservice: 3 replicas by default, and an optional HPA (`autoscaling.enabled`, 3–6 replicas on CPU 70% / memory 80%, plus opt-in RPS and audit-queue-depth metrics via `deploy/observability/prometheus-adapter-rule.yaml`). Releases go through the CI/CD pipeline:
 
 **On push / PR (`ci.yml`):**
-1. `validate-test` (race detector + the 95% coverage gate, go-arch-lint, swagger drift) and `validate-quality` (fmt/tidy/vet/lint/vuln/mod-verify plus every invariant script) run in parallel.
+1. `validate-test` (race detector + the 98% coverage gate, go-arch-lint, swagger drift) and `validate-quality` (fmt/tidy/vet/lint/vuln/mod-verify plus every invariant script) run in parallel.
 2. The Docker image is built once (`linux/amd64`, `gcr.io/distroless/static-debian13:nonroot`, both binaries).
 3. The Trivy CVE scan and smoke tests (`smoke-tests.sh`, once per binary) run, gated on `validate-test` + `build-image`.
 4. `pr-summary` posts the results on PRs; on `main` the image is pushed.
