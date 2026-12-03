@@ -283,6 +283,18 @@ networkPolicy:
   catalogPort: 8081
   additionalIngressRules: []
   additionalEgressRules: []
+  # Destinations of the three open-by-port egress rules. Each of aws (HTTPS
+  # 443: SQS, S3, KMS, Glue, STS; prefer VPC endpoint CIDRs), postgres (5432 /
+  # 6432: the database or PgBouncer) and otel (4317: the collector) takes
+  # `cidrs` (ipBlock list) and/or `peers` (raw NetworkPolicyPeer list, e.g. a
+  # namespaceSelector + podSelector for an in-cluster PgBouncer). Empty means
+  # any destination on that port (dev). APP_ENV=prod refuses to render with an
+  # empty class unless allowUnrestricted is true (tracked security exception).
+  egress:
+    allowUnrestricted: false
+    aws: { cidrs: [], peers: [] }
+    postgres: { cidrs: [], peers: [] }
+    otel: { cidrs: [], peers: [] }
 
 # Istio identity policy (templates/mesh.yaml). APP_ENV=prod fails to render
 # without authorizationPolicy.enabled unless acknowledgeNoMesh is set under a

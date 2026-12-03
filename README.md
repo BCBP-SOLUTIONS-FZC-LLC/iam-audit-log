@@ -737,7 +737,7 @@ The image has `EXPOSE 8080 9090`.
 | Service mesh | `mesh.*`: Istio `AuthorizationPolicy` (AL-5/AL-6 writers: `internalCallerPrincipals`; AL-7 readers: `provenanceReaderPrincipals`) + `PeerAuthentication`, sidecar injection on the server (`holdApplicationUntilProxyStarts`, 40 s drain), opted out on CronJobs |
 | Probes | `startupProbe` on `/healthz` with a 120 s budget for migrations. Liveness on `/healthz`, readiness on `/readyz`. |
 | Monitoring | `ServiceMonitor` (30 s), `PrometheusRule` |
-| Network and ingress | NetworkPolicy: `/api/v1/internal/*` callers from `networkPolicy.internalCallers` only, Catalog egress to Catalog Admin only, istiod egress when meshed. HTTPRoute or Ingress is off by default and exposes only `/api/v1/audit`. |
+| Network and ingress | NetworkPolicy: `/api/v1/internal/*` callers from `networkPolicy.internalCallers` only, Catalog egress to Catalog Admin only, istiod egress when meshed. The 443 (AWS), 5432/6432 (Postgres) and 4317 (OTLP) egress rules take destinations from `networkPolicy.egress.{aws,postgres,otel}.{cidrs,peers}`; `APP_ENV=prod` (the chart default) refuses to render while any is empty unless `networkPolicy.egress.allowUnrestricted=true` (tracked exception). HTTPRoute or Ingress is off by default and exposes only `/api/v1/audit`. |
 
 Secrets are split per root: `DATABASE_URL` and `MIGRATION_DATABASE_URL` for the server, `RECONCILER_DATABASE_URL` for the reconciler.
 

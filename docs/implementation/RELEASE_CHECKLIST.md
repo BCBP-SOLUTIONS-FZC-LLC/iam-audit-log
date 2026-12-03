@@ -89,6 +89,16 @@ workspace that owns the `iam-audit-archive` bucket.
       `IAMAuditLogUnknownEventTypes`. Nothing is lost, but set it before Usage &
       Metering publishes period closes in that environment.
 
+## Network egress
+
+- [ ] **`networkPolicy.egress.{aws,postgres,otel}` are set per environment**:
+      CIDRs (ideally the VPC endpoints for SQS, S3, KMS, Glue and STS), the
+      database or PgBouncer, and the OTLP collector (`cidrs` and/or raw `peers`).
+      `APP_ENV=prod` (the chart default) refuses to render with any of them
+      empty unless `networkPolicy.egress.allowUnrestricted=true` is recorded
+      as a security exception.
+      **If open:** a compromised pod can reach any host on 443/5432/6432/4317.
+
 ## Service mesh (Istio)
 
 - [ ] **Istio (security.istio.io/v1, 1.22+) is installed and the `iam`

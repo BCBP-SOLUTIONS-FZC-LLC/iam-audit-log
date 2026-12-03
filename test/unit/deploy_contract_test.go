@@ -31,6 +31,9 @@ type helmValues struct {
 		Enabled                bool             `yaml:"enabled"`
 		InternalCallers        []map[string]any `yaml:"internalCallers"`
 		AllowNoInternalCallers bool             `yaml:"allowNoInternalCallers"`
+		Egress                 struct {
+			AllowUnrestricted bool `yaml:"allowUnrestricted"`
+		} `yaml:"egress"`
 	} `yaml:"networkPolicy"`
 	Mesh struct {
 		AcknowledgeNoMesh   bool `yaml:"acknowledgeNoMesh"`
@@ -179,6 +182,20 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 		if !strings.Contains(mesh, want) {
 			t.Errorf("mesh.yaml missing %q", want)
 		}
+	}
+	// Egress: the 443 / 5432+6432 / 4317 rules take values-driven destinations,
+	// and prod refuses to render without them (or an explicit exception).
+	for _, want := range []string{
+		`include "iam-audit-log.egressTo" $eg.aws`, `include "iam-audit-log.egressTo" $eg.postgres`,
+		`include "iam-audit-log.egressTo" $eg.otel`, "APP_ENV=prod requires networkPolicy.egress.%s.cidrs",
+		"allowUnrestricted",
+	} {
+		if !strings.Contains(np, want) {
+			t.Errorf("networkpolicy.yaml missing %q", want)
+		}
+	}
+	if v.NetworkPolicy.Egress.AllowUnrestricted {
+		t.Error("networkPolicy.egress.allowUnrestricted must default to false")
 	}
 	if !strings.Contains(np, "networkPolicy.internalCallers must list") {
 		t.Error("networkpolicy.yaml must refuse an empty internal caller list")
