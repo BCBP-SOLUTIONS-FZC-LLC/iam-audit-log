@@ -15,7 +15,7 @@ import (
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/test/fixtures"
 )
 
-// Drives the real run() against PostgreSQL 15 with stub jobs: the job gets
+// Drives the real run() against PostgreSQL 19 with stub jobs: the job gets
 // the audit_reconciler pool and the configured knobs, and its outcome maps
 // to the CronJob exit code.
 func TestRun_DispatchesJobAgainstPostgres(t *testing.T) {

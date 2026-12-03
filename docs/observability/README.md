@@ -24,9 +24,9 @@ This page covers what is specific to iam-audit-log. The service-level design is 
 
 | Library | Version | Emits here | Wiring |
 |---|---|---|---|
-| platform-gincommon/v2 | v2.7.0 | `platform_http_*`, `platform_build_info`, `platform_library_info{library="platform-gincommon"}`. It also owns the registry and `metricslint` | `gincommon.ObservabilityMiddlewares(cfg)` in `cmd/server/main.go`. `/metrics` is served by `gincommon.MetricsHandler()` (through `outbound/telemetry`) on `METRICS_PORT` |
-| platform-events/v2 | v2.3.0 | `platform_messages_{received,processed,failed}_total`, `platform_retry_total`, `platform_event_propagation_seconds`, `platform_messages_in_flight`, `platform_message_processing_duration_seconds`, `platform_dependency_request_seconds` (`sqs`, `codec`). It adopts the service-built `platform_dlq_messages_total`, `platform_duplicate_messages_total`, `platform_queue_depth` and `platform_dlq_depth`. Its publisher and outbox collectors are registered but stay at zero (AL-INV-10) | `events.InitMetrics(events.MetricsIdentityFromLabels(gincommon.MetricsConstLabels()), gincommon.MetricsRegisterer())` in `initLibraryMetrics` (`cmd/server`) |
-| platform-pgcommon/v2 | v2.0.2 | `platform_db_*`, with the pool label set per binary (the `audit_app` pool in `cmd/server`, the `audit_reconciler` pool in `cmd/reconciler`) | `pgmetrics.InitWithIdentity(pgmetrics.IdentityFromLabels(...), gincommon.MetricsRegisterer())`, before `pgcommon.NewPool` |
+| platform-gincommon/v2 | v2.8.0 | `platform_http_*`, `platform_build_info`, `platform_library_info{library="platform-gincommon"}`. It also owns the registry and `metricslint` | `gincommon.ObservabilityMiddlewares(cfg)` in `cmd/server/main.go`. `/metrics` is served by `gincommon.MetricsHandler()` (through `outbound/telemetry`) on `METRICS_PORT` |
+| platform-events/v2 | v2.4.0 | `platform_messages_{received,processed,failed}_total`, `platform_retry_total`, `platform_event_propagation_seconds`, `platform_messages_in_flight`, `platform_message_processing_duration_seconds`, `platform_dependency_request_seconds` (`sqs`, `codec`). It adopts the service-built `platform_dlq_messages_total`, `platform_duplicate_messages_total`, `platform_queue_depth` and `platform_dlq_depth`. Its publisher and outbox collectors are registered but stay at zero (AL-INV-10) | `events.InitMetrics(events.MetricsIdentityFromLabels(gincommon.MetricsConstLabels()), gincommon.MetricsRegisterer())` in `initLibraryMetrics` (`cmd/server`) |
+| platform-pgcommon/v2 | v2.1.0 | `platform_db_*`, with the pool label set per binary (the `audit_app` pool in `cmd/server`, the `audit_reconciler` pool in `cmd/reconciler`) | `pgmetrics.InitWithIdentity(pgmetrics.IdentityFromLabels(...), gincommon.MetricsRegisterer())`, before `pgcommon.NewPool` |
 
 All three register on `gincommon.MetricsRegisterer()`, so one scrape serves every collector. Startup order in `cmd/server`:
 
@@ -177,4 +177,4 @@ Every SLI keeps `domain`, `service` and `environment`.
 `deploy/observability/prometheus-adapter-rule.yaml` exposes two optional HPA inputs; CPU and memory remain the primary signals. Both read proposed metrics, so they carry the markers above.
 
 - `platform_http_requests_per_second` (pods, from `platform_http_requests_total`), used by `autoscaling.targetRPSPerReplica`.
-- `platform_queue_depth_audit_log` (external: the backlog summed across the 11 inbound queues), used by `autoscaling.targetQueueDepthPerReplica`.
+- `platform_queue_depth_audit_log` (external: the backlog summed across the 12 inbound queues), used by `autoscaling.targetQueueDepthPerReplica`.

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -75,6 +76,42 @@ func BuildBusEntry(ev BusEvent, maxMetadataBytes int, now time.Time) (entry Audi
 		markers[MarkerOccurredAtMissing] = true
 	}
 
+	// Free-text columns: strip NUL (Postgres cannot store it) and cap length.
+	// The event is already on the bus, so it is sanitized, never rejected.
+	var dirty bool
+	clean := func(s string, limit int) string {
+		out, c := sanitizeText(s, limit)
+		dirty = dirty || c
+		return out
+	}
+	if payload != nil {
+		if n, c := stripNULJSON(payload); c {
+			if m, ok := n.(map[string]any); ok {
+				payload = m
+			}
+			dirty = true
+		}
+	}
+	ev.Payload = sanitizeRawPayload(ev.Payload, payload, isObject, &dirty)
+	actor.Display = clean(actor.Display, MaxActorDisplayLen)
+	target := deriveTarget(ev, entryType, payload)
+	if target != nil {
+		target.Type = clean(target.Type, MaxTargetTypeLen)
+		target.ID = clean(target.ID, MaxTargetIDLen)
+	}
+	source := clean(nonEmpty(ev.Source, "unknown"), MaxSourceServiceLen)
+	srcType := clean(nonEmpty(ev.Type, "unknown"), MaxSourceEventTypeLen)
+	ua := clean(ev.UserAgent, MaxUserAgentLen)
+	traceID := clean(ev.TraceID, MaxTraceIDLen)
+	for k, v := range markers {
+		if s, ok := v.(string); ok {
+			markers[k] = clean(s, MaxTargetIDLen)
+		}
+	}
+	if dirty {
+		markers[MarkerSanitized] = true
+	}
+
 	meta := buildMetadata(ev.Payload, payload, isObject, markers, maxMetadataBytes)
 
 	return AuditEntry{
@@ -83,16 +120,16 @@ func BuildBusEntry(ev BusEvent, maxMetadataBytes int, now time.Time) (entry Audi
 		EntryType:       entryType,
 		Action:          actionFor(entryType),
 		Actor:           actor,
-		Target:          deriveTarget(ev, entryType, payload),
-		SourceService:   nonEmpty(ev.Source, "unknown"),
+		Target:          target,
+		SourceService:   source,
 		SourceTopic:     ev.Topic,
-		SourceEventType: nonEmpty(ev.Type, "unknown"),
+		SourceEventType: srcType,
 		SourceEventID:   ev.ID,
 		RetentionTier:   tier,
 		IngestMode:      IngestBus,
 		IPAddress:       ip,
-		UserAgent:       ev.UserAgent,
-		TraceID:         ev.TraceID,
+		UserAgent:       ua,
+		TraceID:         traceID,
 		Metadata:        meta,
 	}, known, nil
 }
@@ -145,7 +182,7 @@ func deriveTarget(ev BusEvent, entryType string, p map[string]any) *TargetRef {
 	pick := func(typ string, keys ...string) *TargetRef {
 		for _, k := range keys {
 			if v := str(p, k); v != "" {
-				return &TargetRef{Type: typ, ID: v}
+				return &TargetRef{Type: typ, ID: normalizeTargetID(typ, v)}
 			}
 		}
 		return nil
@@ -157,7 +194,7 @@ func deriveTarget(ev BusEvent, entryType string, p map[string]any) *TargetRef {
 			return t
 		}
 		if IsUUID(ev.Subject) {
-			return &TargetRef{Type: "user", ID: ev.Subject}
+			return &TargetRef{Type: "user", ID: normalizeTargetID("user", ev.Subject)}
 		}
 		return nil
 	case TopicMembership:
@@ -193,7 +230,7 @@ func deriveTarget(ev BusEvent, entryType string, p map[string]any) *TargetRef {
 		return pick("workflow_template", "workflow_id")
 	}
 	if ev.Subject != "" {
-		return &TargetRef{Type: "subject", ID: ev.Subject}
+		return &TargetRef{Type: "subject", ID: normalizeTargetID("subject", ev.Subject)}
 	}
 	return nil
 }
@@ -267,3 +304,29 @@ func nonEmpty(s, def string) string {
 }
 
 func quote(s string) string { return `"` + s + `"` }
+
+// sanitizeRawPayload returns the raw payload with NUL bytes removed from its
+// strings. For an object payload the already-sanitized decoded form is
+// re-encoded only when something changed; a non-object payload is re-decoded.
+func sanitizeRawPayload(raw json.RawMessage, payload map[string]any, isObject bool, dirty *bool) json.RawMessage {
+	if !bytes.Contains(raw, []byte(`\u0000`)) {
+		return raw
+	}
+	if isObject {
+		if out, err := json.Marshal(payload); err == nil {
+			return out
+		}
+		return raw
+	}
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return raw
+	}
+	if n, c := stripNULJSON(v); c {
+		*dirty = true
+		if out, err := json.Marshal(n); err == nil {
+			return out
+		}
+	}
+	return raw
+}

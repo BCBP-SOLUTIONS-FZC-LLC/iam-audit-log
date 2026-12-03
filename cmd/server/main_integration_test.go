@@ -28,7 +28,7 @@ func freePort(t *testing.T) string {
 	return fmt.Sprint(l.Addr().(*net.TCPAddr).Port)
 }
 
-// Boots the real composition root against PostgreSQL 15: migrations run,
+// Boots the real composition root against PostgreSQL 19: migrations run,
 // the audit_app pool connects, /healthz and /readyz answer, and SIGTERM
 // drains to exit code 0. signal.Notify in run() pre-empts the default
 // terminate action, so self-signaling is safe in-process.

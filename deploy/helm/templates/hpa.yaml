@@ -53,7 +53,7 @@ spec:
     {{- end }}
     {{- if .Values.autoscaling.targetQueueDepthPerReplica }}
     # Queue-backlog scaling: opt-in, off by default. Scales on the total
-    # backlog of the 11 inbound audit queues (platform_queue_depth, Proposed,
+    # backlog of the 12 inbound audit queues (platform_queue_depth, Proposed,
     # summed by prometheus-adapter as
     # platform_queue_depth_audit_log). PREREQUISITE: the external rule in
     # deploy/observability/prometheus-adapter-rule.yaml.

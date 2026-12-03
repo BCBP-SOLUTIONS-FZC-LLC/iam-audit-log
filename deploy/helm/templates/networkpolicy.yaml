@@ -1,6 +1,33 @@
+{{- /*
+Egress destination for one dependency class (aws, postgres, otel): the union
+of its CIDRs (ipBlock) and raw NetworkPolicyPeers (pod/namespace selectors,
+e.g. an in-cluster PgBouncer or collector). Renders nothing when both are
+empty, which leaves the port open to any destination (dev default).
+*/ -}}
+{{- define "iam-audit-log.egressTo" -}}
+{{- if or .cidrs .peers }}
+to:
+  {{- range .cidrs }}
+  - ipBlock:
+      cidr: {{ . | quote }}
+  {{- end }}
+  {{- with .peers }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end -}}
 {{- if .Values.networkPolicy.enabled }}
 {{- if and (not .Values.networkPolicy.internalCallers) (not .Values.networkPolicy.allowNoInternalCallers) }}
 {{- fail "networkPolicy.internalCallers must list the AL-5/AL-6/AL-7 caller pods (or set networkPolicy.allowNoInternalCallers=true)." }}
+{{- end }}
+{{- $eg := .Values.networkPolicy.egress }}
+{{- if and (eq (.Values.env.APP_ENV | default "") "prod") (not $eg.allowUnrestricted) }}
+{{- range $k := list "aws" "postgres" "otel" }}
+{{- $d := index $eg $k }}
+{{- if not (or $d.cidrs $d.peers) }}
+{{- fail (printf "APP_ENV=prod requires networkPolicy.egress.%s.cidrs or .peers (destination of the %s egress rule), or networkPolicy.egress.allowUnrestricted=true under a tracked security exception." $k $k) }}
+{{- end }}
+{{- end }}
 {{- end }}
 # NetworkPolicy — the primary peer control for /api/v1/internal/* (LLD §10.2;
 # RequireSystemRole is defense-in-depth). Applies to the server pods and the
@@ -70,11 +97,13 @@ spec:
         - port: 53
           protocol: TCP
     # AWS APIs over HTTPS: SQS, S3, KMS, Glue, STS (IRSA).
-    - ports:
+    - {{- with (include "iam-audit-log.egressTo" $eg.aws | trim) }}{{ . | nindent 6 }}{{- end }}
+      ports:
         - port: 443
           protocol: TCP
     # Postgres / PgBouncer (`audit` DB).
-    - ports:
+    - {{- with (include "iam-audit-log.egressTo" $eg.postgres | trim) }}{{ . | nindent 6 }}{{- end }}
+      ports:
         - port: 5432
           protocol: TCP
         - port: 6432
@@ -88,7 +117,8 @@ spec:
         - port: {{ .Values.networkPolicy.catalogPort | default 8081 }}
           protocol: TCP
     # OTLP traces.
-    - ports:
+    - {{- with (include "iam-audit-log.egressTo" $eg.otel | trim) }}{{ . | nindent 6 }}{{- end }}
+      ports:
         - port: 4317
           protocol: TCP
     {{- if or .Values.mesh.enabled .Values.mesh.authorizationPolicy.enabled .Values.mesh.peerAuthentication.enabled }}

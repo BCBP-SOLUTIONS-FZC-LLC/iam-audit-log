@@ -6,7 +6,7 @@
 |---|---|
 | Document Type | Low-Level Design (LLD) |
 | Service | Audit Log Service (`iam-audit-log`) |
-| Go module | `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log` (Go 1.26) |
+| Go module | `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log` (Go 1.27) |
 | Parent design | IAM High-Level Design v1.47 — file `iam-hld-tender-saas-v1.41.md`, header **Version 1.47**, "Approved for LLD" (see Revision 0.1 note on the version/filename discrepancy) |
 | Subsystem | Identity & Access Management |
 | Version | 0.45 (Draft — header version tracks the revision log; as-built through implementation Phase 8, gaps 43–46 and decisions D-22..D-28, D-30, D-32 and D-33, Commercial domain CD-21/CD-17/CD-55, production fixes, `platform-audit` open items) |
@@ -253,9 +253,9 @@ iam-audit-log/
 
 ```
 require (
-    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2        v2.7.0
-    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-events/v2           v2.3.0
-    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pgcommon/v2         v2.0.2
+    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2        v2.8.0
+    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-events/v2           v2.4.0
+    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pgcommon/v2         v2.1.0
     github.com/aws/aws-sdk-go-v2/service/s3                        v1.x.x  // archive + export object store
     github.com/aws/aws-sdk-go-v2/service/glue                      v1.x.x  // Glue Schema Registry client (decode)
     github.com/aws/aws-sdk-go-v2/service/sqs                       v1.x.x  // DLQ depth gauge only (GetQueueAttributes); consumption is platform-events'
@@ -1618,7 +1618,7 @@ The HLD mandates append-only (§5.7) but specifies **no** cryptographic tamper-e
 | `DB_RECONCILER_ROLE` | `audit_reconciler` | R | asserted against `current_user` at startup |
 | `APP_PORT` | `8080` | S | mesh HTTP port; base URL `http://iam-audit-log.iam.svc.cluster.local:8080` (AL-Q17) |
 | `METRICS_PORT` | `9090` | S | `/metrics` listener (serves gincommon's registry via the telemetry seam) |
-| `AUTH_AUDIT_QUEUE_URL` … `WF_TEMPLATE_AUDIT_QUEUE_URL` | — | S | the 11 inbound queue URLs; an unset URL disables that consumer (warned); each DLQ is `<url>-dlq` |
+| `AUTH_AUDIT_QUEUE_URL` … `WF_TEMPLATE_AUDIT_QUEUE_URL` | — | S | the 12 inbound queue URLs; an unset URL disables that consumer (warned); each DLQ is `<url>-dlq` |
 | `GLUE_REGISTRY_REGION` | `ap-south-1` | S | Glue registry region (HLD §13.3 residency) |
 | `AUDIT_ARCHIVE_BUCKET` | `iam-audit-archive` | S+R | archive + export bucket |
 | `AUDIT_ARCHIVE_KMS_KEY` | `alias/iam-audit-archive` | S+R | SSE-KMS key (omitted against an emulator) |
@@ -1876,7 +1876,7 @@ This LLD's decisions prompt the following HLD changes (raised, not self-applied 
 - **Schema evolution** is forward-only/additive (O&M MIG-1): new `entry_type` values are Go-map + JSON-Schema additions, never DB migrations (§4.1); new `metadata` fields are schemaless within the bounded jsonb; a new retention tier (if ever) is an additive enum value + taxonomy remap that can only lengthen retention for reclassified types (AL-INV-6).
 - **Partition lifecycle** is runtime, not migration: `PartitionService` pre-creates months ahead (`AUDIT_PRECREATE_MONTHS`) and the reconciler drops provably-archived months (AL-INV-9). A `DEFAULT` partition guarantees no insert ever fails for a missing partition (§4.2).
 - **Backfill/adoption.** As each producer integrates the direct-write client (§18.2), its previously log-only config changes begin landing durably; there is no retroactive backfill of pre-integration log lines (they were never a durable contract — CAT-D10). Bus producers require no change (Audit simply subscribes).
-- **Onboarding order** (matches HLD §16 Week 7): stand up DB + RLS + partitions → subscribe the 11 bus queues (immediate coverage of all bus events) → ship the query API → ship the direct-write endpoint + `platform-audit` client and integrate config producers → enable the reconciler CronJob once the first partitions approach 90 days.
+- **Onboarding order** (matches HLD §16 Week 7): stand up DB + RLS + partitions → subscribe the 12 bus queues (immediate coverage of all bus events) → ship the query API → ship the direct-write endpoint + `platform-audit` client and integrate config producers → enable the reconciler CronJob once the first partitions approach 90 days.
 - **`audit` DB migrations** run through the stricter `production-data-migrations` GitHub Environment (manual approval, HLD §15.6).
 
 ---

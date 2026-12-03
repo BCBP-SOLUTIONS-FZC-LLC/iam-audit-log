@@ -3,7 +3,7 @@
 The Audit Log Service is the **compliance system of record** for the Tender Management SaaS platform. It keeps one append-only, tenant-scoped store that answers *"who did what, to what, when, and from where"* for every IAM and domain service. It is a **pure sink**: it consumes every audit-bearing SNS topic through 12 SQS queues and accepts a small set of non-bus "direct audit writes" over the mesh. It publishes nothing and has no outbox (AL-INV-10). Tenant admins read their trail through a plan-window-clamped query and export API. Compliance callers read it through a mesh-only provenance endpoint.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`
-**Module:** Go 1.26.11 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
+**Module:** Go 1.27.4 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
 **Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.45** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, the platform-audit open items D-25..D-28, the Tender, Entitlements and Usage & Metering taxonomy and admissions, and the `usage-audit-q` filter, D-32/D-33). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-33) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
 
 **Status:** **v0.6.0** released 2026-12-03 (MINOR: Entitlements and Usage & Metering audit types, `usage-audit-q` filter D-33, `tenant_entitlements_changed` wire mapping, taxonomy 156). `v0.5.0` (2026-11-29) added 47 `tender.events` entry types (Tender TND-Q7, taxonomy 152). `v0.4.0` (2026-11-29) added `billing.trial_addon_cap.changed` (Billing B-O18, taxonomy 105). `v0.3.0` (2026-11-28) added Billing operator types `billing.invoice.suspension_disposition` and `billing.provider.certification_reviewed`, `billing.token_addon.refunded` (taxonomy 104) and attributed automated Commercial bus events to `{service_account, …00c1}` (D-30); `v0.2.0` (2026-11-18) added `config.plan.trial_profile.updated` and the Catalog CAT-I2 port fix; `v0.1.1` (2026-11-16) was the first published release; `v0.1.0` is a tag with no published release. Signed image and chart; not yet deployed: the release deploy gate is opt-in, D-29. Shared libraries: platform-gincommon/v2 v2.7.0, platform-events/v2 v2.3.0, platform-pgcommon/v2 v2.0.2; merged test coverage **96.3%** (gate 95%); deployment prerequisites outside this repo (Terraform roles, Istio, the KMS key ARN, the Object Lock bucket) are tracked in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
@@ -25,7 +25,7 @@ The Audit Log Service is the **compliance system of record** for the Tender Mana
 The trail has two ingest paths that produce **the same row shape** (AL-INV-2):
 
 - **Bus** (`ingest_mode='bus'`): the 12-queue consumer fleet.
-- **Direct-write** (`ingest_mode='direct_write'`): AL-5/AL-6, for the 39 taxonomy types that have no bus event (AL-D1, D-6).
+- **Direct-write** (`ingest_mode='direct_write'`): AL-5/AL-6, for the 47 taxonomy types that have no bus event (AL-D1, D-6).
 
 Neither path can mutate or delete a row. The only ways data leaves the hot store are:
 
@@ -77,7 +77,7 @@ AL-1 query parameters are `from`, `to`, `entry_type` (repeatable), `actor_id`, `
 
 ### Internal routes (3): `/api/v1/internal/*`, mesh mTLS, NetworkPolicy, `iam-system` role (AL-5/AL-6 also `commercial-system`)
 
-The caller's identity is checked by the mesh, not by a header. The chart's Istio `AuthorizationPolicy` (`deploy/helm/templates/mesh.yaml`) allows this prefix only from the listed caller principals (`mesh.authorizationPolicy.internalCallerPrincipals`), which exist only over mTLS. The NetworkPolicy admits only the listed caller pods (`networkPolicy.internalCallers`), never the whole namespace. `APP_ENV=prod` refuses to render without the policy. In the service, the role check is defense in depth: AL-5/AL-6 admit `iam-system` or `commercial-system` (`RequireDirectWriterRole`), AL-7 only `iam-system` (`RequireSystemRole`); any other role gets `403 forbidden_peer`.
+The caller's identity is checked by the mesh, not by a header. The chart's Istio `AuthorizationPolicy` (`deploy/helm/templates/mesh.yaml`) allows AL-5/AL-6 (`POST …/audit-entries[:batch]`) only from the listed writer principals (`mesh.authorizationPolicy.internalCallerPrincipals`), which exist only over mTLS, and the AL-7 cross-tenant read (`GET …/audit/events*`) only from the narrower `mesh.authorizationPolicy.provenanceReaderPrincipals` (never a Commercial service, D-31); the role header alone cannot grant a read. Rendering fails when the reader list is empty. The NetworkPolicy admits only the listed caller pods (`networkPolicy.internalCallers`), never the whole namespace. `APP_ENV=prod` refuses to render without the policy. In the service, the role check is defense in depth: AL-5/AL-6 admit `iam-system` or `commercial-system` (`RequireDirectWriterRole`), AL-7 only `iam-system` (`RequireSystemRole`); any other role gets `403 forbidden_peer`.
 
 | # | Method & Path | Caller | Purpose |
 |---|---|---|---|
@@ -133,7 +133,7 @@ All error responses are **RFC 9457 Problem Details** (`Content-Type: application
 | Rule | Enforcement |
 |---|---|
 | Identity comes only from headers. The body is never trusted for *authorization*. | `x-user-id` must be a UUID, the `iam-system` principal (`…0000000000a1` or the literal `iam-system`), or the `commercial-system` principal (`…0000000000c1` or the literal `commercial-system`), and `x-tenant-id` must be a UUID, else `401`. AL-5 records the body's `tenant_id` and AL-7 reads the query's `tenant_id`: both routes are mesh-only and rebind the GUC to that tenant (`BindTenantGUC`). |
-| Direct-write accepts only the 39 direct-write taxonomy types | Any other `entry_type` returns `422 unknown_entry_type` (D-6). Bus types cannot be forged through AL-5/AL-6. |
+| Direct-write accepts only the 47 direct-write taxonomy types | Any other `entry_type` returns `422 unknown_entry_type` (D-6). Bus types cannot be forged through AL-5/AL-6. |
 | The retention tier is never caller-supplied | A `retention_tier` in the body is ignored. The tier is derived from `entry_type` (AL-INV-6, AL-INV-11). |
 | The actor model is strict | `anonymous` must carry no `id` (AL-D11). Every other type needs a UUID `id`. `iam_system` must use the reserved `00000000-0000-0000-0000-0000000000a1`. A violation returns `422 invalid_actor`. |
 | Metadata is bounded | It must be a JSON object and is compacted, then capped at `MAX_METADATA_BYTES` (8192), else `422 metadata_too_large` with `details`. |
@@ -183,7 +183,7 @@ iam-audit-log/
 │   ├── architecture/                  # Mermaid diagrams
 │   ├── swagger/                       # Generated REST contract (make swag)
 │   ├── observability/                 # Observability standard here, generated metric inventory, migration, per-alert runbooks
-│   └── runbook.md                     # RB-1..RB-10
+│   └── runbook.md                     # RB-1..RB-11
 ├── deploy/                            # helm/ (Deployment + 4 CronJobs, NetworkPolicy, Istio mesh policy), observability/ (rules, registry,
 │                                      #   dashboard), iam/policy.json
 ├── scripts/                           # init-floci.sh, merge_coverage.py, gen-prometheusrule.py
@@ -216,7 +216,7 @@ iam-audit-log/
 
 | Concern | Technology | Notes |
 |---|---|---|
-| **Primary store** | PostgreSQL 15, database `audit` (PgBouncer transaction pooling in production) | `audit_events` is partitioned monthly on `occurred_at`, with a DEFAULT partition as a safety net. `FORCE ROW LEVEL SECURITY` and GUC `app.tenant_id`. Three roles: `audit_app` (server, INSERT+SELECT on `audit_events`, RLS-bound), `audit_reconciler` (BYPASSRLS, jobs only) and `audit_migrator` (DDL). |
+| **Primary store** | PostgreSQL 19, database `audit` (PgBouncer transaction pooling in production) | `audit_events` is partitioned monthly on `occurred_at`, with a DEFAULT partition as a safety net. `FORCE ROW LEVEL SECURITY` and GUC `app.tenant_id`. Three roles: `audit_app` (server, INSERT+SELECT on `audit_events`, RLS-bound), `audit_reconciler` (BYPASSRLS, jobs only) and `audit_migrator` (DDL). |
 | **Cache** | None | No cache means no invalidation cost. Every read hits Postgres or S3, which is the right posture for a compliance store (LLD §6, §21). |
 | **Events (outbound)** | **None** | No SNS publisher, no outbox (AL-INV-10). The server warns and ignores `SNS_TOPIC_ARN`/`OUTBOX_DATABASE_URL` if they are set. |
 | **Events (inbound)** | AWS SQS, 12 queues | `<topic>-audit-q`, each with a `-dlq` and `maxReceiveCount=5`. Each is subscribed catch-all (no filter policy, AL-EVT-2), except `usage-audit-q`, filtered to the three quota types (D-33), with `RawMessageDelivery=true`. Consumed through `platform-events`. Dedup is on `Envelope.ID` in the same transaction as the insert. |
@@ -227,9 +227,9 @@ iam-audit-log/
 
 | Library | Version | Purpose | Confinement rule (CI) |
 |---|---|---|---|
-| `platform-gincommon/v2` | v2.7.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
-| `platform-pgcommon/v2` | v2.0.2 | pgx/v5 pools, `ConfigFromEnv`, GUC injection, transactions, error classification, migrations | **Every DB connection, config value and operation goes through pgcommon only** (gap 44, `arch-lint.sh`) |
-| `platform-events/v2` | v2.3.0 | SQS consumer, envelope, `config.LoadSQS`, dedup | **Events, SQS config and dedup go through platform-events only**, with no publisher or outbox APIs (gap 45, `check-forbidden-events-bypass.sh`, `check-outbox-access.sh`) |
+| `platform-gincommon/v2` | v2.8.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
+| `platform-pgcommon/v2` | v2.1.0 | pgx/v5 pools, `ConfigFromEnv`, GUC injection, transactions, error classification, migrations | **Every DB connection, config value and operation goes through pgcommon only** (gap 44, `arch-lint.sh`) |
+| `platform-events/v2` | v2.4.0 | SQS consumer, envelope, `config.LoadSQS`, dedup | **Events, SQS config and dedup go through platform-events only**, with no publisher or outbox APIs (gap 45, `check-forbidden-events-bypass.sh`, `check-outbox-access.sh`) |
 
 ---
 
@@ -283,7 +283,7 @@ This path is for audit facts that have no bus event (AL-D1). The **caller invari
 | Platform cross-tenant jobs | `commercial.cross_tenant_job.ran` under the `platform_tenant` sentinel UUID (AL-D14) |
 | Every `platform-audit` adopter | `config.audit_delivery.requeued`, `.discarded`, `.resolved`, `.purged` (`compliance_7y`) |
 
-**Being allowed to call AL-5/AL-6 (D-23).** `/api/v1/internal/*` admits only listed callers: the producer's pods in `networkPolicy.internalCallers` and its SPIFFE principal (`cluster.local/ns/<ns>/sa/<serviceaccount>`) in `mesh.authorizationPolicy.internalCallerPrincipals`. The defaults cover Catalog Admin, Realm Provisioner, Org & Membership, Group Mapping and Tender ACL in the `iam` namespace, Commercial Entitlements and Usage & Metering (`cluster.local/ns/commercial/sa/commercial-usage-metering`) in the `commercial` namespace, and Commercial Billing in the `billing` namespace (`cluster.local/ns/billing/sa/commercial-billing`). A new producer (Signup, operator tooling) is added per environment; until then its calls get `403 RBAC: access denied` from the sidecar and wait in its own retry queue (AUDIT-CALLER-1).
+**Being allowed to call AL-5/AL-6 (D-23).** `/api/v1/internal/*` admits only listed callers: the producer's pods in `networkPolicy.internalCallers` and its SPIFFE principal (`cluster.local/ns/<ns>/sa/<serviceaccount>`) in `mesh.authorizationPolicy.internalCallerPrincipals`. The defaults cover Catalog Admin, Realm Provisioner, Org & Membership, Group Mapping and Tender ACL in the `iam` namespace, Commercial Entitlements and Usage & Metering (`cluster.local/ns/commercial/sa/commercial-usage-metering`) in the `commercial` namespace, and Commercial Billing in the `billing` namespace (`cluster.local/ns/billing/sa/commercial-billing`). A new producer (Signup, operator tooling) is added per environment, as a writer only: reading AL-7 needs its own entry in `provenanceReaderPrincipals`; until then its calls get `403 RBAC: access denied` from the sidecar and wait in its own retry queue (AUDIT-CALLER-1).
 
 ### 4. Catalog / Admin Config: CAT-I2 plan windows (this service calls out)
 
@@ -337,8 +337,8 @@ The alerting gauges do not come from these jobs. They are archive stall and lag,
 
 ### Prerequisites
 
-- Go 1.26.11+
-- Docker (Postgres 15 plus floci, via `make docker-up`)
+- Go 1.27.4+
+- Docker (Postgres 19 plus floci and the floci UI, via `make docker-up`)
 - `GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*` (and `GONOSUMDB`) with access to the private `platform-*` modules
 - The `aws` CLI is optional. The examples below run it inside the floci container instead.
 
@@ -349,7 +349,7 @@ git clone https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log
 cd iam-audit-log
 make setup       # copies .env-example → .env (if missing) + installs .githooks/pre-commit
 make tidy        # go mod tidy
-make docker-up   # postgres (:5548) + floci (:4573) — not the app container
+make docker-up   # postgres (:5548) + floci (:4573) + floci-ui (:4673) — not the app container
 make run         # cmd/server: API :8080, /metrics :9090; self-migrates at startup
 make run-reconciler JOB=reconcile   # or redaction-retry | redaction-sweep | processed-events-prune
 ```
@@ -378,7 +378,7 @@ In dev, `.env-example` points all three DSNs at the local `postgres` superuser. 
 | `make build` | Compile `bin/iam-audit-log-server` and `bin/iam-audit-log-reconciler`, then verify `./internal/...` and `./pkg/...` compile |
 | `make cover` / `make cover-func` | Coverage HTML report / per-function summary |
 | `make ci` | `tidy` + `fmt-check` + `vet` + `lint` + `arch-lint` + `invariant-lint` + `test-ci` + `build` |
-| `make docker-up` / `make docker-down` | Start `postgres` and `floci` / stop the stack |
+| `make docker-up` / `make docker-down` | Start `postgres`, `floci` and `floci-ui` / stop the stack |
 | `make swag` / `make swag-check` | Regenerate / verify `docs/swagger` |
 | `make metrics-lint` / `make metrics-inventory` | platform-gincommon `metricslint` + inventory drift / regenerate `docs/observability/metric-registry.md` |
 | `make docs-serve` | Run the server and print the `/asyncapi` doc URLs |
@@ -623,12 +623,14 @@ These come from `internal/config/config.go`, with defaults as coded. `.env-examp
 | `EXPORT_POLL_INTERVAL` / `EXPORT_JOB_LEASE` / `EXPORT_WORK_DIR` | `5s` / `15m` / `os.TempDir()` | In-server export worker. The lease must be between 1 m and 24 h and is heartbeated at lease/3 (D-2). |
 | `OPS_STATS_INTERVAL` / `OPS_ARCHIVE_STALL_GRACE` / `OPS_REDACTION_PENDING_AGE` | `60s` / `48h` / `15m` | `OpsMonitor` gauges (D-21; RB-2, RB-7) |
 | `RECONCILER_JOB` | — | Fallback for `--job` |
-| `RECONCILER_TIMEOUT` | `30m` | Per-run deadline. The CronJob's `activeDeadlineSeconds` is 2100. |
+| `RECONCILER_TIMEOUT` | `30m` | Per-run deadline. The CronJob's `activeDeadlineSeconds` is 2100. `redaction-retry` and `redaction-sweep` are capped lower (9 m and 25 m, `jobs.JobDeadline`), and each job's lease TTL is its deadline + 1 m. |
 | `PROCESSED_EVENTS_TTL_DAYS` / `PROCESSED_EVENTS_PRUNE_BATCH` | `8` / `10000` | Ledger retention (must exceed 7) / prune batch |
 | `REDACTION_RETRY_MIN_AGE` / `REDACTION_RETRY_BATCH` | `5m` / `500` | `redaction-retry` job (batch 1–10000) |
 | `REDACTION_SWEEP_WINDOW` | `2160h` | `redaction-sweep` look-back (24 h–9600 h) |
 | `ARCHIVE_PART_MAX_ROWS` / `ARCHIVE_WORK_DIR` | `50000` / `os.TempDir()` | Rows per archive part (1000–1000000), temp dir |
-| `DOCS_ENABLED` / `DOCS_AUTH_TOKEN` | `false` / — | AsyncAPI route gating in production |
+| `DOCS_ENABLED` / `DOCS_AUTH_TOKEN` | `false` / — | AsyncAPI route gating in production. `APP_ENV=prod` refuses to start with `DOCS_ENABLED=true` and no token. |
+| `SHUTDOWN_DRAIN` | `5s` (`0` in dev/local/test) | On SIGTERM `/readyz` fails for this long (0–30 s) before the HTTP listener closes. The post-signal stages are bounded to 70 s in total, inside `terminationGracePeriodSeconds` (80). |
+| `<NAME>_AUDIT_DLQ_URL` | derived | Optional DLQ URL override per queue (e.g. `AUTH_AUDIT_DLQ_URL`), used by the depth gauge. Without it the DLQ is `<queue url>-dlq`, and startup fails unless the queue URL ends in the queue name. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_TRACES_SAMPLER_RATIO` / `OTEL_PROPAGATOR_BAGGAGE` / `OTEL_TRACES_IGNORE_REMOTE_PARENT_SAMPLED` | `localhost:4317` / `true` in dev / `1.0` dev, `0.1` otherwise / `false` / `false` (Helm: collector endpoint, `false`, `0.1`, `false`, `false`) | **gincommon** `InitTracingWithConfig`. Set the endpoint to `none` (or `OTEL_TRACES_EXPORTER=none`) to turn export off. |
 | `LOG_LEVEL` / `LOG_SAMPLING` | `debug` in dev/local, else `info` / `false` | **gincommon** logger |
 | `OBSERVABILITY_DOMAIN` | `iam` | **gincommon** identity fallback; the binaries also pass `domain=iam` in code |
@@ -651,7 +653,7 @@ These come from `internal/config/config.go`, with defaults as coded. `.env-examp
 | **Exports** | SSE-KMS objects, reached only through short-lived presigned URLs minted per AL-4 poll (default 15 m). No long-lived link is stored. |
 | **Log hygiene** | Logs carry identifiers, never payloads or `metadata` (`TestLogHygiene_NoPayloadFields`). Metric labels exclude unbounded keys such as `tenant_id`, `user_id`, `actor_id` and `event_id` (registry `forbidden` list). |
 | **Least-privilege AWS** | `deploy/iam/policy.json`, checked by `TestIAMPolicy_LeastPrivilege`: SQS receive, delete, visibility and attributes; S3 object, retention and Object Lock actions on the archive bucket; KMS `Decrypt`, `GenerateDataKey` and `DescribeKey`; Glue `GetSchemaVersion` and `GetSchemaByDefinition` only |
-| **Internal-route identity (D-23)** | The service checks only the role header on `/api/v1/internal/*` (`iam-system`, or `commercial-system` on AL-5/AL-6), so the chart checks the caller: an Istio `AuthorizationPolicy` (`templates/mesh.yaml`) allows the prefix only from the SPIFFE principals in `mesh.authorizationPolicy.internalCallerPrincipals`, and `/api/v1/audit/*` only from the gateway; the NetworkPolicy admits only `networkPolicy.internalCallers`. `APP_ENV=prod` refuses to render without the policy (`mesh.acknowledgeNoMesh` is the tracked escape hatch). |
+| **Internal-route identity (D-23)** | The service checks only the role header on `/api/v1/internal/*` (`iam-system`, or `commercial-system` on AL-5/AL-6), so the chart checks the caller: an Istio `AuthorizationPolicy` (`templates/mesh.yaml`) allows AL-5/AL-6 only from the SPIFFE principals in `mesh.authorizationPolicy.internalCallerPrincipals` and AL-7 only from `mesh.authorizationPolicy.provenanceReaderPrincipals`, and `/api/v1/audit/*` only from the gateway; the NetworkPolicy admits only `networkPolicy.internalCallers`. `APP_ENV=prod` refuses to render without the policy (`mesh.acknowledgeNoMesh` is the tracked escape hatch). |
 | **Poison messages (D-22)** | Malformed or undecodable messages are forwarded to their queue's own DLQ (`events.WithDLQForwarding`), never deleted; the IRSA role may `SendMessage` to the audit DLQs only. platform-events logs only the body's size and SHA-256. |
 | **Pod hardening** | Distroless `nonroot` (UID 65532), `readOnlyRootFilesystem`, all capabilities dropped, `seccompProfile: RuntimeDefault`, NetworkPolicy enabled by default. The public ingress exposes only `/api/v1/audit` (`TestHelm_IngressExposesOnlyPublicAuditAPI`). |
 
@@ -698,7 +700,7 @@ Metrics follow the **Enterprise Platform Observability Standard** (LLD §11, gap
 - `recording-rules.yml`: 20 `service:<metric>:<agg>` rules
 - `dashboard-audit-log.json`: the Grafana dashboard
 
-The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files by `scripts/gen-prometheusrule.py`. Every alert has a triage entry in [`docs/observability/runbooks.md`](docs/observability/runbooks.md), and links a full procedure in [`docs/runbook.md`](docs/runbook.md) (RB-1..RB-10).
+The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files by `scripts/gen-prometheusrule.py`. Every alert has a triage entry in [`docs/observability/runbooks.md`](docs/observability/runbooks.md), and links a full procedure in [`docs/runbook.md`](docs/runbook.md) (RB-1..RB-11).
 
 ### Tracing and logs
 
@@ -717,8 +719,8 @@ The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files
 
 The `Dockerfile` has two stages:
 
-- **Builder:** `golang:1.26.11-bookworm`, pinned by SHA digest (run `make pin-base-images` after updating the FROM line). The private-module token is passed as a BuildKit secret and never lands in a layer.
-- **Runtime:** `gcr.io/distroless/static-debian12:nonroot`, also digest-pinned, with no shell and running as non-root. Only the two binaries are copied in.
+- **Builder:** `golang:1.27.4-trixie`, pinned by SHA digest (run `make pin-base-images` after updating the FROM line). The private-module token is passed as a BuildKit secret and never lands in a layer.
+- **Runtime:** `gcr.io/distroless/static-debian13:nonroot`, also digest-pinned, with no shell and running as non-root. Only the two binaries are copied in.
 
 The image has `EXPOSE 8080 9090`.
 
@@ -730,20 +732,26 @@ The image has `EXPOSE 8080 9090`.
 |---|---|
 | Replicas | `replicaCount: 3` |
 | HPA | Off by default (`autoscaling.enabled: false`). When enabled: 3–6 replicas, CPU 70% / memory 80%, optionally scaling on `targetQueueDepthPerReplica` via `platform_queue_depth`. |
-| PDB | `minAvailable: 2` |
+| PDB / spread | `minAvailable: 2`; hard hostname anti-affinity (needs ≥ `replicaCount` + 1 surge schedulable nodes, else pods stay Pending) plus soft zone `topologySpread` (`ScheduleAnyway`) |
 | Resources | CPU `250m`/`1`, memory `256Mi`/`512Mi` |
 | `terminationGracePeriodSeconds` | `80`: per-stage shutdown — HTTP 20 s, metrics 5 s, pool 30 s; total exceeds the liveness failure deadline (3×15 s = 45 s) with headroom for pool drain |
 | Database timeouts | server `PG_STATEMENT_TIMEOUT=30s` / `PG_LOCK_TIMEOUT=5s`; reconciler `25m` / `10s` |
-| Service mesh | `mesh.*`: Istio `AuthorizationPolicy` + `PeerAuthentication`, sidecar injection on the server (`holdApplicationUntilProxyStarts`, 40 s drain), opted out on CronJobs |
-| Probes | `startupProbe` on `/healthz` with a 120 s budget for migrations. Liveness on `/healthz`, readiness on `/readyz`. |
+| Service mesh | `mesh.*`: Istio `AuthorizationPolicy` (AL-5/AL-6 writers: `internalCallerPrincipals`; AL-7 readers: `provenanceReaderPrincipals`) + `PeerAuthentication`, sidecar injection on the server (`holdApplicationUntilProxyStarts`, 40 s drain), opted out on CronJobs |
+| Probes | `startupProbe` on `/healthz` with a 300 s budget (60 × 5 s) for migrations and the advisory-lock wait. `preStopSleepSeconds: 5` (native `preStop` sleep) precedes SIGTERM. Liveness on `/healthz`, readiness on `/readyz`. |
 | Monitoring | `ServiceMonitor` (30 s), `PrometheusRule` |
-| Network and ingress | NetworkPolicy: `/api/v1/internal/*` callers from `networkPolicy.internalCallers` only, Catalog egress to Catalog Admin only, istiod egress when meshed. HTTPRoute or Ingress is off by default and exposes only `/api/v1/audit`. |
+| Network and ingress | NetworkPolicy: `/api/v1/internal/*` callers from `networkPolicy.internalCallers` only, Catalog egress to Catalog Admin only, istiod egress when meshed. The 443 (AWS), 5432/6432 (Postgres) and 4317 (OTLP) egress rules take destinations from `networkPolicy.egress.{aws,postgres,otel}.{cidrs,peers}`; `APP_ENV=prod` (the chart default) refuses to render while any is empty unless `networkPolicy.egress.allowUnrestricted=true` (tracked exception). HTTPRoute or Ingress is off by default and exposes only `/api/v1/audit`. |
 
 Secrets are split per root: `DATABASE_URL` and `MIGRATION_DATABASE_URL` for the server, `RECONCILER_DATABASE_URL` for the reconciler.
 
 ### Migration safety
 
-`cmd/server` runs `internal/adapter/outbound/postgres/migrations/` at startup through pgcommon's migrate runner, as `audit_migrator` on a direct connection. The runner takes an advisory lock, so migrations must not go through PgBouncer. There are 11 up/down pairs: `000001_schema`, `000002_rls`, `000003_roles`, `000004_triggers`, `000005_partition_bootstrap`, `000006_archive_manifest_export_claim`, `000007_redaction`, `000008_reconciler`, `000009_ops_stats`, `000010_rls_violation_export` and `000011_reconciler_lease`. Prerequisites outside this repo (Terraform, the Object Lock bucket, KMS, IRSA, the queues) are listed in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
+`cmd/server` runs `internal/adapter/outbound/postgres/migrations/` at startup through pgcommon's migrate runner, as `audit_migrator` on a direct connection. The runner takes an advisory lock, so migrations must not go through PgBouncer. There are 11 up/down pairs: `000001_schema`, `000002_rls`, `000003_roles`, `000004_triggers`, `000005_partition_bootstrap`, `000006_archive_manifest_export_claim`, `000007_redaction`, `000008_reconciler`, `000009_ops_stats`, `000010_rls_violation_export` and `000011_reconciler_lease`. 
+
+**Expand/contract rule.** Rolling updates run old and new pods side by side, so a migration must work for the previous release's code: add (nullable column, new table, new function) in one release, switch the code, and remove in a later release (contract). Never rename or drop a column, table or function the previous release still uses, and put grants in guarded `DO $$ … $$` blocks. Migrations run in `cmd/server` at pod start, before the listener (`runMigrations` in `cmd/server/main.go`, `pgmigrate.Runner.Up`): the runner holds a session advisory lock, so replicas starting together serialise. A replica that cannot get the lock (or a DDL table lock) within `lock_timeout` (pgcommon default 30 s) fails, exits 1 and restarts, and a failed migration also exits 1 before serving, so the rolling update stalls with the old pods still up. The `startupProbe` allows 300 s. Keep each migration well under the lock timeout (no long table rewrites on `audit_events`); a larger change needs its own maintenance window or a batched backfill in a reconciler job.
+
+**Connection sizing.** Each server replica holds up to `PG_MAX_CONNS` (20) app connections, shared by the 12 queue consumers (`SQS_CONCURRENCY` handlers each, default 4, so up to 48 concurrent handlers) and the HTTP API. With `SQS_CONCURRENCY` × 12 above `PG_MAX_CONNS`, handlers queue for a connection (visible as rising handler latency and pool wait in the pgcommon pool metrics); that is safe but slows ingest, so raise `PG_MAX_CONNS` before `SQS_CONCURRENCY`. PgBouncer limits apply across the fleet: `replicas × PG_MAX_CONNS` (`replicaCount` 3, or `autoscaling.maxReplicas` 6 when the HPA is on, so 60 to 120) plus reconciler jobs (`PG_MAX_CONNS` 4 each) must fit the PgBouncer per-database `pool_size` / `max_db_connections` for `audit` and Postgres `max_connections`. Migrations use a separate direct connection and are outside PgBouncer. Restore and DR steps are in RB-11 of [`docs/runbook.md`](docs/runbook.md).
+
+Prerequisites outside this repo (Terraform, the Object Lock bucket, KMS, IRSA, the queues) are listed in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
 
 ---
 
@@ -794,10 +802,11 @@ There are no schema-registry workflows because this service registers no schemas
 | Container | Image | Host port(s) | Purpose |
 |---|---|---|---|
 | `app` | built from the local `Dockerfile` (needs the `GO_PRIVATE_TOKEN` env for the build secret) | `8080`, `9090` | This service, when run with `docker compose up` instead of `make run` |
-| `postgres` | `postgres:15-alpine` | `5548 → 5432` | The `audit` database (user and password `postgres`) |
-| `floci` | `floci/floci:2.1.0-compat` | `4573 → 4566` | SNS, SQS, S3 and Glue emulator, provisioned by `scripts/init-floci.sh` |
+| `postgres` | `postgres:19-alpine` | `5548 → 5432` | The `audit` database (user and password `postgres`) |
+| `floci` | `floci/floci:2.6.0-compat` | `4573 → 4566` | SNS, SQS, S3 and Glue emulator, provisioned by `scripts/init-floci.sh` |
+| `floci-ui` | `floci/floci-ui:0.9.0` | `4673 → 4673` | Browser UI over the local floci: queues, DLQs, the archive bucket, Glue registries (dev only) |
 
-`make docker-up` starts only `postgres` and `floci`, not `app`, so local development normally runs the service with `make run`. There is no PgBouncer, cache or floci UI container. Host ports are deliberately offset: `5544` and `4566`–`4572` are used by sibling stacks.
+`make docker-up` starts only `postgres`, `floci` and `floci-ui`, not `app`, so local development normally runs the service with `make run`. There is no PgBouncer, cache or floci UI container. Host ports are deliberately offset: `5544` and `4566`–`4572` are used by sibling stacks.
 
 ### Building the service image
 
@@ -923,7 +932,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, extending the taxo
 | [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | The LLD: §5 API, §7 events, §11 observability, §17 error taxonomy, §22 decisions |
 | [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-33, gaps |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo |
-| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 |
+| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-11 |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented here, metric inventory, migration, per-alert runbooks |
 | [`deploy/observability/README.md`](deploy/observability/README.md) | Metric inventory, rule files, dashboard |
 | [`CHANGELOG.md`](CHANGELOG.md) / [`VERSIONING.md`](VERSIONING.md) | Release history / versioning policy |

@@ -62,7 +62,7 @@ Complete `docs/implementation/RELEASE_CHECKLIST.md` before the first AWS deploy:
 
 - `make setup && make docker-up` starts Postgres on `localhost:5548` and floci on `localhost:4573` (`scripts/init-floci.sh` creates the 12 queues plus DLQs, the Object-Lock bucket and the Glue registries). Then `make run`, and `make run-reconciler JOB=reconcile`.
 - Ports: API `:8080`, metrics `:9090`.
-- floci 2.1.0-compat supports Object Lock and echoes it back, but it refuses to overwrite a locked key where S3 would version it (gap 16). Pinned by `TestReconciler_FlociObjectLockSupport`.
+- floci 2.6.0-compat supports Object Lock, echoes it back and (unlike 2.1.0-compat, gap 16) stores an overwrite of a locked key as a new version, as S3 does. Pinned by `TestReconciler_FlociObjectLockSupport` (`flociRejectsLockedOverwrite`).
 
 ## Troubleshooting
 

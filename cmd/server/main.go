@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -84,6 +85,15 @@ func initLibraryMetrics(log warnLogger) error {
 	})
 	return libMetricsErr
 }
+
+const (
+	// shutdownBudget is the most the post-signal stages may take, inside
+	// terminationGracePeriodSeconds (80 s) with a margin for the exit flush.
+	shutdownBudget = 70 * time.Second
+	// backgroundWait bounds the wait for the export worker, plans poller and
+	// ops monitor after the fleet stops.
+	backgroundWait = 15 * time.Second
+)
 
 func main() { os.Exit(run()) }
 
@@ -228,7 +238,7 @@ func run() int {
 		return 1
 	}
 	fleet.Start(ctx, func(queue string, err error) {
-		log.Error("SQS consumer stopped", map[string]any{"queue": queue, "error": err.Error()})
+		log.Error("SQS consumer stopped — restarting with backoff", map[string]any{"queue": queue, "error": err.Error()})
 	})
 	log.Info("consumer fleet started", map[string]any{"consumers": fleet.Len()})
 
@@ -281,6 +291,8 @@ func run() int {
 		supervise(ctx, log, "ops_monitor", 5*time.Second, ops.Run)
 	}()
 
+	var draining atomic.Bool
+
 	// ── 4. Router ─────────────────────────────────────────────────────────
 	router := httpadapter.NewRouter(httpadapter.RouterConfig{
 		GinConfig: ginCfg,
@@ -295,6 +307,12 @@ func run() int {
 		},
 		Ready: map[string]httpadapter.Pinger{
 			"consumers": fleet,
+			"shutdown": pingerFunc(func(context.Context) error {
+				if draining.Load() {
+					return errors.New("shutting down")
+				}
+				return nil
+			}),
 			"database": pingerFunc(func(ctx context.Context) error {
 				if hs := pool.Health(ctx); !hs.Healthy {
 					return errors.New("database not healthy")
@@ -338,16 +356,28 @@ func run() int {
 
 	<-quit
 	log.Info("shutdown signal received — draining", nil)
+	shutdownStart := time.Now()
+
+	// Flip /readyz to failing first and keep serving for a short drain, so
+	// the endpoints controller / mesh stop routing before the listener closes.
+	draining.Store(true)
+	if cfg.ShutdownDrain > 0 {
+		time.Sleep(cfg.ShutdownDrain)
+	}
 
 	// Order (mirrors iam-realm-provisioner): stop accepting HTTP → metrics →
 	// consumers → background work → drain pool; tracing + logger flush run
 	// from the defers above.
 	//
-	// Each stage gets its OWN deadline so that a slow HTTP drain (e.g. 20 s
-	// worth of in-flight requests) does not steal the pool-drain budget and
-	// kill in-flight DB transactions mid-write.  The total wall-clock is still
-	// bounded by terminationGracePeriodSeconds (80 s in Helm values).
+	// Each stage gets its OWN deadline so that a slow HTTP drain does not
+	// steal the pool-drain budget and kill in-flight DB transactions
+	// mid-write, but no stage may run past shutdownBudget since the signal:
+	// that keeps the total inside terminationGracePeriodSeconds (80 s in Helm
+	// values).
 	newCtx := func(d time.Duration) (context.Context, context.CancelFunc) {
+		if left := shutdownBudget - time.Since(shutdownStart); left < d {
+			d = max(left, time.Second)
+		}
 		return context.WithTimeout(context.Background(), d)
 	}
 
@@ -369,9 +399,17 @@ func run() int {
 		log.Error("consumer fleet stop error", map[string]any{"error": err.Error()})
 	}
 	cancelBackground()
-	<-workerDone // an interrupted export records its failure before the pool drains
-	<-pollerDone
-	<-opsDone
+	// An interrupted export records its failure before the pool drains; the
+	// waits are bounded so a stuck loop cannot eat the pool-drain budget.
+	bgCtx, bgCancel := newCtx(backgroundWait)
+	defer bgCancel()
+	for name, done := range map[string]chan struct{}{"export_worker": workerDone, "catalog_plans_poller": pollerDone, "ops_monitor": opsDone} {
+		select {
+		case <-done:
+		case <-bgCtx.Done():
+			log.Error("background loop did not stop before the shutdown deadline", map[string]any{"loop": name})
+		}
+	}
 
 	poolCtx, poolCancel := newCtx(30 * time.Second)
 	defer poolCancel()
@@ -475,7 +513,7 @@ func opsQueues(cfg config.Server) []service.OpsQueue {
 	var out []service.OpsQueue
 	for _, q := range cfg.Queues {
 		if q.URL != "" {
-			out = append(out, service.OpsQueue{Name: q.Name, URL: q.URL, DLQURL: q.URL + "-dlq"})
+			out = append(out, service.OpsQueue{Name: q.Name, URL: q.URL, DLQURL: q.DLQURL})
 		}
 	}
 	return out

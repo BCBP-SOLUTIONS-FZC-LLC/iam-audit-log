@@ -26,13 +26,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
 
       - name: Check SCHEMA_FREEZE expiry
         id: check
-        uses: actions/github-script@v9.0.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SCHEMA_FREEZE: ${{ vars.SCHEMA_FREEZE }}
           FREEZE_SET_AT: ${{ vars.SCHEMA_FREEZE_SET_AT }}
@@ -71,7 +71,7 @@ jobs:
 
       - name: Open issue for long-running freeze
         if: steps.check.outputs.frozen == 'true' && steps.check.outputs.expired == 'true'
-        uses: actions/github-script@v9.0.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             // Search for an existing open issue to avoid duplicates.

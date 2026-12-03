@@ -231,3 +231,37 @@ Since decision D-22 (platform-events v2 `WithDLQForwarding`), a body that is not
 2. Identify the producer from the queue (`<topic>` → `*-audit-q`), and fix its envelope serialisation.
 3. A malformed body can never be ingested as-is, so do **not** redrive it. Ask the producer to re-emit the affected events from its outbox (with the same envelope id a re-emit is deduplicated), then remove the DLQ copy only once the re-emitted event is confirmed in `audit_events`.
 4. If the forward itself failed (`platform_messages_failed_total{reason="dead_letter_error"}`, an IAM or DLQ problem), the message stays on the source queue and SQS's own redrive moves it after `maxReceiveCount`; nothing is lost.
+
+---
+
+## RB-11 — Disaster recovery: Postgres restore, archive, KMS
+
+**When:** the `audit` database is lost or corrupted, a region or the archive bucket is impaired, or the archive KMS key is scheduled for deletion. This is a procedure, not an alert. The invariants hold throughout: no manual row rewrite, no DLQ purge.
+
+**Targets (set by ops, record the agreed values here and in the environment's runbook):**
+
+| Item | Target |
+|---|---|
+| Postgres PITR retention window | `<N days, set by ops>` (RDS automated backups + PITR) |
+| RPO (Postgres) | `<set by ops>`; the LLD baseline is < 5 min (HLD §3.4) |
+| RTO (Postgres) | `<set by ops>`; the LLD baseline is < 1 h |
+| Cross-region replica / backup copy | `<yes/no, region, set by ops>` |
+
+**1. Restore Postgres (PITR).**
+1. Scale the server to 0 (`kubectl -n $NS scale deploy/$REL --replicas=0`) and suspend the CronJobs (`kubectl -n $NS patch cronjob … -p '{"spec":{"suspend":true}}'`), so nothing writes during the restore.
+2. Restore to a new instance at the chosen time (before the corruption), repoint `DATABASE_URL`, `MIGRATION_DATABASE_URL` and `RECONCILER_DATABASE_URL`, and confirm the roles and grants exist (`deploy/terraform/postgres-roles.tf`).
+3. Scale the server back to 1 replica first: it runs the migrations (see "Migration safety" in the README), then to `replicaCount`. Resume the CronJobs.
+4. Rows recorded after the restore point are not in the database. Bus events that SQS still holds (7-day queue retention, 14 days including a DLQ copy) redeliver on their own once the consumers run; direct-write producers retry from their outbox. Anything older than that and newer than the restore point is lost: record the window in the incident.
+
+**2. `processed_events` after a restore.** The ledger is in the same database as `audit_events`, and each row's ledger insert commits with its audit row (AL-INV-4), so a PITR restore leaves both at the same point and needs no repair. If only the ledger is lost or was pruned early (`processed-events-prune` keeps `PROCESSED_EVENTS_TTL_DAYS`, 8 days, more than the 7-day queue life), do nothing: a redelivered envelope finds no ledger row, takes the insert path, and `uq_audit_events_source_id` (`source_event_id, occurred_at`, `ON CONFLICT DO NOTHING`) discards the second copy of an event that is already stored. The backstop is why redelivery after a restore is safe, and why the ledger is an optimisation, not the source of truth. Never copy rows into `processed_events` by hand, and never delete from `audit_events`.
+
+**3. Archive bucket (S3).** Archived objects are written with SSE-KMS and per-object Object Lock COMPLIANCE retention, so they cannot be deleted or overwritten before retention ends (a re-archive writes a new object version, D-20). The bucket must have **versioning on** (Object Lock requires it) and **cross-region replication** to a second bucket in another region with its own KMS key (replica objects keep their lock). Verify with `aws s3api get-bucket-versioning` and `get-bucket-replication`. On a regional loss, point `AUDIT_ARCHIVE_BUCKET` (and the KMS key ARN in the IRSA policy) at the replica, then run `reconcile`: the manifest (`audit_archive_objects`) keeps the object keys, so the replica must hold the same keys.
+
+**4. KMS key.** The archive key must have deletion protection: a 30-day pending-deletion window and a key policy and SCP that deny `kms:ScheduleKeyDeletion` to everything but a break-glass role. Losing the key makes every archived object unreadable (AL-1/AL-7 archived reads return `503 dependency_unavailable`) and the Object Lock retention cannot be shortened. If a deletion is scheduled, cancel it first: `aws kms cancel-key-deletion --key-id <id>`. Use a multi-region key if the replica bucket should be readable without re-encryption.
+
+**5. Restoring a dropped, archived partition.** A dropped month is not missing: its `security_3y` and `compliance_7y` rows are in S3 (read by AL-1/AL-2/AL-7 through the archive reader). Rehydrating into Postgres is rarely needed. If it is:
+1. Confirm the state: `SELECT partition_name, retention_tier, status FROM audit_event_archive_state WHERE partition_name = 'audit_events_YYYY_MM';` shows `dropped`.
+2. A late row for that month lands in `audit_events_default` and the reconciler re-opens the month by itself (D-19, `audit_reopen_partition`, re-archive and re-verify before the next drop). To re-open by hand, run that function as `audit_reconciler`; it refuses a month that was never dropped (RB-3).
+3. There is no supported bulk rehydration tool: archived rows stay readable from S3 and are normally left there. If a regulator needs them in Postgres, raise a gap with the service owner first. Replaying them through the normal ingest path is idempotent (same `source_event_id` and `occurred_at` hit `uq_audit_events_source_id`), but never `INSERT` into a partition by hand.
+
+**Verify:** `/readyz` is 200 on every replica, `platform_dlq_depth` is 0 once redelivery drains, the archival lag alerts are quiet (RB-2), and a spot AL-1 query for a restored tenant returns the expected last entries.
