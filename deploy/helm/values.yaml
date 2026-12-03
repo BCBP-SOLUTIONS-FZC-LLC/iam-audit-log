@@ -296,8 +296,9 @@ mesh:
   acknowledgeNoMesh: false
   authorizationPolicy:
     enabled: true
-    # SPIFFE ids (cluster.local/ns/<ns>/sa/<serviceaccount>) of the AL-5/AL-6/
-    # AL-7 callers; keep in step with networkPolicy.internalCallers.
+    # SPIFFE ids (cluster.local/ns/<ns>/sa/<serviceaccount>) of the AL-5/AL-6
+    # writers (POST /api/v1/internal/audit-entries[:batch] only); keep in step
+    # with networkPolicy.internalCallers.
     internalCallerPrincipals:
       - cluster.local/ns/iam/sa/iam-catalog-admin
       - cluster.local/ns/iam/sa/iam-realm-provisioner
@@ -307,6 +308,20 @@ mesh:
       - cluster.local/ns/commercial/sa/commercial-entitlements  # billing.token_addon.* (IAM-8/IAM-11, CD-55)
       - cluster.local/ns/commercial/sa/commercial-usage-metering  # commercial.* jobs and corrections (UM-OQ-10, rev 0.42)
       - cluster.local/ns/billing/sa/commercial-billing          # billing.* operator actions (BL-OQ-10, rev 0.34)
+    # AL-7 provenance read (GET /api/v1/internal/audit/events*): a cross-tenant
+    # read, so a strict SUBSET of the writers above (LLD AL-7: compliance and
+    # verification callers, role iam-system only). D-31: Billing, Entitlements
+    # and Usage & Metering have no cross-tenant read, so no Commercial principal
+    # may be listed. No dedicated compliance service exists yet; the default is
+    # the IAM-namespace services that present the iam-system role. Narrow it to
+    # the compliance service's principal when that service is built. Rendering
+    # fails when empty (an empty list would otherwise deny every reader).
+    provenanceReaderPrincipals:
+      - cluster.local/ns/iam/sa/iam-catalog-admin
+      - cluster.local/ns/iam/sa/iam-realm-provisioner
+      - cluster.local/ns/iam/sa/iam-org-membership
+      - cluster.local/ns/iam/sa/iam-group-mapping
+      - cluster.local/ns/iam/sa/iam-tender-acl
     # The gateway's principal when Envoy Gateway is mesh-injected (then set
     # peerAuthentication.apiPortMode: STRICT). Empty: /api/v1/audit/* is
     # allowed only from sources with no mesh principal (the non-injected

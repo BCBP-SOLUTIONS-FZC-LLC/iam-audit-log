@@ -35,8 +35,9 @@ type helmValues struct {
 	Mesh struct {
 		AcknowledgeNoMesh   bool `yaml:"acknowledgeNoMesh"`
 		AuthorizationPolicy struct {
-			Enabled                  bool     `yaml:"enabled"`
-			InternalCallerPrincipals []string `yaml:"internalCallerPrincipals"`
+			Enabled                    bool     `yaml:"enabled"`
+			InternalCallerPrincipals   []string `yaml:"internalCallerPrincipals"`
+			ProvenanceReaderPrincipals []string `yaml:"provenanceReaderPrincipals"`
 		} `yaml:"authorizationPolicy"`
 	} `yaml:"mesh"`
 }
@@ -146,6 +147,20 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 			t.Errorf("principal %q must be an exact SPIFFE id", p)
 		}
 	}
+	// D-31 / LLD AL-7: the cross-tenant provenance read is admitted only to a
+	// subset of the writers, and never to a Commercial service.
+	readers := v.Mesh.AuthorizationPolicy.ProvenanceReaderPrincipals
+	if len(readers) == 0 {
+		t.Error("mesh.authorizationPolicy.provenanceReaderPrincipals must not be empty")
+	}
+	for _, p := range readers {
+		if !slices.Contains(v.Mesh.AuthorizationPolicy.InternalCallerPrincipals, p) {
+			t.Errorf("AL-7 reader %q is not a listed internal caller", p)
+		}
+		if strings.HasPrefix(p, "cluster.local/ns/commercial/") || strings.HasPrefix(p, "cluster.local/ns/billing/") {
+			t.Errorf("AL-7 reader %q: Commercial services have no cross-tenant read (D-31)", p)
+		}
+	}
 	if !v.NetworkPolicy.Enabled || len(v.NetworkPolicy.InternalCallers) == 0 || v.NetworkPolicy.AllowNoInternalCallers {
 		t.Errorf("networkPolicy defaults = %+v: an explicit internal caller list is required", v.NetworkPolicy)
 	}
@@ -155,8 +170,11 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 	}
 	mesh := string(repoFile(t, "deploy/helm/templates/mesh.yaml"))
 	for _, want := range []string{
-		`paths: ["/api/v1/internal/*"]`, `paths: ["/api/v1/audit/*"]`, `notPrincipals: ["*"]`,
+		`paths: ["/api/v1/internal/audit-entries", "/api/v1/internal/audit-entries:batch"]`,
+		`paths: ["/api/v1/internal/audit/events", "/api/v1/internal/audit/events/*"]`,
+		`paths: ["/api/v1/audit/*"]`, `notPrincipals: ["*"]`,
 		"APP_ENV=prod requires mesh.authorizationPolicy.enabled", "requires mesh.authorizationPolicy.internalCallerPrincipals",
+		"requires mesh.authorizationPolicy.provenanceReaderPrincipals",
 	} {
 		if !strings.Contains(mesh, want) {
 			t.Errorf("mesh.yaml missing %q", want)

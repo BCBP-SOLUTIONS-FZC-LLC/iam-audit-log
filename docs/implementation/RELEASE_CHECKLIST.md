@@ -110,7 +110,10 @@ workspace that owns the `iam-audit-archive` bucket.
       is set; ask it to set it explicitly. Group Mapping's chart now sets
       `serviceAccount.name: iam-group-mapping` explicitly (2026-11-18).
       **Action needed:** confirm each name matches the actual `ServiceAccount`
-      names in your cluster, then add Platform cross-tenant jobs via `networkPolicy.additionalIngressRules` and
+      names in your cluster. The AL-7 cross-tenant read is admitted only to
+      `mesh.authorizationPolicy.provenanceReaderPrincipals` (default: the five
+      `iam` namespace services; never a Commercial service, D-31); narrow it
+      to the compliance caller once that service exists. Then add Platform cross-tenant jobs via `networkPolicy.additionalIngressRules` and
       `mesh.authorizationPolicy.additionalRules` once those services deploy.
       **If wrong:** a caller not listed gets `403 RBAC: access denied`; its
       entries wait in its own retry queue.
