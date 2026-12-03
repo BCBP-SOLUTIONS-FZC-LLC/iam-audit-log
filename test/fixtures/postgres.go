@@ -1,7 +1,7 @@
 //go:build integration || e2e
 
 // Package fixtures holds shared test harness helpers. StartPostgres boots a
-// PostgreSQL 15 testcontainer (the platform RDS major version) and returns
+// PostgreSQL 19 testcontainer (the platform RDS major version) and returns
 // its superuser DSN — mirroring the sibling IAM services' setupTestDB
 // (retry ×3, wait for the second "ready" log line).
 package fixtures
@@ -17,7 +17,7 @@ import (
 )
 
 // PostgresImage is the platform's RDS major version (LLD §3 stack).
-const PostgresImage = "postgres:15-alpine"
+const PostgresImage = "postgres:19-alpine"
 
 // StartPostgres starts a disposable `audit` database and returns the
 // superuser DSN. The container is terminated when t finishes.

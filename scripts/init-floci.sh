@@ -76,13 +76,36 @@ wf-workflow-events:wf-workflow-audit-q:WF_WORKFLOW_AUDIT_QUEUE_URL
 wf-template-events:wf-template-audit-q:WF_TEMPLATE_AUDIT_QUEUE_URL
 "
 
-summary=""
+# Each topic/queue pair is independent, so provision them concurrently: the
+# script is ~90 sequential aws CLI calls, which on a loaded host took longer
+# than floci's init-hook timeout. Each worker writes its summary line to its
+# own file so the final summary keeps the PAIRS order.
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+pids=""
+i=0
 for pair in $PAIRS; do
-  topic="${pair%%:*}"; rest="${pair#*:}"; queue="${rest%%:*}"; envvar="${rest#*:}"
-  topic_arn=$(aws sns create-topic --name "$topic" --query TopicArn --output text)
-  queue_url=$(create_queue_with_dlq "$queue")
-  subscribe_queue "$topic_arn" "$queue_url" "$queue"
-  summary="${summary}  ${envvar}=${queue_url}\n"
+  i=$((i + 1))
+  (
+    topic="${pair%%:*}"; rest="${pair#*:}"; queue="${rest%%:*}"; envvar="${rest#*:}"
+    topic_arn=$(aws sns create-topic --name "$topic" --query TopicArn --output text)
+    queue_url=$(create_queue_with_dlq "$queue")
+    subscribe_queue "$topic_arn" "$queue_url" "$queue"
+    printf '  %s=%s\n' "$envvar" "$queue_url" > "$work_dir/$(printf '%02d' "$i")"
+  ) &
+  pids="$pids $!"
+done
+failed=0
+for pid in $pids; do
+  wait "$pid" || failed=1
+done
+if [ "$failed" -ne 0 ]; then
+  echo "[init-floci] topic/queue provisioning failed" >&2
+  exit 1
+fi
+summary=""
+for f in "$work_dir"/*; do
+  summary="${summary}$(cat "$f")\n"
 done
 
 aws s3api create-bucket --bucket "$BUCKET" \
@@ -90,9 +113,17 @@ aws s3api create-bucket --bucket "$BUCKET" \
   --object-lock-enabled-for-bucket >/dev/null
 echo "S3 bucket: $BUCKET (Object Lock enabled)"
 
-for reg in iam-auth-events iam-user-events iam-membership-events iam-tenant-events iam-delegation-events iam-serviceaccount-events; do
-  aws glue create-registry --registry-name "$reg" >/dev/null
+# iam-serviceaccount-events stays LAST (and alone, after the others finish):
+# the compose healthcheck polls it to signal full provisioning.
+reg_pids=""
+for reg in iam-auth-events iam-user-events iam-membership-events iam-tenant-events iam-delegation-events; do
+  aws glue create-registry --registry-name "$reg" >/dev/null &
+  reg_pids="$reg_pids $!"
 done
+for pid in $reg_pids; do
+  wait "$pid"
+done
+aws glue create-registry --registry-name iam-serviceaccount-events >/dev/null
 echo "Glue registries created (read-only for this service)"
 
 echo ""

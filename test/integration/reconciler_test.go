@@ -34,7 +34,7 @@ import (
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pgcommon/v2/pkg/pgcommon"
 )
 
-// §14 "Reconciler" row, against floci S3 + PostgreSQL 15 with the real
+// §14 "Reconciler" row, against floci S3 + PostgreSQL 19 with the real
 // adapters (LLD §8.5, §8.6, §15.4; AL-INV-9, AL-INV-12, AL-D4; decisions
 // D-10, D-17, D-19, D-20): archive → verify → drop, the drop refused while a
 // redaction is pending or S3 fails, the late-arrival re-archive, and the
@@ -42,20 +42,19 @@ import (
 
 const archiveBucket = "iam-audit-archive" // provisioned by scripts/init-floci.sh (Object Lock enabled)
 
-// BUILD_PLAN gap 16 findings for floci 2.1.0-compat on the Object-Lock-
+// BUILD_PLAN gap 16 findings for floci 2.6.0-compat on the Object-Lock-
 // enabled bucket (pinned by TestReconciler_FlociObjectLockSupport):
 //   - versioning is Enabled and GetObject echoes ObjectLockMode /
 //     ObjectLockRetainUntilDate, so these tests verify the lock on
 //     read-back (Verify=true) as in AWS;
 //   - a PutObject to a key whose current version is under COMPLIANCE
-//     retention is refused (403 "Object is protected by COMPLIANCE
-//     retention"), whereas real S3 stores it as a NEW version. The D-20
-//     re-archive (rewrite a key as a new version) therefore cannot be run
-//     under lock on floci; the late-arrival test writes without lock
-//     headers.
+//     retention is accepted and stored as a NEW version, as in real S3
+//     (floci 2.1.0-compat refused it with 403 "Object is protected by
+//     COMPLIANCE retention"). The late-arrival test still writes without
+//     lock headers, which also works on both behaviors.
 var (
 	flociEchoesObjectLock       = true
-	flociRejectsLockedOverwrite = true
+	flociRejectsLockedOverwrite = false
 )
 
 type recStack struct {
@@ -291,7 +290,7 @@ func sorted(xs []string) []string {
 	return out
 }
 
-// BUILD_PLAN gap 16: what floci 2.1.0-compat does with Object Lock on the
+// BUILD_PLAN gap 16: what floci 2.6.0-compat does with Object Lock on the
 // Object-Lock-enabled bucket, pinned so an emulator upgrade that changes it
 // is noticed (see flociEchoesObjectLock / flociRejectsLockedOverwrite).
 func TestReconciler_FlociObjectLockSupport(t *testing.T) {

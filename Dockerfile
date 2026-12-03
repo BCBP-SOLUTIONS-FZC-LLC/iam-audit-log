@@ -18,7 +18,7 @@
 ########################################
 # Stage: builder
 ########################################
-FROM golang:1.26.11-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0 AS builder
+FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS builder
 
 ARG BUILD_VERSION=dev
 ARG SOURCE_DATE_EPOCH
@@ -52,7 +52,7 @@ RUN CGO_ENABLED=0 GOOS=linux \
 ########################################
 # Stage: runtime
 ########################################
-FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS runtime
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS runtime
 
 ARG BUILD_VERSION=dev
 ENV BUILD_VERSION=${BUILD_VERSION}
@@ -62,7 +62,7 @@ LABEL org.opencontainers.image.title="iam-audit-log" \
       org.opencontainers.image.source="https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log" \
       org.opencontainers.image.vendor="BCBP Solutions" \
       org.opencontainers.image.licenses="Proprietary" \
-      org.opencontainers.image.base.name="gcr.io/distroless/static-debian12:nonroot" \
+      org.opencontainers.image.base.name="gcr.io/distroless/static-debian13:nonroot" \
       org.opencontainers.image.revision="${BUILD_VERSION}"
 
 WORKDIR /

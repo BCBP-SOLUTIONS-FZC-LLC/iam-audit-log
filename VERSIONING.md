@@ -212,6 +212,7 @@ Both match `release.yml`'s `v*` tag trigger and produce a signed, scanned image,
 
 | iam-audit-log | Go (`go.mod`) | Shared platform libraries | Local AWS emulator |
 |---|---|---|---|
+| Unreleased (after `v0.6.0`) | `1.27.4` | `platform-gincommon/v2` v2.8.0, `platform-events/v2` v2.4.0, `platform-pgcommon/v2` v2.1.0 | `floci/floci:2.6.0-compat`, `postgres:19-alpine` |
 | `v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0` | `1.26.11` | `platform-gincommon/v2` v2.7.0, `platform-events/v2` v2.3.0, `platform-pgcommon/v2` v2.0.2 | `floci/floci:2.1.0-compat` |
 | `v0.1.0`, `v0.1.1`, `v0.2.0` | `1.26.11` | `platform-gincommon/v2` v2.6.0, `platform-events/v2` v2.3.0, `platform-pgcommon/v2` v2.0.2 | `floci/floci:2.1.0-compat` (Object Lock behavior pinned by `TestReconciler_FlociObjectLockSupport`, gap 16) |
 

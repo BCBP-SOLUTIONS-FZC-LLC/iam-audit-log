@@ -2,7 +2,7 @@
 
 This document describes the internal structure, dependency rules, and runtime data flows of `iam-audit-log`.
 
-`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.26.11) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.38**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 12 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 12-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
+`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.27.4) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.38**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 12 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 12-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
 
 All eight build phases (LLD §19) are implemented. Phases 0–8 are committed as `13c96bd`, `9d62133`, `612ccd6`, `c96ad3c` and `b64f932`. The platform-library confinement and the Enterprise Platform Observability Standard alignment (gaps 43–46) sit on top of them; see `CHANGELOG.md` and `git log`.
 
@@ -53,7 +53,7 @@ graph TD
     subgraph tests["Tests  —  test/"]
         unit["unit/\nLLD/taxonomy/asyncapi/deploy/migrations contracts\nmetrics_registry_test (Observability Standard conformance)\nobservability_contract_test (LLD §11, alerts, log hygiene)"]
         postgres_t["postgres/\nRLS Cases 1–4, GUC no-leak, grants, partitions\ningest · query · export · redaction · archive · ops"]
-        integration["integration/\nfloci SQS/SNS/Glue/S3 + PG15: real fleet, redaction e2e,\nreconciler archive→verify→drop→re-open, DLQ depth"]
+        integration["integration/\nfloci SQS/SNS/Glue/S3 + PG19: real fleet, redaction e2e,\nreconciler archive→verify→drop→re-open, DLQ depth"]
         e2e["e2e/\nreal NewRouter + binaries: AL-1..AL-7, exports, process tests"]
     end
 
@@ -871,7 +871,7 @@ flowchart LR
 | `iam-audit-log-server` | `/iam-audit-log-server` | HTTP API (`cmd/server`), the image's `ENTRYPOINT`, exposing `8080` (API) and `9090` (metrics). It runs migrations at startup and hosts the 12-queue consumer fleet, the CAT-I2 poller, the export worker and the OpsMonitor |
 | `iam-audit-log-reconciler` | `/iam-audit-log-reconciler` | One-shot reconciler (`cmd/reconciler`), dispatched via `--job=<name>` by the 4 CronJobs |
 
-The `Dockerfile` has two stages: a `golang:1.26.11-bookworm` builder (SHA-pinned; private modules fetched through a BuildKit secret, `-trimpath`, `buildVersion` via `-ldflags`), and a `gcr.io/distroless/static-debian12:nonroot` runtime (SHA-pinned, no shell, `nonroot`) that copies only the two binaries. `api/asyncapi.yaml` and the per-source JSON Schemas are compiled in via `//go:embed`.
+The `Dockerfile` has two stages: a `golang:1.27.4-trixie` builder (SHA-pinned; private modules fetched through a BuildKit secret, `-trimpath`, `buildVersion` via `-ldflags`), and a `gcr.io/distroless/static-debian13:nonroot` runtime (SHA-pinned, no shell, `nonroot`) that copies only the two binaries. `api/asyncapi.yaml` and the per-source JSON Schemas are compiled in via `//go:embed`.
 
 ### Helm chart
 
@@ -899,13 +899,13 @@ There is one Secret per composition root: the server secret never carries the re
   - AsyncAPI ↔ taxonomy; Helm contract; migrations;
   - `metrics_registry_test.go` (the Observability Standard conformance gate, driven by `metric-lint.yaml`; each of its 12 checks is proven with a planted violation);
   - `observability_contract_test.go` (LLD §11 ↔ registry, alerts/recording/SLO/dashboard ↔ known and non-deprecated metrics, static ↔ Helm rules, log-hygiene AST check).
-- **Postgres** (`test/postgres/`, testcontainers PG15, full migrations; tag `integration`):
+- **Postgres** (`test/postgres/`, testcontainers PG19, full migrations; tag `integration`):
   - RLS Cases 1–4 and `TestGUC_*`;
   - grants, roles, constraints and partitions;
   - the ingest, query, export, redaction, archive and ops repositories, including `TestReconciler_*`, `TestRedaction_*`, `TestExport_ClaimOldestAcrossTenants_D2` and the `audit_rls_violation_counts` exactly-once test;
   - `TestReconcilerRepositories_RefusedAsAuditApp` (rule 5 / AL-INV-1: 42501 for every reconciler step as `audit_app`, fail-closed reads) and `TestJobLease_OneRunPerJob` (migration `000011`);
   - `cmd/server` and `cmd/reconciler` start-up tests: fleet boot and SIGTERM drain, the job lease held / free / missing. `APP_ENV=prod` cases run in a child process (`fixtures.InOwnProcess`, one metrics identity per process), whose coverage is merged through `-test.gocoverdir`.
-- **Integration** (`test/integration/`, floci SQS/SNS/Glue/S3 plus PG15, the real consumer fleet). The package shares **one** floci per run, so a test must purge or filter its own queues. Covers:
+- **Integration** (`test/integration/`, floci SQS/SNS/Glue/S3 plus PG19, the real consumer fleet). The package shares **one** floci per run, so a test must purge or filter its own queues. Covers:
   - bus dedup, unknown types, D-7 aliases, the plan projection, the Glue-validated payload and a schema violation → DLQ;
   - `TestRedaction_BusUserDeletedEndToEnd` and the late-event D-18 test;
   - `TestReconciler_ArchiveVerifyDrop_HappyPath`, blocked, S3-failure, late-arrival and re-open tests;

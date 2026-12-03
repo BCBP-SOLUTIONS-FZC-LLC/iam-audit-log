@@ -21,8 +21,8 @@ services:
         condition: service_healthy
 
   postgres:
-    # PostgreSQL 15 — matches the platform RDS major version (LLD §3 stack).
-    image: postgres:15-alpine
+    # PostgreSQL 19 for local dev and tests. Confirm the platform RDS major version supports 19 before deploying (LLD §3 stack).
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -42,7 +42,7 @@ services:
   floci:
     # Floci — the LocalStack-compatible AWS emulator the sibling IAM
     # services use (SNS + SQS + S3 + Glue in the free tier).
-    image: floci/floci:2.1.0-compat
+    image: floci/floci:2.6.0-compat
     ports:
       # Host 4573 → container 4566 (4566–4572 are claimed by siblings).
       - "4573:4566"
@@ -51,7 +51,7 @@ services:
       FLOCI_DEFAULT_ACCOUNT_ID: "000000000000"
       FLOCI_HOSTNAME: floci
       # ~80 sequential aws CLI calls (11 topics, 22 queues, 11 subs, S3, 6 registries).
-      FLOCI_INIT_HOOKS_TIMEOUT_SECONDS: "120"
+      FLOCI_INIT_HOOKS_TIMEOUT_SECONDS: "300"
     volumes:
       - floci-data:/app/data
       - ./scripts/init-floci.sh:/etc/floci/init/ready.d/init-floci.sh:ro
@@ -63,6 +63,23 @@ services:
       timeout: 5s
       retries: 30
       start_period: 5s
+
+  floci-ui:
+    # Browser UI for the local floci (SNS/SQS/S3/Glue): inspect queues, DLQs,
+    # the archive bucket and the Glue registries. Dev only; not used by tests.
+    image: floci/floci-ui:0.9.0
+    depends_on:
+      floci:
+        condition: service_healthy
+    ports:
+      - "4673:4673"
+    environment:
+      PORT: "4673"
+      FLOCI_ENDPOINT: http://floci:4566
+      AWS_ENDPOINT_URL: http://floci:4566
+      AWS_REGION: ap-south-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
 
 volumes:
   pgdata:

@@ -57,8 +57,8 @@ TEST_INTERNAL_PKGS := ./cmd/... ./internal/... ./pkg/... ./api/...
 COVER_PKG_LIST := $(shell $(GO) list ./cmd/... ./internal/... ./pkg/... 2>/dev/null | tr '\n' ',' | sed 's/,$$//')
 
 # Dockerfile base images (pinned by `make pin-base-images`).
-GOLANG_IMAGE     := golang:1.26.10-bookworm
-DISTROLESS_IMAGE := gcr.io/distroless/static-debian12:nonroot
+GOLANG_IMAGE     := golang:1.27.4-trixie
+DISTROLESS_IMAGE := gcr.io/distroless/static-debian13:nonroot
 
 # -----------------------------
 # SETUP
@@ -148,7 +148,7 @@ help:
 	@echo "  make cover            - coverage HTML report"
 	@echo "  make cover-func       - coverage summary by function"
 	@echo "  make ci               - tidy + fmt-check + vet + lint + arch-lint + invariant-lint + metrics-lint + test-ci + build"
-	@echo "  make docker-up        - start local Postgres + floci (SNS/SQS/S3/Glue)"
+	@echo "  make docker-up        - start local Postgres + floci (SNS/SQS/S3/Glue) + floci UI (:4673)"
 	@echo "  make docker-down      - stop local containers"
 	@echo "  make mod-verify       - go mod verify"
 	@echo "  make vuln-check       - govulncheck on internal + pkg"
@@ -399,8 +399,8 @@ migrate-create:
 
 .PHONY: docker-up
 docker-up:
-	@echo "Starting local PostgreSQL (:5548) + floci (SNS/SQS/S3/Glue, :4573)..."
-	docker compose up -d postgres floci
+	@echo "Starting local PostgreSQL (:5548) + floci (SNS/SQS/S3/Glue, :4573) + floci-ui (:4673)..."
+	docker compose up -d postgres floci floci-ui
 
 .PHONY: docker-down
 docker-down:

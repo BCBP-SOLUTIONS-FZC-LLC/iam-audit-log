@@ -21,7 +21,7 @@ import (
 
 // FlociImage is the LocalStack-compatible emulator the sibling IAM services
 // use (docker-compose.yml runs the same image).
-const FlociImage = "floci/floci:2.1.0-compat"
+const FlociImage = "floci/floci:2.6.0-compat"
 
 // Floci is a running emulator provisioned by scripts/init-floci.sh — the
 // exact ready-hook docker-compose mounts, so tests exercise the real dev
@@ -68,7 +68,7 @@ func NewFloci(ctx context.Context) (*Floci, func(), error) {
 			Env: map[string]string{
 				"FLOCI_DEFAULT_REGION":             "ap-south-1",
 				"FLOCI_DEFAULT_ACCOUNT_ID":         "000000000000",
-				"FLOCI_INIT_HOOKS_TIMEOUT_SECONDS": "120",
+				"FLOCI_INIT_HOOKS_TIMEOUT_SECONDS": "300",
 			},
 			Files: []testcontainers.ContainerFile{{
 				HostFilePath:      script,
@@ -104,10 +104,10 @@ func NewFloci(ctx context.Context) (*Floci, func(), error) {
 		return nil, nil, fmt.Errorf("aws config: %w", err)
 	}
 	g := glue.NewFromConfig(cfg)
-	// init-floci.sh provisions 11 topics, 22 queues, subscriptions, the bucket
+	// init-floci.sh provisions 12 topics, 24 queues, subscriptions, the bucket
 	// and the Glue registries; on a loaded Docker host that has taken longer
 	// than 120 s.
-	deadline := time.Now().Add(240 * time.Second)
+	deadline := time.Now().Add(360 * time.Second)
 	for {
 		_, err := g.GetRegistry(ctx, &glue.GetRegistryInput{RegistryId: registryID("iam-serviceaccount-events")})
 		if err == nil {

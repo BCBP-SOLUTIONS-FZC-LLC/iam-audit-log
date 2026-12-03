@@ -6,7 +6,7 @@
 |---|---|
 | Document Type | Low-Level Design (LLD) |
 | Service | Audit Log Service (`iam-audit-log`) |
-| Go module | `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log` (Go 1.26) |
+| Go module | `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log` (Go 1.27) |
 | Parent design | IAM High-Level Design v1.47 — file `iam-hld-tender-saas-v1.41.md`, header **Version 1.47**, "Approved for LLD" (see Revision 0.1 note on the version/filename discrepancy) |
 | Subsystem | Identity & Access Management |
 | Version | 0.45 (Draft — header version tracks the revision log; as-built through implementation Phase 8, gaps 43–46 and decisions D-22..D-28, D-30, D-32 and D-33, Commercial domain CD-21/CD-17/CD-55, production fixes, `platform-audit` open items) |
@@ -253,9 +253,9 @@ iam-audit-log/
 
 ```
 require (
-    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2        v2.7.0
-    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-events/v2           v2.3.0
-    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pgcommon/v2         v2.0.2
+    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2        v2.8.0
+    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-events/v2           v2.4.0
+    github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pgcommon/v2         v2.1.0
     github.com/aws/aws-sdk-go-v2/service/s3                        v1.x.x  // archive + export object store
     github.com/aws/aws-sdk-go-v2/service/glue                      v1.x.x  // Glue Schema Registry client (decode)
     github.com/aws/aws-sdk-go-v2/service/sqs                       v1.x.x  // DLQ depth gauge only (GetQueueAttributes); consumption is platform-events'

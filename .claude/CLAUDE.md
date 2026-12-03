@@ -39,9 +39,9 @@ Platform-library confinement (each rule is a CI gate in `make ci`):
 
 | Concern | Only through | Enforced by |
 |---|---|---|
-| Logs, metrics, traces | platform-gincommon/v2 v2.7.0. Nothing imports OTel or promhttp; `internal/adapter/outbound/telemetry` only wraps gincommon's `NewSpanTracer` / `SpanTraceID` / `MetricsHandler` (gap 43). Metrics: Tier 1/2 via `NewShared*Vec`, Tier 3 via `gincommon.NewCounterVec`/`NewGauge`/`NewHistogramVec`. | `.github/scripts/check-observability-confinement.sh` |
-| DB connection, config, operations | platform-pgcommon/v2 v2.0.2: `NewPool`, `ConfigFromEnv`, `RunInTx*`, `Is*`, `pkg/migrate` (gap 44) | `arch-lint.sh` database invariant |
-| Events, SQS config, dedup | platform-events/v2 v2.3.0: `NewSQSConsumer`, `config.LoadSQS`; dedup keyed on `Envelope.ID` (gap 45) | `check-forbidden-events-bypass.sh` |
+| Logs, metrics, traces | platform-gincommon/v2 v2.8.0. Nothing imports OTel or promhttp; `internal/adapter/outbound/telemetry` only wraps gincommon's `NewSpanTracer` / `SpanTraceID` / `MetricsHandler` (gap 43). Metrics: Tier 1/2 via `NewShared*Vec`, Tier 3 via `gincommon.NewCounterVec`/`NewGauge`/`NewHistogramVec`. | `.github/scripts/check-observability-confinement.sh` |
+| DB connection, config, operations | platform-pgcommon/v2 v2.1.0: `NewPool`, `ConfigFromEnv`, `RunInTx*`, `Is*`, `pkg/migrate` (gap 44) | `arch-lint.sh` database invariant |
+| Events, SQS config, dedup | platform-events/v2 v2.4.0: `NewSQSConsumer`, `config.LoadSQS`; dedup keyed on `Envelope.ID` (gap 45) | `check-forbidden-events-bypass.sh` |
 
 Other gates: `.go-arch-lint.yml` (the core is vendor-free), `check-grants.sh`, `check-asyncapi-receive-only.sh`, `check-metric-naming.sh`, `metrics-registry-lint.sh`, `metricslint.sh` (`make metrics-lint`), and the contract tests in `test/unit` (Helm: per-root secrets, the mesh `AuthorizationPolicy` + NetworkPolicy caller allow-list; IAM least privilege; alert `runbook_url` anchors).
 
@@ -55,7 +55,7 @@ make docker-up / docker-down    # local Postgres (5548) + floci (4573)
 make run                        # cmd/server (sources .env)
 make run-reconciler JOB=<name>  # reconcile | redaction-retry | redaction-sweep | processed-events-prune
 make test-unit                  # no Docker
-make test-postgres              # testcontainers PG15: RLS, grants, partitions, repositories
+make test-postgres              # testcontainers PG19: RLS, grants, partitions, repositories
 make test-integration           # floci SQS/Glue/S3 + PG: consumer fleet, reconciler
 make test-e2e                   # HTTP e2e, real binaries (E2E_BINARY_DIR=$PWD/bin reuses make build output, as CI's e2e job does)
 make test-ci                    # unit + postgres + integration, -race, merged coverage (gate 95%)
@@ -114,4 +114,4 @@ test/{unit,postgres,integration,e2e,fixtures,dbseed}
 - **Archived objects:** manifest seeds representing archived data need `sealed=true`.
 - **Coverage:** merged coverage is 96.5% against a 95% gate.
 - **One metrics identity per process:** gincommon rejects a second `domain`/`service`/`environment`. A test needing `APP_ENV=prod` wraps its body in `if !fixtures.InOwnProcess(t) { return }`; the child forwards `-test.gocoverdir` so its coverage counts.
-- **Slow / loaded hosts:** the postgres package takes 6–7 min under `-race` (`TEST_POSTGRES_TIMEOUT`, 1500 s). The floci fixture waits 240 s for `init-floci.sh`, and the Postgres fixture waits for the published port and retries; `init-floci.sh did not finish` or `port "5432/tcp" not found` means a saturated Docker host, not a code failure.
+- **Slow / loaded hosts:** the postgres package takes 6–7 min under `-race` (`TEST_POSTGRES_TIMEOUT`, 1500 s). The floci fixture waits 360 s for `init-floci.sh` (floci kills the init hook after FLOCI_INIT_HOOKS_TIMEOUT_SECONDS=300 and then the registries never appear), and the Postgres fixture waits for the published port and retries; `init-floci.sh did not finish` or `port "5432/tcp" not found` means a saturated Docker host, not a code failure.

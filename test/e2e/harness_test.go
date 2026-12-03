@@ -1,7 +1,7 @@
 //go:build e2e
 
 // Package e2e_test spins up the iam-audit-log HTTP stack against a real
-// PostgreSQL 15 testcontainer and exposes it over an httptest.Server, the
+// PostgreSQL 19 testcontainer and exposes it over an httptest.Server, the
 // way iam-org-membership/test/e2e does. Tests hit it with the same
 // gateway-/mesh-forwarded identity headers production callers send.
 //

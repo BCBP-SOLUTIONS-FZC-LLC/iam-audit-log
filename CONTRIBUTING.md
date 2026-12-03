@@ -6,8 +6,8 @@ The LLD (`docs/lld/iam-lld-audit-log-service.md`) is the single source of truth.
 
 ## Prerequisites
 
-- Go 1.26.11+ (matches `go.mod`)
-- Docker (required for the PostgreSQL 15 + floci integration tests via `testcontainers-go`)
+- Go 1.27.4+ (matches `go.mod`)
+- Docker (required for the PostgreSQL 19 + floci integration tests via `testcontainers-go`)
 - `golangci-lint` and `swag` are managed as Go tools (`go tool golangci-lint`, `go tool swag`), so no separate install is needed
 - `GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*` (private module access; also `GONOSUMDB` for the same prefix)
 - An SSH key registered with the BCBP org, so `go mod download` can fetch `platform-events`, `platform-gincommon` and `platform-pgcommon`
@@ -19,7 +19,7 @@ git clone https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log
 cd iam-audit-log
 make setup      # copies .env-example → .env and installs .githooks/pre-commit
 make tidy       # go mod tidy
-make docker-up  # start PostgreSQL 15 + floci (SQS/SNS/S3/Glue, provisioned by scripts/init-floci.sh)
+make docker-up  # start PostgreSQL 19 + floci (SQS/SNS/S3/Glue, provisioned by scripts/init-floci.sh)
 make lint       # verify the linter passes
 make test       # unit + postgres + integration (requires Docker)
 make run        # start cmd/server: API on :8080, /metrics on :9090
@@ -290,7 +290,7 @@ This service deploys as a containerised microservice: 3 replicas by default, and
 
 **On push / PR (`ci.yml`):**
 1. `validate-test` (race detector + the 95% coverage gate, go-arch-lint, swagger drift) and `validate-quality` (fmt/tidy/vet/lint/vuln/mod-verify plus every invariant script) run in parallel.
-2. The Docker image is built once (`linux/amd64`, `gcr.io/distroless/static-debian12:nonroot`, both binaries).
+2. The Docker image is built once (`linux/amd64`, `gcr.io/distroless/static-debian13:nonroot`, both binaries).
 3. The Trivy CVE scan and smoke tests (`smoke-tests.sh`, once per binary) run, gated on `validate-test` + `build-image`.
 4. `pr-summary` posts the results on PRs; on `main` the image is pushed.
 

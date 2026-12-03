@@ -3,7 +3,7 @@
 The Audit Log Service is the **compliance system of record** for the Tender Management SaaS platform. It keeps one append-only, tenant-scoped store that answers *"who did what, to what, when, and from where"* for every IAM and domain service. It is a **pure sink**: it consumes every audit-bearing SNS topic through 12 SQS queues and accepts a small set of non-bus "direct audit writes" over the mesh. It publishes nothing and has no outbox (AL-INV-10). Tenant admins read their trail through a plan-window-clamped query and export API. Compliance callers read it through a mesh-only provenance endpoint.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`
-**Module:** Go 1.26.11 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
+**Module:** Go 1.27.4 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
 **Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.45** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, the platform-audit open items D-25..D-28, the Tender, Entitlements and Usage & Metering taxonomy and admissions, and the `usage-audit-q` filter, D-32/D-33). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-33) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
 
 **Status:** **v0.6.0** released 2026-12-03 (MINOR: Entitlements and Usage & Metering audit types, `usage-audit-q` filter D-33, `tenant_entitlements_changed` wire mapping, taxonomy 156). `v0.5.0` (2026-11-29) added 47 `tender.events` entry types (Tender TND-Q7, taxonomy 152). `v0.4.0` (2026-11-29) added `billing.trial_addon_cap.changed` (Billing B-O18, taxonomy 105). `v0.3.0` (2026-11-28) added Billing operator types `billing.invoice.suspension_disposition` and `billing.provider.certification_reviewed`, `billing.token_addon.refunded` (taxonomy 104) and attributed automated Commercial bus events to `{service_account, …00c1}` (D-30); `v0.2.0` (2026-11-18) added `config.plan.trial_profile.updated` and the Catalog CAT-I2 port fix; `v0.1.1` (2026-11-16) was the first published release; `v0.1.0` is a tag with no published release. Signed image and chart; not yet deployed: the release deploy gate is opt-in, D-29. Shared libraries: platform-gincommon/v2 v2.7.0, platform-events/v2 v2.3.0, platform-pgcommon/v2 v2.0.2; merged test coverage **96.3%** (gate 95%); deployment prerequisites outside this repo (Terraform roles, Istio, the KMS key ARN, the Object Lock bucket) are tracked in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
@@ -216,7 +216,7 @@ iam-audit-log/
 
 | Concern | Technology | Notes |
 |---|---|---|
-| **Primary store** | PostgreSQL 15, database `audit` (PgBouncer transaction pooling in production) | `audit_events` is partitioned monthly on `occurred_at`, with a DEFAULT partition as a safety net. `FORCE ROW LEVEL SECURITY` and GUC `app.tenant_id`. Three roles: `audit_app` (server, INSERT+SELECT on `audit_events`, RLS-bound), `audit_reconciler` (BYPASSRLS, jobs only) and `audit_migrator` (DDL). |
+| **Primary store** | PostgreSQL 19, database `audit` (PgBouncer transaction pooling in production) | `audit_events` is partitioned monthly on `occurred_at`, with a DEFAULT partition as a safety net. `FORCE ROW LEVEL SECURITY` and GUC `app.tenant_id`. Three roles: `audit_app` (server, INSERT+SELECT on `audit_events`, RLS-bound), `audit_reconciler` (BYPASSRLS, jobs only) and `audit_migrator` (DDL). |
 | **Cache** | None | No cache means no invalidation cost. Every read hits Postgres or S3, which is the right posture for a compliance store (LLD §6, §21). |
 | **Events (outbound)** | **None** | No SNS publisher, no outbox (AL-INV-10). The server warns and ignores `SNS_TOPIC_ARN`/`OUTBOX_DATABASE_URL` if they are set. |
 | **Events (inbound)** | AWS SQS, 12 queues | `<topic>-audit-q`, each with a `-dlq` and `maxReceiveCount=5`. Each is subscribed catch-all (no filter policy, AL-EVT-2), except `usage-audit-q`, filtered to the three quota types (D-33), with `RawMessageDelivery=true`. Consumed through `platform-events`. Dedup is on `Envelope.ID` in the same transaction as the insert. |
@@ -227,9 +227,9 @@ iam-audit-log/
 
 | Library | Version | Purpose | Confinement rule (CI) |
 |---|---|---|---|
-| `platform-gincommon/v2` | v2.7.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
-| `platform-pgcommon/v2` | v2.0.2 | pgx/v5 pools, `ConfigFromEnv`, GUC injection, transactions, error classification, migrations | **Every DB connection, config value and operation goes through pgcommon only** (gap 44, `arch-lint.sh`) |
-| `platform-events/v2` | v2.3.0 | SQS consumer, envelope, `config.LoadSQS`, dedup | **Events, SQS config and dedup go through platform-events only**, with no publisher or outbox APIs (gap 45, `check-forbidden-events-bypass.sh`, `check-outbox-access.sh`) |
+| `platform-gincommon/v2` | v2.8.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
+| `platform-pgcommon/v2` | v2.1.0 | pgx/v5 pools, `ConfigFromEnv`, GUC injection, transactions, error classification, migrations | **Every DB connection, config value and operation goes through pgcommon only** (gap 44, `arch-lint.sh`) |
+| `platform-events/v2` | v2.4.0 | SQS consumer, envelope, `config.LoadSQS`, dedup | **Events, SQS config and dedup go through platform-events only**, with no publisher or outbox APIs (gap 45, `check-forbidden-events-bypass.sh`, `check-outbox-access.sh`) |
 
 ---
 
@@ -337,8 +337,8 @@ The alerting gauges do not come from these jobs. They are archive stall and lag,
 
 ### Prerequisites
 
-- Go 1.26.11+
-- Docker (Postgres 15 plus floci, via `make docker-up`)
+- Go 1.27.4+
+- Docker (Postgres 19 plus floci and the floci UI, via `make docker-up`)
 - `GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*` (and `GONOSUMDB`) with access to the private `platform-*` modules
 - The `aws` CLI is optional. The examples below run it inside the floci container instead.
 
@@ -349,7 +349,7 @@ git clone https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log
 cd iam-audit-log
 make setup       # copies .env-example → .env (if missing) + installs .githooks/pre-commit
 make tidy        # go mod tidy
-make docker-up   # postgres (:5548) + floci (:4573) — not the app container
+make docker-up   # postgres (:5548) + floci (:4573) + floci-ui (:4673) — not the app container
 make run         # cmd/server: API :8080, /metrics :9090; self-migrates at startup
 make run-reconciler JOB=reconcile   # or redaction-retry | redaction-sweep | processed-events-prune
 ```
@@ -378,7 +378,7 @@ In dev, `.env-example` points all three DSNs at the local `postgres` superuser. 
 | `make build` | Compile `bin/iam-audit-log-server` and `bin/iam-audit-log-reconciler`, then verify `./internal/...` and `./pkg/...` compile |
 | `make cover` / `make cover-func` | Coverage HTML report / per-function summary |
 | `make ci` | `tidy` + `fmt-check` + `vet` + `lint` + `arch-lint` + `invariant-lint` + `test-ci` + `build` |
-| `make docker-up` / `make docker-down` | Start `postgres` and `floci` / stop the stack |
+| `make docker-up` / `make docker-down` | Start `postgres`, `floci` and `floci-ui` / stop the stack |
 | `make swag` / `make swag-check` | Regenerate / verify `docs/swagger` |
 | `make metrics-lint` / `make metrics-inventory` | platform-gincommon `metricslint` + inventory drift / regenerate `docs/observability/metric-registry.md` |
 | `make docs-serve` | Run the server and print the `/asyncapi` doc URLs |
@@ -717,8 +717,8 @@ The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files
 
 The `Dockerfile` has two stages:
 
-- **Builder:** `golang:1.26.11-bookworm`, pinned by SHA digest (run `make pin-base-images` after updating the FROM line). The private-module token is passed as a BuildKit secret and never lands in a layer.
-- **Runtime:** `gcr.io/distroless/static-debian12:nonroot`, also digest-pinned, with no shell and running as non-root. Only the two binaries are copied in.
+- **Builder:** `golang:1.27.4-trixie`, pinned by SHA digest (run `make pin-base-images` after updating the FROM line). The private-module token is passed as a BuildKit secret and never lands in a layer.
+- **Runtime:** `gcr.io/distroless/static-debian13:nonroot`, also digest-pinned, with no shell and running as non-root. Only the two binaries are copied in.
 
 The image has `EXPOSE 8080 9090`.
 
@@ -794,10 +794,11 @@ There are no schema-registry workflows because this service registers no schemas
 | Container | Image | Host port(s) | Purpose |
 |---|---|---|---|
 | `app` | built from the local `Dockerfile` (needs the `GO_PRIVATE_TOKEN` env for the build secret) | `8080`, `9090` | This service, when run with `docker compose up` instead of `make run` |
-| `postgres` | `postgres:15-alpine` | `5548 → 5432` | The `audit` database (user and password `postgres`) |
-| `floci` | `floci/floci:2.1.0-compat` | `4573 → 4566` | SNS, SQS, S3 and Glue emulator, provisioned by `scripts/init-floci.sh` |
+| `postgres` | `postgres:19-alpine` | `5548 → 5432` | The `audit` database (user and password `postgres`) |
+| `floci` | `floci/floci:2.6.0-compat` | `4573 → 4566` | SNS, SQS, S3 and Glue emulator, provisioned by `scripts/init-floci.sh` |
+| `floci-ui` | `floci/floci-ui:0.9.0` | `4673 → 4673` | Browser UI over the local floci: queues, DLQs, the archive bucket, Glue registries (dev only) |
 
-`make docker-up` starts only `postgres` and `floci`, not `app`, so local development normally runs the service with `make run`. There is no PgBouncer, cache or floci UI container. Host ports are deliberately offset: `5544` and `4566`–`4572` are used by sibling stacks.
+`make docker-up` starts only `postgres`, `floci` and `floci-ui`, not `app`, so local development normally runs the service with `make run`. There is no PgBouncer, cache or floci UI container. Host ports are deliberately offset: `5544` and `4566`–`4572` are used by sibling stacks.
 
 ### Building the service image
 
