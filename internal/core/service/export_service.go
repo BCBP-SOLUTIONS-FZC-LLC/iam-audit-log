@@ -276,13 +276,13 @@ func (s *ExportService) produce(ctx context.Context, job domain.ExportJob) (key 
 		return "", 0, err
 	}
 	for _, o := range objects {
-		err := s.archive.ReadArchive(ctx, o.Bucket, o.Key, func(r domain.ArchiveRecord) error {
+		err := s.archive.ReadArchive(ctx, o.Bucket, o.Key, s.query.tenantGuarded(o, func(r domain.ArchiveRecord) error {
 			e := r.Entry()
 			if e.OccurredAt.Before(from) || e.OccurredAt.After(to) || !f.Matches(e) {
 				return nil
 			}
 			return write(e)
-		})
+		}))
 		if errors.Is(err, port.ErrObjectMissing) {
 			s.query.warnMissing(o, err)
 			continue
