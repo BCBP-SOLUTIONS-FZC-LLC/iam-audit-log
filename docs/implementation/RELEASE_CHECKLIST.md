@@ -89,6 +89,29 @@ workspace that owns the `iam-audit-archive` bucket.
       `IAMAuditLogUnknownEventTypes`. Nothing is lost, but set it before Usage &
       Metering publishes period closes in that environment.
 
+## Backup, restore and DR
+
+Procedure: [RB-11](../runbook.md#rb-11--disaster-recovery-postgres-restore-archive-kms).
+
+- [ ] **Postgres PITR is on and the targets are written down.** Set the PITR
+      retention window, RPO and RTO in RB-11 (the LLD baseline is RPO < 5 min,
+      RTO < 1 h). Rehearse one restore into a scratch instance before go-live.
+- [ ] **Archive bucket has versioning on and cross-region replication** to a
+      bucket with its own KMS key. Verify with
+      `aws s3api get-bucket-versioning` and `get-bucket-replication`.
+      **If missing:** a regional loss makes the archived (7-year) tier unreadable.
+- [ ] **Archive KMS key has deletion protection**: 30-day deletion window and a
+      policy/SCP denying `kms:ScheduleKeyDeletion` except break-glass.
+      **If missing:** deleting the key makes every archived object unreadable.
+- [ ] **Connection budget fits PgBouncer:** `replicas (or HPA max) × PG_MAX_CONNS`
+      plus reconciler jobs is below the PgBouncer per-database limit and Postgres
+      `max_connections`; `SQS_CONCURRENCY` × 12 queues is sized against `PG_MAX_CONNS`
+      (README, "Migration safety").
+- [ ] **Migrations follow expand/contract** (README, "Migration safety"): each
+      release's migration works with the previous release's code.
+
+---
+
 ## Network egress
 
 - [ ] **`networkPolicy.egress.{aws,postgres,otel}` are set per environment**:

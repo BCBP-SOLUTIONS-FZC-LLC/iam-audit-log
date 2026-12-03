@@ -183,7 +183,7 @@ iam-audit-log/
 │   ├── architecture/                  # Mermaid diagrams
 │   ├── swagger/                       # Generated REST contract (make swag)
 │   ├── observability/                 # Observability standard here, generated metric inventory, migration, per-alert runbooks
-│   └── runbook.md                     # RB-1..RB-10
+│   └── runbook.md                     # RB-1..RB-11
 ├── deploy/                            # helm/ (Deployment + 4 CronJobs, NetworkPolicy, Istio mesh policy), observability/ (rules, registry,
 │                                      #   dashboard), iam/policy.json
 ├── scripts/                           # init-floci.sh, merge_coverage.py, gen-prometheusrule.py
@@ -698,7 +698,7 @@ Metrics follow the **Enterprise Platform Observability Standard** (LLD §11, gap
 - `recording-rules.yml`: 20 `service:<metric>:<agg>` rules
 - `dashboard-audit-log.json`: the Grafana dashboard
 
-The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files by `scripts/gen-prometheusrule.py`. Every alert has a triage entry in [`docs/observability/runbooks.md`](docs/observability/runbooks.md), and links a full procedure in [`docs/runbook.md`](docs/runbook.md) (RB-1..RB-10).
+The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files by `scripts/gen-prometheusrule.py`. Every alert has a triage entry in [`docs/observability/runbooks.md`](docs/observability/runbooks.md), and links a full procedure in [`docs/runbook.md`](docs/runbook.md) (RB-1..RB-11).
 
 ### Tracing and logs
 
@@ -743,7 +743,13 @@ Secrets are split per root: `DATABASE_URL` and `MIGRATION_DATABASE_URL` for the 
 
 ### Migration safety
 
-`cmd/server` runs `internal/adapter/outbound/postgres/migrations/` at startup through pgcommon's migrate runner, as `audit_migrator` on a direct connection. The runner takes an advisory lock, so migrations must not go through PgBouncer. There are 11 up/down pairs: `000001_schema`, `000002_rls`, `000003_roles`, `000004_triggers`, `000005_partition_bootstrap`, `000006_archive_manifest_export_claim`, `000007_redaction`, `000008_reconciler`, `000009_ops_stats`, `000010_rls_violation_export` and `000011_reconciler_lease`. Prerequisites outside this repo (Terraform, the Object Lock bucket, KMS, IRSA, the queues) are listed in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
+`cmd/server` runs `internal/adapter/outbound/postgres/migrations/` at startup through pgcommon's migrate runner, as `audit_migrator` on a direct connection. The runner takes an advisory lock, so migrations must not go through PgBouncer. There are 11 up/down pairs: `000001_schema`, `000002_rls`, `000003_roles`, `000004_triggers`, `000005_partition_bootstrap`, `000006_archive_manifest_export_claim`, `000007_redaction`, `000008_reconciler`, `000009_ops_stats`, `000010_rls_violation_export` and `000011_reconciler_lease`. 
+
+**Expand/contract rule.** Rolling updates run old and new pods side by side, so a migration must work for the previous release's code: add (nullable column, new table, new function) in one release, switch the code, and remove in a later release (contract). Never rename or drop a column, table or function the previous release still uses, and put grants in guarded `DO $$ … $$` blocks. Migrations run in `cmd/server` at pod start, before the listener (`runMigrations` in `cmd/server/main.go`, `pgmigrate.Runner.Up`): the runner holds a session advisory lock, so replicas starting together serialise. A replica that cannot get the lock (or a DDL table lock) within `lock_timeout` (pgcommon default 30 s) fails, exits 1 and restarts, and a failed migration also exits 1 before serving, so the rolling update stalls with the old pods still up. The `startupProbe` allows 300 s. Keep each migration well under the lock timeout (no long table rewrites on `audit_events`); a larger change needs its own maintenance window or a batched backfill in a reconciler job.
+
+**Connection sizing.** Each server replica holds up to `PG_MAX_CONNS` (20) app connections, shared by the 12 queue consumers (`SQS_CONCURRENCY` handlers each, default 4, so up to 48 concurrent handlers) and the HTTP API. With `SQS_CONCURRENCY` × 12 above `PG_MAX_CONNS`, handlers queue for a connection (visible as rising handler latency and pool wait in the pgcommon pool metrics); that is safe but slows ingest, so raise `PG_MAX_CONNS` before `SQS_CONCURRENCY`. PgBouncer limits apply across the fleet: `replicas × PG_MAX_CONNS` (`replicaCount` 3, or `autoscaling.maxReplicas` 6 when the HPA is on, so 60 to 120) plus reconciler jobs (`PG_MAX_CONNS` 4 each) must fit the PgBouncer per-database `pool_size` / `max_db_connections` for `audit` and Postgres `max_connections`. Migrations use a separate direct connection and are outside PgBouncer. Restore and DR steps are in RB-11 of [`docs/runbook.md`](docs/runbook.md).
+
+Prerequisites outside this repo (Terraform, the Object Lock bucket, KMS, IRSA, the queues) are listed in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
 
 ---
 
@@ -923,7 +929,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, extending the taxo
 | [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | The LLD: §5 API, §7 events, §11 observability, §17 error taxonomy, §22 decisions |
 | [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-33, gaps |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo |
-| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 |
+| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-11 |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented here, metric inventory, migration, per-alert runbooks |
 | [`deploy/observability/README.md`](deploy/observability/README.md) | Metric inventory, rule files, dashboard |
 | [`CHANGELOG.md`](CHANGELOG.md) / [`VERSIONING.md`](VERSIONING.md) | Release history / versioning policy |
