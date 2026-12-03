@@ -2,6 +2,9 @@ package unit_test
 
 import (
 	"encoding/json"
+	"time"
+
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/cmd/reconciler/jobs"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,6 +29,7 @@ type helmValues struct {
 	Cronjobs map[string]struct {
 		JobName           string `yaml:"jobName"`
 		ConcurrencyPolicy string `yaml:"concurrencyPolicy"`
+		ActiveDeadline    int    `yaml:"activeDeadlineSeconds"`
 	} `yaml:"cronjobs"`
 	NetworkPolicy struct {
 		Enabled                bool             `yaml:"enabled"`
@@ -264,5 +268,34 @@ func TestDockerfile_Contract(t *testing.T) {
 		if strings.HasPrefix(line, "FROM ") && !strings.Contains(line, "@sha256:") {
 			t.Errorf("unpinned base image: %s", line)
 		}
+	}
+}
+
+// Each CronJob's activeDeadlineSeconds must outlast its job's run deadline,
+// and the job's lease TTL (deadline + margin) must expire before the Job's
+// own deadline passes by more than the margin: a stalled run frees its lease
+// promptly, and a frequent job is not locked out by a crashed run.
+func TestHelm_CronJobDeadlinesMatchJobDeadlines(t *testing.T) {
+	v := loadValues(t)
+	timeout, err := time.ParseDuration(v.ReconcilerEnv["RECONCILER_TIMEOUT"])
+	if err != nil {
+		t.Fatalf("RECONCILER_TIMEOUT: %v", err)
+	}
+	for name, j := range v.Cronjobs {
+		if _, ok := jobs.Registry()[j.JobName]; !ok {
+			t.Errorf("cronjobs.%s: job %q is not registered", name, j.JobName)
+			continue
+		}
+		deadline := jobs.JobDeadline(j.JobName, timeout)
+		active := time.Duration(j.ActiveDeadline) * time.Second
+		if active <= deadline {
+			t.Errorf("cronjobs.%s: activeDeadlineSeconds %v must exceed the job deadline %v", name, active, deadline)
+		}
+		if lease := jobs.LeaseTTL(j.JobName, timeout); lease > active {
+			t.Errorf("cronjobs.%s: lease TTL %v outlives activeDeadlineSeconds %v", name, lease, active)
+		}
+	}
+	if jobs.LeaseTTL("redaction-retry", timeout) >= 15*time.Minute {
+		t.Error("redaction-retry runs every 15m: its lease must expire before the next run")
 	}
 }

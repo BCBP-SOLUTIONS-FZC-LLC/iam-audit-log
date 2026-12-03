@@ -390,7 +390,7 @@ cronjobs:
     concurrencyPolicy: Forbid
     successfulJobsHistoryLimit: 3
     failedJobsHistoryLimit: 3
-    activeDeadlineSeconds: 600
+    activeDeadlineSeconds: 600       # > the job's 9m deadline (jobs.JobDeadline); lease TTL 10m < the 15m schedule
     resources:
       requests: { cpu: 50m, memory: 64Mi }
       limits: { cpu: 500m, memory: 256Mi }

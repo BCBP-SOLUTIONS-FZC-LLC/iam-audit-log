@@ -623,7 +623,7 @@ These come from `internal/config/config.go`, with defaults as coded. `.env-examp
 | `EXPORT_POLL_INTERVAL` / `EXPORT_JOB_LEASE` / `EXPORT_WORK_DIR` | `5s` / `15m` / `os.TempDir()` | In-server export worker. The lease must be between 1 m and 24 h and is heartbeated at lease/3 (D-2). |
 | `OPS_STATS_INTERVAL` / `OPS_ARCHIVE_STALL_GRACE` / `OPS_REDACTION_PENDING_AGE` | `60s` / `48h` / `15m` | `OpsMonitor` gauges (D-21; RB-2, RB-7) |
 | `RECONCILER_JOB` | — | Fallback for `--job` |
-| `RECONCILER_TIMEOUT` | `30m` | Per-run deadline. The CronJob's `activeDeadlineSeconds` is 2100. |
+| `RECONCILER_TIMEOUT` | `30m` | Per-run deadline. The CronJob's `activeDeadlineSeconds` is 2100. `redaction-retry` and `redaction-sweep` are capped lower (9 m and 25 m, `jobs.JobDeadline`), and each job's lease TTL is its deadline + 1 m. |
 | `PROCESSED_EVENTS_TTL_DAYS` / `PROCESSED_EVENTS_PRUNE_BATCH` | `8` / `10000` | Ledger retention (must exceed 7) / prune batch |
 | `REDACTION_RETRY_MIN_AGE` / `REDACTION_RETRY_BATCH` | `5m` / `500` | `redaction-retry` job (batch 1–10000) |
 | `REDACTION_SWEEP_WINDOW` | `2160h` | `redaction-sweep` look-back (24 h–9600 h) |
