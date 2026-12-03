@@ -228,7 +228,7 @@ func run() int {
 		return 1
 	}
 	fleet.Start(ctx, func(queue string, err error) {
-		log.Error("SQS consumer stopped", map[string]any{"queue": queue, "error": err.Error()})
+		log.Error("SQS consumer stopped — restarting with backoff", map[string]any{"queue": queue, "error": err.Error()})
 	})
 	log.Info("consumer fleet started", map[string]any{"consumers": fleet.Len()})
 
