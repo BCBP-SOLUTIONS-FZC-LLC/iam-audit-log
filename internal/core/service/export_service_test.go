@@ -419,3 +419,42 @@ func TestNewExportService_Defaults(t *testing.T) {
 		t.Errorf("defaults = %+v", svc.cfg)
 	}
 }
+
+// An export that would exceed MaxRows fails the job without uploading
+// anything, whether the overflow happens in the hot rows or in archived ones.
+func TestExport_ProcessNext_RowLimitExceeded(t *testing.T) {
+	from, to := qNow.AddDate(-1, 0, 0), qNow
+	cases := []struct {
+		name  string
+		setup func(fx *exportFixture)
+	}{
+		{"hot rows", func(fx *exportFixture) {
+			for i := 0; i < 3; i++ {
+				fx.reader.hot = append(fx.reader.hot, entryAt(i+1, qNow.Add(-time.Duration(i+1)*time.Minute), domain.TierSecurity3y))
+			}
+		}},
+		{"archived rows", func(fx *exportFixture) {
+			at := qNow.AddDate(0, -6, 0)
+			fx.archive.records["a1"] = []domain.AuditEntry{entryAt(9001, at, domain.TierSecurity3y), entryAt(9002, at, domain.TierSecurity3y)}
+			fx.reader.objects = []domain.ArchiveObject{object("a1", 2, at, at)}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newExportFixture(t)
+			fx.svc.cfg.MaxRows = 1
+			tc.setup(fx)
+			fx.jobs.claim = clampedJob(qid(700), from, to)
+			worked, err := fx.svc.ProcessNext(context.Background())
+			if !worked || err != nil {
+				t.Fatalf("worked=%v err=%v", worked, err)
+			}
+			if got := fx.jobs.failed[qid(700)]; got != "internal_error" {
+				t.Errorf("failure reason %q, want internal_error", got)
+			}
+			if _, done := fx.jobs.completed[qid(700)]; done || len(fx.store.puts) != 0 {
+				t.Errorf("a failed export must not complete or upload: done=%v puts=%d", done, len(fx.store.puts))
+			}
+		})
+	}
+}
