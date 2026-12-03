@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"syscall"
 	"testing"
@@ -18,7 +17,6 @@ import (
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/config"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/port"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/test/fixtures"
-	"github.com/jackc/pgx/v5"
 )
 
 func freePort(t *testing.T) string {
@@ -282,27 +280,13 @@ func TestServer_ReadyzFailsWhileDraining(t *testing.T) {
 // With the pool authenticating as the real audit_app role (RLS-bound, no
 // BYPASSRLS) the role check passes silently and the server serves.
 func TestServer_BootsAsAuditAppRole(t *testing.T) {
-	dsn := fixtures.StartPostgres(t)
-	if err := pgadapter.RunMigrations(context.Background(), dsn, nil); err != nil {
+	roles := fixtures.CreateRoles(t, fixtures.StartPostgres(t))
+	if err := pgadapter.RunMigrations(context.Background(), roles.SuperDSN, nil); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(ctx, `ALTER ROLE audit_app LOGIN PASSWORD 'app-pw'`); err != nil {
-		t.Fatal(err)
-	}
-	_ = admin.Close(ctx)
-	u, err := url.Parse(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	u.User = url.UserPassword("audit_app", "app-pw")
 
-	setDevEnv(t, dsn)
-	t.Setenv("DATABASE_URL", u.String())
+	setDevEnv(t, roles.SuperDSN)
+	t.Setenv("DATABASE_URL", roles.AppDSN)
 	done := make(chan int, 1)
 	go func() { done <- run() }()
 	waitFor(t, done, "http://127.0.0.1:"+os.Getenv("APP_PORT")+"/readyz", http.StatusOK)
