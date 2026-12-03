@@ -177,4 +177,4 @@ Every SLI keeps `domain`, `service` and `environment`.
 `deploy/observability/prometheus-adapter-rule.yaml` exposes two optional HPA inputs; CPU and memory remain the primary signals. Both read proposed metrics, so they carry the markers above.
 
 - `platform_http_requests_per_second` (pods, from `platform_http_requests_total`), used by `autoscaling.targetRPSPerReplica`.
-- `platform_queue_depth_audit_log` (external: the backlog summed across the 11 inbound queues), used by `autoscaling.targetQueueDepthPerReplica`.
+- `platform_queue_depth_audit_log` (external: the backlog summed across the 12 inbound queues), used by `autoscaling.targetQueueDepthPerReplica`.

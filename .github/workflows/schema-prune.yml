@@ -37,12 +37,12 @@ jobs:
     environment: ${{ github.event.inputs.environment }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
 
       - name: Set up Python (schema-gov)
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.14'
 
@@ -51,7 +51,7 @@ jobs:
           pip install --no-cache-dir "git+https://x-access-token:${{ secrets.GO_PRIVATE_TOKEN }}@github.com/BCBP-SOLUTIONS-FZC-LLC/platform-schemagov.git@v0.4.0"
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6.2.3
+        uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -59,21 +59,28 @@ jobs:
 
       - name: Resolve registry name
         id: registry
+        env:
+          INPUT_ENVIRONMENT: ${{ github.event.inputs.environment }}
+          REGISTRY_PRODUCTION: ${{ vars.GLUE_REGISTRY_PRODUCTION || 'iam-audit-log' }}
+          REGISTRY_STAGING: ${{ vars.GLUE_REGISTRY_STAGING || 'iam-audit-log-staging' }}
         run: |
-          if [ "${{ github.event.inputs.environment }}" = 'production' ]; then
-            echo "name=${{ vars.GLUE_REGISTRY_PRODUCTION || 'iam-audit-log' }}" >> "$GITHUB_OUTPUT"
+          if [ "${INPUT_ENVIRONMENT}" = 'production' ]; then
+            echo "name=${REGISTRY_PRODUCTION}" >> "$GITHUB_OUTPUT"
           else
-            echo "name=${{ vars.GLUE_REGISTRY_STAGING || 'iam-audit-log-staging' }}" >> "$GITHUB_OUTPUT"
+            echo "name=${REGISTRY_STAGING}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Prune orphaned schema versions
+        env:
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          REGISTRY_NAME: ${{ steps.registry.outputs.name }}
         run: |
           DRY_RUN_FLAG=""
-          if [ "${{ github.event.inputs.dry_run }}" = 'true' ]; then
+          if [ "${INPUT_DRY_RUN}" = 'true' ]; then
             DRY_RUN_FLAG="--dry-run"
             echo "Running in DRY-RUN mode — no schemas will be deleted."
           fi
           schema-gov prune \
             --asyncapi api/asyncapi.yaml \
-            --registry ${{ steps.registry.outputs.name }} \
+            --registry "${REGISTRY_NAME}" \
             ${DRY_RUN_FLAG}

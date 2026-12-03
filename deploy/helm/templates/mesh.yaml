@@ -7,9 +7,16 @@ the x-tenant-roles header, so without this policy any pod allowed through the
 NetworkPolicy could forge AL-5/AL-6 entries or read any tenant through AL-7.
 This policy turns the contract into an identity check:
 
-  /api/v1/internal/*  only from mesh.authorizationPolicy.internalCallerPrincipals.
-                      Principals exist only on mTLS traffic, so a plaintext or
-                      unlisted caller is denied by the sidecar (403).
+  /api/v1/internal/audit-entries[:batch] (AL-5/AL-6, POST)
+                      only from mesh.authorizationPolicy.internalCallerPrincipals
+                      (the writers). Principals exist only on mTLS traffic, so a
+                      plaintext or unlisted caller is denied by the sidecar (403).
+  /api/v1/internal/audit/events* (AL-7 provenance read, GET)
+                      only from mesh.authorizationPolicy.provenanceReaderPrincipals,
+                      a SUBSET of the writers. AL-7 reads any tenant by an
+                      explicit tenant_id and the role is only a caller-supplied
+                      header, so a writer that has no compliance need to read
+                      (every Commercial service, D-31) must not reach it.
   /api/v1/audit/*     only from the gateway: its principal when it is
                       mesh-injected (gatewayPrincipals), otherwise only from
                       sources WITHOUT a principal (a non-injected Envoy Gateway
@@ -31,6 +38,9 @@ mesh.yaml, adapted to one port that serves both route classes.
 {{- if not $m.authorizationPolicy.internalCallerPrincipals }}
 {{- fail "mesh.authorizationPolicy.enabled requires mesh.authorizationPolicy.internalCallerPrincipals (SPIFFE ids of the AL-5/AL-6/AL-7 callers)." }}
 {{- end }}
+{{- if not $m.authorizationPolicy.provenanceReaderPrincipals }}
+{{- fail "mesh.authorizationPolicy.enabled requires mesh.authorizationPolicy.provenanceReaderPrincipals (SPIFFE ids allowed to call the AL-7 provenance read); list only compliance/verification callers (D-31)." }}
+{{- end }}
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
@@ -45,7 +55,7 @@ spec:
   # AsyncAPI docs routes included unless added via additionalRules.
   action: ALLOW
   rules:
-    # AL-5 / AL-6 / AL-7 — named service identities only.
+    # AL-5 / AL-6 — named writer identities only.
     - from:
         - source:
             principals:
@@ -53,7 +63,18 @@ spec:
       to:
         - operation:
             ports: [{{ .Values.service.port | quote }}]
-            paths: ["/api/v1/internal/*"]
+            methods: ["POST"]
+            paths: ["/api/v1/internal/audit-entries", "/api/v1/internal/audit-entries:batch"]
+    # AL-7 — cross-tenant provenance read: the reader subset only.
+    - from:
+        - source:
+            principals:
+              {{- toYaml $m.authorizationPolicy.provenanceReaderPrincipals | nindent 14 }}
+      to:
+        - operation:
+            ports: [{{ .Values.service.port | quote }}]
+            methods: ["GET"]
+            paths: ["/api/v1/internal/audit/events", "/api/v1/internal/audit/events/*"]
     # AL-1..AL-4 — the gateway only.
     - from:
         - source:

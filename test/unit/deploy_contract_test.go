@@ -35,12 +35,16 @@ type helmValues struct {
 		Enabled                bool             `yaml:"enabled"`
 		InternalCallers        []map[string]any `yaml:"internalCallers"`
 		AllowNoInternalCallers bool             `yaml:"allowNoInternalCallers"`
+		Egress                 struct {
+			AllowUnrestricted bool `yaml:"allowUnrestricted"`
+		} `yaml:"egress"`
 	} `yaml:"networkPolicy"`
 	Mesh struct {
 		AcknowledgeNoMesh   bool `yaml:"acknowledgeNoMesh"`
 		AuthorizationPolicy struct {
-			Enabled                  bool     `yaml:"enabled"`
-			InternalCallerPrincipals []string `yaml:"internalCallerPrincipals"`
+			Enabled                    bool     `yaml:"enabled"`
+			InternalCallerPrincipals   []string `yaml:"internalCallerPrincipals"`
+			ProvenanceReaderPrincipals []string `yaml:"provenanceReaderPrincipals"`
 		} `yaml:"authorizationPolicy"`
 	} `yaml:"mesh"`
 }
@@ -150,6 +154,20 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 			t.Errorf("principal %q must be an exact SPIFFE id", p)
 		}
 	}
+	// D-31 / LLD AL-7: the cross-tenant provenance read is admitted only to a
+	// subset of the writers, and never to a Commercial service.
+	readers := v.Mesh.AuthorizationPolicy.ProvenanceReaderPrincipals
+	if len(readers) == 0 {
+		t.Error("mesh.authorizationPolicy.provenanceReaderPrincipals must not be empty")
+	}
+	for _, p := range readers {
+		if !slices.Contains(v.Mesh.AuthorizationPolicy.InternalCallerPrincipals, p) {
+			t.Errorf("AL-7 reader %q is not a listed internal caller", p)
+		}
+		if strings.HasPrefix(p, "cluster.local/ns/commercial/") || strings.HasPrefix(p, "cluster.local/ns/billing/") {
+			t.Errorf("AL-7 reader %q: Commercial services have no cross-tenant read (D-31)", p)
+		}
+	}
 	if !v.NetworkPolicy.Enabled || len(v.NetworkPolicy.InternalCallers) == 0 || v.NetworkPolicy.AllowNoInternalCallers {
 		t.Errorf("networkPolicy defaults = %+v: an explicit internal caller list is required", v.NetworkPolicy)
 	}
@@ -159,12 +177,29 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 	}
 	mesh := string(repoFile(t, "deploy/helm/templates/mesh.yaml"))
 	for _, want := range []string{
-		`paths: ["/api/v1/internal/*"]`, `paths: ["/api/v1/audit/*"]`, `notPrincipals: ["*"]`,
+		`paths: ["/api/v1/internal/audit-entries", "/api/v1/internal/audit-entries:batch"]`,
+		`paths: ["/api/v1/internal/audit/events", "/api/v1/internal/audit/events/*"]`,
+		`paths: ["/api/v1/audit/*"]`, `notPrincipals: ["*"]`,
 		"APP_ENV=prod requires mesh.authorizationPolicy.enabled", "requires mesh.authorizationPolicy.internalCallerPrincipals",
+		"requires mesh.authorizationPolicy.provenanceReaderPrincipals",
 	} {
 		if !strings.Contains(mesh, want) {
 			t.Errorf("mesh.yaml missing %q", want)
 		}
+	}
+	// Egress: the 443 / 5432+6432 / 4317 rules take values-driven destinations,
+	// and prod refuses to render without them (or an explicit exception).
+	for _, want := range []string{
+		`include "iam-audit-log.egressTo" $eg.aws`, `include "iam-audit-log.egressTo" $eg.postgres`,
+		`include "iam-audit-log.egressTo" $eg.otel`, "APP_ENV=prod requires networkPolicy.egress.%s.cidrs",
+		"allowUnrestricted",
+	} {
+		if !strings.Contains(np, want) {
+			t.Errorf("networkpolicy.yaml missing %q", want)
+		}
+	}
+	if v.NetworkPolicy.Egress.AllowUnrestricted {
+		t.Error("networkPolicy.egress.allowUnrestricted must default to false")
 	}
 	if !strings.Contains(np, "networkPolicy.internalCallers must list") {
 		t.Error("networkpolicy.yaml must refuse an empty internal caller list")

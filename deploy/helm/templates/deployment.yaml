@@ -58,7 +58,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "iam-audit-log.serviceAccountName" . }}
-      # 30s HTTP+metrics graceful-shutdown budget plus buffer for the 11
+      # 30s HTTP+metrics graceful-shutdown budget plus buffer for the 12
       # in-process SQS consumers to finish an in-flight message —
       # at-least-once delivery + processed_events dedup makes a redelivery
       # safe if this is exceeded (AL-INV-4).
@@ -67,7 +67,7 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: {{ .Chart.Name }}
-          # cmd/server (LLD §13): the query + ingest API AND the 11-queue SQS
+          # cmd/server (LLD §13): the query + ingest API AND the 12-queue SQS
           # consumer fleet, as audit_app — the image's default entrypoint.
           # CronJobs run the SAME image with `command` overridden to the
           # reconciler binary (templates/cronjobs.yaml).
@@ -95,6 +95,15 @@ spec:
                   name: {{ $secretName }}
                   key: {{ . }}
             {{- end }}
+          {{- if gt (int .Values.preStopSleepSeconds) 0 }}
+          lifecycle:
+            # Keep serving while endpoint removal propagates to kube-proxy and
+            # the mesh, before SIGTERM starts the app-side drain. The image is
+            # distroless (no shell), so use the native sleep action (k8s 1.30+).
+            preStop:
+              sleep:
+                seconds: {{ .Values.preStopSleepSeconds }}
+          {{- end }}
           startupProbe:
             {{- toYaml .Values.startupProbe | nindent 12 }}
           livenessProbe:
@@ -117,8 +126,21 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if .Values.topologySpread.enabled }}
+      topologySpreadConstraints:
+        # Soft zone spread: prefer different zones, never block scheduling.
+        - maxSkew: {{ .Values.topologySpread.maxSkew }}
+          topologyKey: {{ .Values.topologySpread.topologyKey }}
+          whenUnsatisfiable: {{ .Values.topologySpread.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels:
+              {{- include "iam-audit-log.selectorLabels" . | nindent 14 }}
+      {{- end }}
       affinity:
-        # Hard anti-affinity: require pods to land on different nodes.
+        # Hard anti-affinity: require pods to land on different nodes. This
+        # needs at least replicaCount (+1 for a rolling-update surge) schedulable
+        # nodes, or pods stay Pending; minAvailable 2 of 3 additionally needs
+        # the replicas on distinct nodes to survive one node drain.
         # preferred (soft) anti-affinity allows all replicas on one node — a
         # single node failure would take the service to zero despite the PDB.
         podAntiAffinity:

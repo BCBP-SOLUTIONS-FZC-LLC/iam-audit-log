@@ -14,7 +14,7 @@ rules:
       resources: { overrides: { namespace: { resource: namespace }, pod: { resource: pod } } }
       name: { matches: "platform_http_requests_total", as: "platform_http_requests_per_second" }
       metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)'
-  # External metric: total backlog across the 11 inbound audit queues, from
+  # External metric: total backlog across the 12 inbound audit queues, from
   # platform_queue_depth (autoscaling.targetQueueDepthPerReplica).
   external:
     # metric_status: proposed
