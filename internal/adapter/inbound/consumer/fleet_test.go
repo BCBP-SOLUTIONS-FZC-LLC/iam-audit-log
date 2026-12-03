@@ -243,3 +243,74 @@ func TestFleet_StopsConsumersConcurrently(t *testing.T) {
 		t.Fatal("Stop is sequential: the consumers never all reached Stop")
 	}
 }
+
+// A consumer whose receive loop fails is rebuilt and restarted; readiness
+// recovers once the replacement runs, and Stop ends the supervision.
+func TestFleet_RestartsFailedConsumer(t *testing.T) {
+	var mu sync.Mutex
+	builds := 0
+	build := func(string, events.Handler, ...events.ConsumerOption) (events.Consumer, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		builds++
+		if builds == 1 {
+			return &fakeConsumer{startErr: errors.New("boom"), stopped: make(chan struct{})}, nil
+		}
+		return &fakeConsumer{block: true, stopped: make(chan struct{})}, nil
+	}
+	f, _ := NewFleet([]Queue{{Name: "q", URL: "u"}}, build, nil, nil, func(Queue) events.Handler { return nil })
+	f.initialBackoff, f.maxBackoff = 10*time.Millisecond, 20*time.Millisecond
+	exits := make(chan error, 4)
+	f.Start(context.Background(), func(_ string, err error) { exits <- err })
+	<-exits
+	deadline := time.Now().Add(2 * time.Second)
+	for f.Health(context.Background()) != nil {
+		if time.Now().After(deadline) {
+			t.Fatal("consumer was not restarted")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := f.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if builds != 2 {
+		t.Fatalf("builds = %d, want 2", builds)
+	}
+}
+
+// A failing rebuild keeps the consumer down and is retried.
+func TestFleet_RebuildFailureRetried(t *testing.T) {
+	var mu sync.Mutex
+	builds := 0
+	build := func(string, events.Handler, ...events.ConsumerOption) (events.Consumer, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		builds++
+		switch builds {
+		case 1:
+			return &fakeConsumer{startErr: errors.New("boom"), stopped: make(chan struct{})}, nil
+		case 2:
+			return nil, errors.New("sqs down")
+		}
+		return &fakeConsumer{block: true, stopped: make(chan struct{})}, nil
+	}
+	f, _ := NewFleet([]Queue{{Name: "q", URL: "u"}}, build, nil, nil, func(Queue) events.Handler { return nil })
+	f.initialBackoff, f.maxBackoff = 5*time.Millisecond, 10*time.Millisecond
+	f.Start(context.Background(), nil)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		mu.Lock()
+		n := builds
+		mu.Unlock()
+		if n >= 3 && f.Health(context.Background()) == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not recovered, builds=%d", n)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	_ = f.Stop()
+}

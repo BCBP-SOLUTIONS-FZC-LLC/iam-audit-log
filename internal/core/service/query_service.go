@@ -225,14 +225,14 @@ func (s *QueryService) readArchived(ctx context.Context, objects []domain.Archiv
 		if len(out) >= want && o.MaxOccurredAt.Before(out[want-1].OccurredAt) {
 			break
 		}
-		err := s.archive.ReadArchive(ctx, o.Bucket, o.Key, func(r domain.ArchiveRecord) error {
+		err := s.archive.ReadArchive(ctx, o.Bucket, o.Key, s.tenantGuarded(o, func(r domain.ArchiveRecord) error {
 			e := r.Entry()
 			if e.OccurredAt.Before(w.From) || e.OccurredAt.After(w.To) || !f.Matches(e) || !after.After(e) {
 				return nil
 			}
 			out = append(out, e)
 			return nil
-		})
+		}))
 		if errors.Is(err, port.ErrObjectMissing) {
 			s.warnMissing(o, err)
 			continue
@@ -246,6 +246,27 @@ func (s *QueryService) readArchived(ctx context.Context, objects []domain.Archiv
 		}
 	}
 	return out, nil
+}
+
+// ErrArchiveTenantMismatch is returned when an archived object holds a record
+// of a tenant other than the one whose manifest listed it: the object is
+// never trusted past that point (tenant isolation, AL-INV-3).
+var ErrArchiveTenantMismatch = errors.New("archived record does not belong to the requested tenant")
+
+// tenantGuarded wraps fn so a record whose tenant differs from the object's
+// manifest tenant aborts the read. Only ids are logged.
+func (s *QueryService) tenantGuarded(o domain.ArchiveObject, fn func(domain.ArchiveRecord) error) func(domain.ArchiveRecord) error {
+	return func(r domain.ArchiveRecord) error {
+		if !strings.EqualFold(r.TenantID, o.TenantID) {
+			if s.log != nil {
+				s.log.Error("archived record belongs to another tenant — read aborted", map[string]any{
+					"key": o.Key, "tenant_id": o.TenantID, "record_id": r.ID,
+				})
+			}
+			return ErrArchiveTenantMismatch
+		}
+		return fn(r)
+	}
 }
 
 func (s *QueryService) warnMissing(o domain.ArchiveObject, err error) {
@@ -291,13 +312,13 @@ func (s *QueryService) getArchived(ctx context.Context, tenantID, id string, fro
 	}
 	for _, o := range objects {
 		var found domain.AuditEntry
-		err := s.archive.ReadArchive(ctx, o.Bucket, o.Key, func(r domain.ArchiveRecord) error {
+		err := s.archive.ReadArchive(ctx, o.Bucket, o.Key, s.tenantGuarded(o, func(r domain.ArchiveRecord) error {
 			if !strings.EqualFold(r.ID, id) {
 				return nil
 			}
 			found = r.Entry()
 			return errFound
-		})
+		}))
 		switch {
 		case errors.Is(err, errFound):
 			if s.cfg.Metrics != nil {

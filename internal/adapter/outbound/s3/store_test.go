@@ -224,3 +224,15 @@ func TestNew_PresignsOffline(t *testing.T) {
 	_, err = New(bad, "b", "").PresignExport(context.Background(), "k", time.Minute)
 	assert.Error(t, err)
 }
+
+func TestCapReader_FailsPastTheCap(t *testing.T) {
+	cr := &capReader{r: strings.NewReader("0123456789"), n: 4}
+	b, err := io.ReadAll(cr)
+	if !errors.Is(err, errArchiveTooLarge) || string(b) != "0123" {
+		t.Fatalf("read %q, err %v", b, err)
+	}
+	ok, err := io.ReadAll(&capReader{r: strings.NewReader("abc"), n: 4})
+	if err != nil || string(ok) != "abc" {
+		t.Fatalf("under the cap: %q %v", ok, err)
+	}
+}

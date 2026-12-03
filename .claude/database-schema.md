@@ -32,7 +32,7 @@ Database `audit` on the shared RDS PostgreSQL. Migrations live in `internal/adap
 | `audit_archive_objects` | FORCE | Per S3 object: tier/tenant/month/part, counts, time and id ranges, `sha256`, `subject_ids`, `sealed` |
 | `rls_violation_log` | — | Sampled RLS violations → `iam_rls_violations_total` |
 | `ops_export_watermark` | — | Last counted `rls_violation_log` id (migrator-owned, read through the definer) |
-| `reconciler_job_lease` | — | One row per running job; a crashed run's lease expires after `RECONCILER_TIMEOUT + 5m` |
+| `reconciler_job_lease` | — | One row per running job; a crashed run's lease expires after `the job's deadline + 1m (RECONCILER_TIMEOUT, capped per job)` |
 
 ## Grants (summary)
 

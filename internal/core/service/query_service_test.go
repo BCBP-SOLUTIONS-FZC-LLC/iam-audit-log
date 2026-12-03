@@ -598,3 +598,22 @@ func TestQuery_ArchivedReadsAreBounded(t *testing.T) {
 		t.Error("default concurrency must be 2")
 	}
 }
+
+// A record of another tenant inside a tenant's archive object aborts the read
+// (list and by-id) instead of being returned.
+func TestQuery_ArchivedRecordOfOtherTenantRejected(t *testing.T) {
+	at := qNow.AddDate(0, -4, 0)
+	foreign := entryAt(1, at, domain.TierSecurity3y)
+	foreign.TenantID = "22222222-2222-2222-2222-222222222222"
+	a := &fakeArchive{records: map[string][]domain.AuditEntry{"k": {foreign}}}
+	o := object("k", 1, at, at)
+	o.MinID, o.MaxID = qid(1), qid(1)
+	r := &fakeReader{plan: &domain.PlanWindowRow{QueryWindowDays: 3650}, objects: []domain.ArchiveObject{o}}
+	svc := newQuery(r, a, QueryConfig{})
+	if _, err := svc.Query(context.Background(), QueryRequest{TenantID: qTenant, Limit: 10}); !errors.Is(err, ErrArchiveTenantMismatch) {
+		t.Errorf("query err = %v", err)
+	}
+	if _, err := svc.Get(context.Background(), qTenant, qid(1)); !errors.Is(err, ErrArchiveTenantMismatch) {
+		t.Errorf("get err = %v", err)
+	}
+}

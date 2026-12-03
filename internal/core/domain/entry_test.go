@@ -152,3 +152,61 @@ func TestNormalizeMetadata(t *testing.T) {
 		t.Error("IsUUID")
 	}
 }
+
+func TestBuildDirectWriteEntry_FieldCapsAndNUL(t *testing.T) {
+	long := func(n int) string { return strings.Repeat("a", n) }
+	cases := map[string]func(*DirectWriteCommand){
+		"target.id long":     func(c *DirectWriteCommand) { c.Target.ID = long(MaxTargetIDLen + 1) },
+		"target.type long":   func(c *DirectWriteCommand) { c.Target.Type = long(MaxTargetTypeLen + 1) },
+		"action long":        func(c *DirectWriteCommand) { c.Action = long(MaxActionLen + 1) },
+		"source_event long":  func(c *DirectWriteCommand) { c.SourceEventType = long(MaxSourceEventTypeLen + 1) },
+		"source_service":     func(c *DirectWriteCommand) { c.SourceService = long(MaxSourceServiceLen + 1) },
+		"display long":       func(c *DirectWriteCommand) { c.Actor.Display = long(MaxActorDisplayLen + 1) },
+		"user_agent long":    func(c *DirectWriteCommand) { c.UserAgent = long(MaxUserAgentLen + 1) },
+		"trace_id long":      func(c *DirectWriteCommand) { c.TraceID = long(MaxTraceIDLen + 1) },
+		"NUL action":         func(c *DirectWriteCommand) { c.Action = "up\x00date" },
+		"NUL target id":      func(c *DirectWriteCommand) { c.Target.ID = "x\x00" },
+		"NUL user agent":     func(c *DirectWriteCommand) { c.UserAgent = "\x00" },
+		"NUL display":        func(c *DirectWriteCommand) { c.Actor.Display = "a\x00" },
+		"NUL metadata value": func(c *DirectWriteCommand) { c.Metadata = json.RawMessage(`{"a":{"b":["x\u0000y"]}}`) },
+		"NUL metadata key":   func(c *DirectWriteCommand) { c.Metadata = json.RawMessage(`{"a\u0000":1}`) },
+	}
+	for name, mut := range cases {
+		c := validCmd()
+		mut(&c)
+		_, err := BuildDirectWriteEntry(c, 8192)
+		var de *Error
+		if !errors.As(err, &de) || de.Code != ErrInvalidRequest {
+			t.Errorf("%s: err = %v, want invalid_request", name, err)
+		}
+	}
+	// An escaped backslash followed by u0000 is plain text, not a NUL.
+	c := validCmd()
+	c.Metadata = json.RawMessage(`{"a":"\\u0000"}`)
+	if _, err := BuildDirectWriteEntry(c, 8192); err != nil {
+		t.Errorf("literal backslash-u0000 text must be accepted: %v", err)
+	}
+}
+
+func TestBuildDirectWriteEntry_LowercasesUserTargetID(t *testing.T) {
+	c := validCmd()
+	c.Target = &TargetRef{Type: "user", ID: strings.ToUpper(uid)}
+	e, err := BuildDirectWriteEntry(c, 8192)
+	if err != nil || e.Target.ID != uid {
+		t.Fatalf("target = %+v, err = %v", e.Target, err)
+	}
+	if c.Target.ID != strings.ToUpper(uid) {
+		t.Error("the caller's command must not be mutated")
+	}
+}
+
+func TestQueryFilterValidate_RejectsNULAndLong(t *testing.T) {
+	for _, f := range []QueryFilter{
+		{TargetType: "u\x00"}, {TargetType: "user", TargetID: "x\x00"}, {SourceService: "\x00"},
+		{TargetType: "user", TargetID: strings.Repeat("a", MaxFilterValueLen+1)},
+	} {
+		if err := f.Validate(); err == nil {
+			t.Errorf("filter %+v must be rejected", f)
+		}
+	}
+}
