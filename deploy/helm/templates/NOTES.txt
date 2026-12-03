@@ -1,7 +1,7 @@
 iam-audit-log {{ .Chart.Version }} deployed.
 
 Compliance system-of-record: admin query/export API (AL-1..AL-4), mesh-only
-direct-write ingest + provenance read (AL-5..AL-7), 11 inbound SQS
+direct-write ingest + provenance read (AL-5..AL-7), 12 inbound SQS
 consumers, and the archival reconciler CronJobs. Publishes no events.
 
 Mesh address: http://{{ include "iam-audit-log.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}

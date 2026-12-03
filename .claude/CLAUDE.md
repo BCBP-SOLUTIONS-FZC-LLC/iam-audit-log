@@ -77,7 +77,7 @@ internal/adapter/inbound/{http,consumer}
 internal/adapter/outbound/{postgres,s3,glue,catalog,metrics,telemetry}
 internal/config                       env → typed config (library-owned PG_*/SQS_*/OTEL_* excluded)
 api/                                  asyncapi.yaml (receive-only) + embedded specs
-deploy/{helm,iam,monitoring}          chart (incl. mesh.yaml, NetworkPolicy), IRSA policy, PrometheusRule mirror
+deploy/{helm,iam,observability}       chart (incl. mesh.yaml, NetworkPolicy), IRSA policy, alert/SLO rules + metric registry (PrometheusRule mirror)
 docs/{lld,implementation,observability,runbook.md,swagger}
 test/{unit,postgres,integration,e2e,fixtures,dbseed}
 ```

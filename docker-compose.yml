@@ -50,7 +50,7 @@ services:
       FLOCI_DEFAULT_REGION: ap-south-1
       FLOCI_DEFAULT_ACCOUNT_ID: "000000000000"
       FLOCI_HOSTNAME: floci
-      # ~80 sequential aws CLI calls (11 topics, 22 queues, 11 subs, S3, 6 registries).
+      # ~90 aws CLI calls (12 topics, 24 queues, 12 subs, S3, 6 registries), run concurrently.
       FLOCI_INIT_HOOKS_TIMEOUT_SECONDS: "300"
     volumes:
       - floci-data:/app/data
