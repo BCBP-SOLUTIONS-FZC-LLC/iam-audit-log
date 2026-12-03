@@ -4,6 +4,10 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+> **Versioning:** MINOR. Security and production hardening, a toolchain and dependency refresh, and a coverage gate raise. Migration `000012_db_hardening` is additive (function `search_path`, grants, case-insensitive redaction). **Deploy actions:** (1) set `networkPolicy.egress.*` (or `allowUnrestricted`) per environment: the chart no longer renders in prod without them; (2) review `mesh.authorizationPolicy.provenanceReaderPrincipals` (AL-7 readers; Commercial and Billing excluded, D-31); (3) confirm the platform RDS major version supports PostgreSQL 19 (the service is only tested against 19 now); (4) the `preStop` sleep needs Kubernetes 1.30+; (5) apply the `usage-audit-q` FilterPolicy in Terraform (RELEASE_CHECKLIST item 12) if not already done. No route, queue or metric change.
+
 ### Changed (2026-12-04: test coverage)
 
 - **Merged test coverage 95.8% to 98.1%**; the CI coverage gate (`COVERAGE_THRESHOLD`) is raised from 95% to **98%**. Tests only, no production change: failure and fallback paths of `cmd/server` and `cmd/reconciler` (exit codes, drain, pool failures), sanitization and fleet-restart edge cases, repository error mapping against a damaged schema, S3 archive-put retry limits, export row limits. Remaining uncovered statements are defensive branches with no reachable trigger (for example `main()`, marshal errors on valid data).
