@@ -152,7 +152,7 @@ help:
 	@echo "  make docker-down      - stop local containers"
 	@echo "  make mod-verify       - go mod verify"
 	@echo "  make vuln-check       - govulncheck on internal + pkg"
-	@echo "  make prometheusrule   - regenerate the Helm PrometheusRule from deploy/monitoring/"
+	@echo "  make prometheusrule   - regenerate the Helm PrometheusRule from deploy/observability/"
 	@echo "  make taxonomy-json    - regenerate api/taxonomy.json from taxonomy.go (a unit test gates drift)"
 	@echo "  make swag             - regenerate docs/swagger/ from handler annotations"
 	@echo "  make swag-check       - fail if Swagger regeneration would change docs/swagger/ (CI drift gate)"
@@ -429,7 +429,7 @@ cover-func: test-ci
 # -----------------------------
 # MONITORING
 # -----------------------------
-# deploy/monitoring/{app-alerts,recording-rules,slo-rules}.yml are the source
+# deploy/observability/{app-alerts,recording-rules,slo-rules}.yml are the source
 # of truth; the Helm PrometheusRule is generated from them, and a unit test
 # fails if the two drift.
 

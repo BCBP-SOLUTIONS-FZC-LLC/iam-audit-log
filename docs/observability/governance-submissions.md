@@ -9,7 +9,7 @@ aggregation expectations before broad adoption."
 This file documents every `proposed` Tier-1 and Tier-2 metric this service
 depends on. When governance ratifies a metric, flip its status to
 `StatusCanonical` in `internal/adapter/outbound/metrics/registry.go` and in
-`deploy/monitoring/metric-registry.yaml`, drop the `metric_status: proposed`
+`deploy/observability/metric-registry.yaml`, drop the `metric_status: proposed`
 markers from alerts/recording-rules/SLOs/dashboards/HPA, and update the status
 below. `TestRegistryLedger_MatchesPlatformRegistry` fails until `registry.go`
 and the platform-gincommon obsregistry agree.
@@ -122,7 +122,7 @@ and the platform-gincommon obsregistry agree.
    status to `Canonical`.
 2. After the PR merges and a new gincommon release ships, update:
    - `internal/adapter/outbound/metrics/registry.go`: flip `StatusProposed` → `StatusCanonical`
-   - `deploy/monitoring/metric-registry.yaml`: flip `status: proposed` → `status: canonical`
+   - `deploy/observability/metric-registry.yaml`: flip `status: proposed` → `status: canonical`
    - Remove `metric_status: proposed` from every alert label that reads the metric
    - Remove `# metric_status: proposed` comments from recording rules
    - Remove `(Proposed)` from dashboard panel titles

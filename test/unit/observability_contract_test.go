@@ -74,7 +74,7 @@ func deprecatedMetrics(t *testing.T) map[string]string {
 			ReplacedBy string `yaml:"replaced_by"`
 		} `yaml:"metrics"`
 	}
-	repoYAML(t, "deploy/monitoring/metric-registry.yaml", &reg)
+	repoYAML(t, "deploy/observability/metric-registry.yaml", &reg)
 	out := map[string]string{}
 	for _, m := range reg.Metrics {
 		if m.Status == "deprecated" {
@@ -140,7 +140,7 @@ func ruleExprs(t *testing.T) map[string]string {
 				} `yaml:"rules"`
 			} `yaml:"groups"`
 		}
-		repoYAML(t, "deploy/monitoring/"+f, &af)
+		repoYAML(t, "deploy/observability/"+f, &af)
 		for _, g := range af.Groups {
 			for _, r := range g.Rules {
 				out[f+": "+r.Alert+r.Record] = r.Expr
@@ -161,7 +161,7 @@ func ruleExprs(t *testing.T) map[string]string {
 			} `json:"list"`
 		} `json:"templating"`
 	}
-	if err := json.Unmarshal(repoFile(t, "deploy/monitoring/dashboard-audit-log.json"), &dash); err != nil {
+	if err := json.Unmarshal(repoFile(t, "deploy/observability/dashboard-audit-log.json"), &dash); err != nil {
 		t.Fatalf("dashboard-audit-log.json: %v", err)
 	}
 	for _, p := range dash.Panels {
@@ -179,7 +179,7 @@ func ruleExprs(t *testing.T) map[string]string {
 			SeriesQuery string `yaml:"seriesQuery"`
 		} `yaml:"rules"`
 	}
-	repoYAML(t, "deploy/monitoring/prometheus-adapter-rule.yaml", &adapter)
+	repoYAML(t, "deploy/observability/prometheus-adapter-rule.yaml", &adapter)
 	for kind, rs := range adapter.Rules {
 		for i, r := range rs {
 			out[fmt.Sprintf("prometheus-adapter %s #%d", kind, i)] = r.SeriesQuery
@@ -249,13 +249,13 @@ func TestAlerts_StaticMirrorMatchesHelm(t *testing.T) {
 	var all []any
 	for _, name := range []string{"app-alerts.yml", "recording-rules.yml", "slo-rules.yml"} {
 		var f map[string]any
-		repoYAML(t, "deploy/monitoring/"+name, &f)
+		repoYAML(t, "deploy/observability/"+name, &f)
 		gs, _ := f["groups"].([]any)
 		all = append(all, gs...)
 	}
 	static = all
 	if !reflect.DeepEqual(helm, static) {
-		t.Error("deploy/monitoring/{app-alerts,recording-rules,slo-rules}.yml have drifted from deploy/helm/templates/prometheusrule.yaml — run scripts/gen-prometheusrule.py")
+		t.Error("deploy/observability/{app-alerts,recording-rules,slo-rules}.yml have drifted from deploy/helm/templates/prometheusrule.yaml — run scripts/gen-prometheusrule.py")
 	}
 	if !strings.Contains(tpl, "{{- if .Values.prometheusRule.enabled }}") {
 		t.Error("PrometheusRule must be gated by .Values.prometheusRule.enabled")
@@ -372,7 +372,7 @@ func TestAlerts_RunbookURLsResolve(t *testing.T) {
 		} `yaml:"groups"`
 	}
 	n := 0
-	for _, f := range []string{"deploy/monitoring/app-alerts.yml", "deploy/monitoring/slo-rules.yml"} {
+	for _, f := range []string{"deploy/observability/app-alerts.yml", "deploy/observability/slo-rules.yml"} {
 		var r rules
 		repoYAML(t, f, &r)
 		for _, g := range r.Groups {

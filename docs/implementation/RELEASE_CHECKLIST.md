@@ -157,7 +157,7 @@ workspace that owns the `iam-audit-archive` bucket.
 ## Operations
 
 - [x] **Reconciler CronJob failure alerts are implemented** in
-      `deploy/monitoring/app-alerts.yml`:
+      `deploy/observability/app-alerts.yml`:
       - `IAMAuditLogReconcileJobFailed` (critical) — fires when any
         `iam-audit-log-reconcile-*` Job exits non-zero.
       - `IAMAuditLogMaintenanceJobFailed` (warning) — fires when

@@ -40,7 +40,7 @@ autoscaling:
   targetMemoryUtilizationPercentage: 80
   targetRPSPerReplica: 0
   # Opt-in: scale on the inbound audit-queue backlog (platform_queue_depth,
-  # summed via deploy/monitoring/prometheus-adapter-rule.yaml). 0 = off.
+  # summed via deploy/observability/prometheus-adapter-rule.yaml). 0 = off.
   targetQueueDepthPerReplica: 0
 
 resources:
@@ -319,7 +319,7 @@ mesh:
     apiPortMode: PERMISSIVE
 
 prometheusRule:
-  enabled: true            # LLD §11 alert rules (deploy/monitoring/app-alerts.yml mirror)
+  enabled: true            # LLD §11 alert rules (deploy/observability/app-alerts.yml mirror)
   additionalLabels: {}     # e.g. release: kube-prometheus-stack
 
 serviceMonitor:

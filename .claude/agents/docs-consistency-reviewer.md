@@ -14,7 +14,7 @@ Ground truth is the code, in this order:
 - `internal/core/domain/{taxonomy,errors,sentinels,actor}.go`;
 - `internal/adapter/inbound/http/{router,middleware,ingest_handler,errors}.go`;
 - `internal/adapter/outbound/postgres/migrations/`;
-- `deploy/helm/` (`values.yaml`, `templates/mesh.yaml`), `deploy/monitoring/` (`metric-registry.yaml`, the rule files);
+- `deploy/helm/` (`values.yaml`, `templates/mesh.yaml`), `deploy/observability/` (`metric-registry.yaml`, the rule files);
 - `go.mod`, `Makefile`, `.github/workflows/`, `.github/scripts/`, `Dockerfile`;
 - `test/` (which tests enforce what).
 
@@ -72,7 +72,7 @@ Where the LLD and a BUILD_PLAN decision disagree, the decision is the implemente
    - §11 Tier-3 rows vs collectors (`TestMetrics_LLDTier3Registered`);
    - `docs/observability/metric-registry.md` vs registry (`make metrics-lint`);
    - alert `runbook_url` anchors vs `docs/observability/runbooks.md` headings (`TestAlerts_RunbookURLsResolve`);
-   - Helm `PrometheusRule` vs `deploy/monitoring/*.yml` (`make prometheusrule`);
+   - Helm `PrometheusRule` vs `deploy/observability/*.yml` (`make prometheusrule`);
    - swagger vs handler annotations (`make swag-check`);
    - CHANGELOG updated when `internal/`, `api/` or `deploy/` change (`changelog-check.yml`).
 6. **Diagrams.** `ARCHITECTURE.md` has inline `mermaid` fences, and `docs/architecture/mermaid/*.mmd` holds the diagram sources. No test keeps them in sync, so check by hand:

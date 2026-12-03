@@ -676,7 +676,7 @@ graph LR
         poller["PlanPoller → catalog_plans_poll_total / stale_seconds"]
     end
 
-    subgraph rules["deploy/monitoring"]
+    subgraph rules["deploy/observability"]
         rec["recording-rules.yml\nservice:<metric>:<agg>"]
         slo["slo-rules.yml\ningest lag · propagation · availability · DLQ = 0"]
         alerts["app-alerts.yml ≡ helm PrometheusRule\n(gen-prometheusrule.py)"]
@@ -709,7 +709,7 @@ graph LR
 ```
 
 - **Tiers.** Tier 1 `platform_*` comes from the libraries; the service builds the five it records into from the central registry (`gincommon.NewShared*Vec`, `metrics/registry.go` `PlatformRegistry`), and platform-events adopts them. Tier 2 is `iam_rls_violations_total`, built from its registry entry (status proposed) and fed exactly once fleet-wide through `audit_rls_violation_counts()`. Tier 3 is the 18 `iam_audit_log_*` collectors, built with gincommon's validating constructors in `buildCollectors`. gincommon injects `domain=iam`, `service=iam-audit-log` and `environment` on every series, the reconciler's included. The generated inventory is [`docs/observability/metric-registry.md`](docs/observability/metric-registry.md).
-- **Inventory and compatibility.** `deploy/monitoring/metric-registry.yaml` holds the service inventory, label vocabulary and cardinality; `make metrics-lint` runs platform-gincommon's `metricslint` on a real scrape and checks `docs/observability/metric-registry.md` for drift. The pre-standard names were removed outright (nothing was deployed; [`docs/observability/migration.md`](docs/observability/migration.md)), and no rule, SLO, dashboard or HPA may reference a removed or unregistered name. Rules on proposed metrics carry `metric_status: proposed`, and every alert's `runbook_url` is an absolute link to a real heading.
+- **Inventory and compatibility.** `deploy/observability/metric-registry.yaml` holds the service inventory, label vocabulary and cardinality; `make metrics-lint` runs platform-gincommon's `metricslint` on a real scrape and checks `docs/observability/metric-registry.md` for drift. The pre-standard names were removed outright (nothing was deployed; [`docs/observability/migration.md`](docs/observability/migration.md)), and no rule, SLO, dashboard or HPA may reference a removed or unregistered name. Rules on proposed metrics carry `metric_status: proposed`, and every alert's `runbook_url` is an absolute link to a real heading.
 - **D-21 gauges.** `cmd/server` is always scraped, so it publishes the gauges alerting needs: archive stalled and lag, DEFAULT rows, stuck redactions, and queue and DLQ depth. The reconciler CronJob has no scrape endpoint; its own counters stay internal, and a blocked or stalled run exits non-zero (RB-9).
 - **Logs.** IDs only, never `metadata` or payload (`TestLogHygiene_NoPayloadFields`). Schema-validation errors carry paths and keywords, never values.
 
@@ -878,7 +878,7 @@ The `Dockerfile` has two stages: a `golang:1.26.11-bookworm` builder (SHA-pinned
 `deploy/helm/` renders:
 - one `Deployment` (3 replicas, PDB);
 - the 4 `CronJob`s, all `concurrencyPolicy: Forbid`: `reconcile` `0 2 * * *`, `processed-events-prune` `0 3 * * *`, `redaction-sweep` `30 3 * * *`, `redaction-retry` `*/15 * * * *`;
-- the `ServiceMonitor`, the `PrometheusRule` (generated from `deploy/monitoring/*.yml` by `scripts/gen-prometheusrule.py`) and the HPA (off by default; CPU/memory, optional RPS and `platform_queue_depth` targets through `deploy/monitoring/prometheus-adapter-rule.yaml`);
+- the `ServiceMonitor`, the `PrometheusRule` (generated from `deploy/observability/*.yml` by `scripts/gen-prometheusrule.py`) and the HPA (off by default; CPU/memory, optional RPS and `platform_queue_depth` targets through `deploy/observability/prometheus-adapter-rule.yaml`);
 - the NetworkPolicy (`/api/v1/internal/*` only from `networkPolicy.internalCallers`, Catalog egress only to Catalog Admin, istiod when meshed), and Ingress/HTTPRoute for `/api/v1/audit` only;
 - the Istio `AuthorizationPolicy` + `PeerAuthentication` (`templates/mesh.yaml`, D-23): `/api/v1/internal/*` only from the caller SPIFFE principals, `/api/v1/audit/*` only from the gateway. Server pods are labelled for sidecar injection; CronJob pods opt out. `APP_ENV=prod` refuses to render without the policy unless `mesh.acknowledgeNoMesh`.
 
@@ -1018,7 +1018,7 @@ graph LR
         asyncapi_yaml["api/asyncapi.yaml\nreceive-only AsyncAPI (65 messages)"]
         lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.45"]
         plan["docs/implementation/\nBUILD_PLAN.md · RELEASE_CHECKLIST.md"]
-        ops["docs/runbook.md · deploy/monitoring/"]
+        ops["docs/runbook.md · deploy/observability/"]
     end
 
     subgraph rendered["Rendered by"]
@@ -1056,6 +1056,6 @@ graph LR
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented, generated metric inventory, migration, per-alert runbooks |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo (Terraform role grant, bucket, namespace, CronJob alerting) |
 | [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 operational runbooks |
-| [`deploy/monitoring/`](deploy/monitoring/) | Metric registry + lint config, alerts, recording rules, SLOs, dashboard, prometheus-adapter rule |
+| [`deploy/observability/`](deploy/observability/) | Metric registry + lint config, alerts, recording rules, SLOs, dashboard, prometheus-adapter rule |
 
 Render a diagram locally: open any `.mmd` file in a Mermaid-aware IDE (VS Code + Mermaid Preview, IntelliJ + Mermaid plugin) or paste it into [mermaid.live](https://mermaid.live).
