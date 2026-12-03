@@ -628,7 +628,9 @@ These come from `internal/config/config.go`, with defaults as coded. `.env-examp
 | `REDACTION_RETRY_MIN_AGE` / `REDACTION_RETRY_BATCH` | `5m` / `500` | `redaction-retry` job (batch 1–10000) |
 | `REDACTION_SWEEP_WINDOW` | `2160h` | `redaction-sweep` look-back (24 h–9600 h) |
 | `ARCHIVE_PART_MAX_ROWS` / `ARCHIVE_WORK_DIR` | `50000` / `os.TempDir()` | Rows per archive part (1000–1000000), temp dir |
-| `DOCS_ENABLED` / `DOCS_AUTH_TOKEN` | `false` / — | AsyncAPI route gating in production |
+| `DOCS_ENABLED` / `DOCS_AUTH_TOKEN` | `false` / — | AsyncAPI route gating in production. `APP_ENV=prod` refuses to start with `DOCS_ENABLED=true` and no token. |
+| `SHUTDOWN_DRAIN` | `5s` (`0` in dev/local/test) | On SIGTERM `/readyz` fails for this long (0–30 s) before the HTTP listener closes. The post-signal stages are bounded to 70 s in total, inside `terminationGracePeriodSeconds` (80). |
+| `<NAME>_AUDIT_DLQ_URL` | derived | Optional DLQ URL override per queue (e.g. `AUTH_AUDIT_DLQ_URL`), used by the depth gauge. Without it the DLQ is `<queue url>-dlq`, and startup fails unless the queue URL ends in the queue name. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_TRACES_SAMPLER_RATIO` / `OTEL_PROPAGATOR_BAGGAGE` / `OTEL_TRACES_IGNORE_REMOTE_PARENT_SAMPLED` | `localhost:4317` / `true` in dev / `1.0` dev, `0.1` otherwise / `false` / `false` (Helm: collector endpoint, `false`, `0.1`, `false`, `false`) | **gincommon** `InitTracingWithConfig`. Set the endpoint to `none` (or `OTEL_TRACES_EXPORTER=none`) to turn export off. |
 | `LOG_LEVEL` / `LOG_SAMPLING` | `debug` in dev/local, else `info` / `false` | **gincommon** logger |
 | `OBSERVABILITY_DOMAIN` | `iam` | **gincommon** identity fallback; the binaries also pass `domain=iam` in code |

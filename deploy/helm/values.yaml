@@ -140,6 +140,7 @@ serverEnv:
   OPS_ARCHIVE_STALL_GRACE: "48h"        # past archival eligibility before "stalled" (RB-2)
   OPS_REDACTION_PENDING_AGE: "15m"      # pending redaction older than this is stuck (RB-7)
   DOCS_ENABLED: "false"
+  SHUTDOWN_DRAIN: "5s"                  # /readyz fails this long before the listener closes on SIGTERM
 
 # Reconciler-only env.
 reconcilerEnv:
