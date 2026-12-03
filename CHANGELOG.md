@@ -4,6 +4,14 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed (2026-12-03: dependencies, images, Postgres 19)
+
+- **Go 1.27.4**; `platform-events/v2` v2.4.0, `platform-gincommon/v2` v2.8.0, `platform-pgcommon/v2` v2.1.0 and every other direct and indirect module updated to latest.
+- **Images:** builder `golang:1.27.4-trixie`, runtime `distroless/static-debian13:nonroot` (digest-pinned), floci `2.6.0-compat`, **PostgreSQL 19** (`postgres:19-alpine`) for local dev and every test tier. Deploy action: confirm the platform RDS major version supports 19 before deploying; the service itself is only tested against 19 now.
+- **floci 2.6.0 behavior:** an overwrite of a COMPLIANCE-locked key is stored as a new version, as in S3 (`TestReconciler_FlociObjectLockSupport` pins it; gap 16 divergence no longer applies).
+- **Local stack:** new `floci-ui` service (`make docker-up`, port 4673). `init-floci.sh` provisions topics, queues and registries concurrently (about 260 s to 25 s on a loaded host) and floci's init-hook timeout is 300 s (the fixture waits 360 s).
+- `.trivyignore` still names debian12 tzdata advisories; they no longer apply to the debian13 runtime and can be removed after `make trivy` is clean.
+
 ### Security and production hardening (2026-12-03)
 
 - **Mesh (D-31):** the AuthorizationPolicy now splits AL-5/AL-6 writes (`internalCallerPrincipals`) from the AL-7 provenance read (new `mesh.authorizationPolicy.provenanceReaderPrincipals`, `iam` namespace principals only; Commercial and Billing excluded). Deploy action: review the reader list per environment.
