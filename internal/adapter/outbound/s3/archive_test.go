@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -125,4 +126,54 @@ func TestArchiveChecksum_Errors(t *testing.T) {
 	var de *domain.Error
 	require.ErrorAs(t, err, &de)
 	assert.Equal(t, domain.ErrDependencyUnavailable, de.Code)
+}
+
+type countingPutAPI struct {
+	*fakeAPI
+	puts int
+}
+
+func (c *countingPutAPI) PutObject(ctx context.Context, in *awss3.PutObjectInput, o ...func(*awss3.Options)) (*awss3.PutObjectOutput, error) {
+	c.puts++
+	return c.fakeAPI.PutObject(ctx, in, o...)
+}
+
+type failingSeeker struct{ bytes.Reader }
+
+func (*failingSeeker) Seek(int64, int) (int64, error) { return 0, errors.New("seek boom") }
+
+// A non-transient failure (here a cancelled/expired context surfacing from
+// the SDK) is returned at once: no retry, and it is not turned into a 503.
+func TestPutArchive_PermanentErrorIsNotRetried(t *testing.T) {
+	api := &countingPutAPI{fakeAPI: &fakeAPI{putErr: context.DeadlineExceeded}}
+	s := NewWithAPI(api, "b", "", noPresign)
+	err := s.PutArchive(context.Background(), "k", bytes.NewReader(nil), 0, retain)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	var de *domain.Error
+	assert.False(t, errors.As(err, &de), "must not be classified dependency_unavailable")
+	assert.Equal(t, 1, api.puts)
+}
+
+// A transient failure followed by a cancelled context stops the retry
+// loop during backoff and returns the context's error.
+func TestPutArchive_CancelledDuringBackoff(t *testing.T) {
+	api := &countingPutAPI{fakeAPI: &fakeAPI{putErr: errors.New("503 slow down")}}
+	s := NewWithAPI(api, "b", "", noPresign)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := s.PutArchive(ctx, "k", bytes.NewReader(nil), 0, retain)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, 1, api.puts, "no second attempt after cancellation")
+}
+
+// A body that cannot be rewound cannot be retried: the seek error is
+// reported rather than re-sending a partially consumed body.
+func TestPutArchive_RewindFailureStopsRetry(t *testing.T) {
+	api := &countingPutAPI{fakeAPI: &fakeAPI{putErr: errors.New("503 slow down")}}
+	s := NewWithAPI(api, "b", "", noPresign)
+	body := &failingSeeker{*bytes.NewReader([]byte("x"))}
+	err := s.PutArchive(context.Background(), "k", body, 1, retain)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "rewind archive body")
+	assert.Equal(t, 1, api.puts)
 }
