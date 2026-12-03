@@ -818,3 +818,49 @@ func TestArchive_MarkFailedErrorLogged(t *testing.T) {
 		t.Fatalf("sum = %+v err = %v errs = %d", sum, err, fx.log.errs)
 	}
 }
+
+func TestNewPartWriter_UnwritableDirFails(t *testing.T) {
+	if _, err := newPartWriter(t.TempDir()+"/missing/sub", domain.TierSecurity3y, aTenantA, aMonth, 0); err == nil ||
+		!strings.Contains(err.Error(), "create archive temp file") {
+		t.Fatalf("err = %v, want a wrapped create-temp error", err)
+	}
+}
+
+// finish reports each I/O failure (gzip flush, size, rewind) instead of
+// handing back a truncated object for upload.
+func TestPartWriter_FinishIOFailures(t *testing.T) {
+	newW := func(t *testing.T) *partWriter {
+		t.Helper()
+		w, err := newPartWriter(t.TempDir(), domain.TierSecurity3y, aTenantA, aMonth, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(w.discard)
+		return w
+	}
+	t.Run("gzip flush onto a closed file", func(t *testing.T) {
+		w := newW(t)
+		_ = w.file.Close()
+		if _, _, err := w.finish("b"); err == nil || !strings.Contains(err.Error(), "finish archive gzip") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("size lookup on a closed file", func(t *testing.T) {
+		w := newW(t)
+		w.zw = gzip.NewWriter(io.Discard) // flush succeeds; the file is what is broken
+		_ = w.file.Close()
+		if _, _, err := w.finish("b"); err == nil {
+			t.Fatal("expected a seek error")
+		}
+	})
+	t.Run("success rewinds and reports the object", func(t *testing.T) {
+		w := newW(t)
+		o, size, err := w.finish("b")
+		if err != nil || size <= 0 || o.Bucket != "b" || o.TenantID != aTenantA {
+			t.Fatalf("o=%+v size=%d err=%v", o, size, err)
+		}
+		if pos, _ := w.file.Seek(0, io.SeekCurrent); pos != 0 {
+			t.Errorf("file not rewound: %d", pos)
+		}
+	})
+}
