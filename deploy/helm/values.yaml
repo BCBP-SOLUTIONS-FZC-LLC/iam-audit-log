@@ -1,7 +1,7 @@
 # Default values for iam-audit-log (LLD §12, §13).
 #
 # Topology: a "server" Deployment (3 replicas, HLD §5.7) runs the query +
-# ingest API AND the 11-queue SQS consumer fleet as audit_app; reconciler
+# ingest API AND the 12-queue SQS consumer fleet as audit_app; reconciler
 # CronJobs run from the SAME image as audit_reconciler. Deploy in the `iam`
 # namespace with release name `iam-audit-log`, so the mesh address is
 # http://iam-audit-log.iam.svc.cluster.local:8080 (AL-Q17) and the pod
@@ -180,6 +180,22 @@ rotationEpoch: "0"
 
 terminationGracePeriodSeconds: 80  # > liveness failure deadline (3×15=45s) + 30s shutdown drain; was 45s (no margin)
 
+# Seconds the server pod keeps serving after it is marked terminating, before
+# SIGTERM (preStop sleep). Lets endpoint removal propagate so no request hits a
+# draining pod; 0 disables. Counts against terminationGracePeriodSeconds.
+preStopSleepSeconds: 5
+
+# Soft zone spread (never blocks scheduling). The hard hostname anti-affinity
+# in the Deployment is separate and needs >= replicaCount (+1 for the rolling
+# surge) schedulable nodes; with fewer nodes pods stay Pending. PDB
+# minAvailable 2 only holds a node drain at 3 replicas if they sit on distinct
+# nodes, so size the node pool for it.
+topologySpread:
+  enabled: true
+  maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: ScheduleAnyway
+
 podDisruptionBudget:
   enabled: true
   minAvailable: 2
@@ -208,7 +224,7 @@ tolerations: []
 startupProbe:
   httpGet: { path: /healthz, port: http }
   periodSeconds: 5
-  failureThreshold: 24   # 120s — migrations run before the listener starts
+  failureThreshold: 60   # 300s — migrations run before the listener starts (advisory lock wait included)
   timeoutSeconds: 3
 livenessProbe:
   httpGet: { path: /healthz, port: http }
@@ -303,7 +319,7 @@ mesh:
   # The pods run an Istio sidecar. Implied when either policy is enabled.
   enabled: true
   revision: ""                       # istio.io/rev for a revisioned control plane
-  # Below terminationGracePeriodSeconds (45s), above the app's own drain.
+  # Below terminationGracePeriodSeconds (80s), above the app's own drain.
   terminationDrainDuration: 40s
   acknowledgeNoMesh: false
   authorizationPolicy:

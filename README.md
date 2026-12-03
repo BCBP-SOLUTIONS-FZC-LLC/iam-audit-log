@@ -730,12 +730,12 @@ The image has `EXPOSE 8080 9090`.
 |---|---|
 | Replicas | `replicaCount: 3` |
 | HPA | Off by default (`autoscaling.enabled: false`). When enabled: 3–6 replicas, CPU 70% / memory 80%, optionally scaling on `targetQueueDepthPerReplica` via `platform_queue_depth`. |
-| PDB | `minAvailable: 2` |
+| PDB / spread | `minAvailable: 2`; hard hostname anti-affinity (needs ≥ `replicaCount` + 1 surge schedulable nodes, else pods stay Pending) plus soft zone `topologySpread` (`ScheduleAnyway`) |
 | Resources | CPU `250m`/`1`, memory `256Mi`/`512Mi` |
 | `terminationGracePeriodSeconds` | `80`: per-stage shutdown — HTTP 20 s, metrics 5 s, pool 30 s; total exceeds the liveness failure deadline (3×15 s = 45 s) with headroom for pool drain |
 | Database timeouts | server `PG_STATEMENT_TIMEOUT=30s` / `PG_LOCK_TIMEOUT=5s`; reconciler `25m` / `10s` |
 | Service mesh | `mesh.*`: Istio `AuthorizationPolicy` (AL-5/AL-6 writers: `internalCallerPrincipals`; AL-7 readers: `provenanceReaderPrincipals`) + `PeerAuthentication`, sidecar injection on the server (`holdApplicationUntilProxyStarts`, 40 s drain), opted out on CronJobs |
-| Probes | `startupProbe` on `/healthz` with a 120 s budget for migrations. Liveness on `/healthz`, readiness on `/readyz`. |
+| Probes | `startupProbe` on `/healthz` with a 300 s budget (60 × 5 s) for migrations and the advisory-lock wait. `preStopSleepSeconds: 5` (native `preStop` sleep) precedes SIGTERM. Liveness on `/healthz`, readiness on `/readyz`. |
 | Monitoring | `ServiceMonitor` (30 s), `PrometheusRule` |
 | Network and ingress | NetworkPolicy: `/api/v1/internal/*` callers from `networkPolicy.internalCallers` only, Catalog egress to Catalog Admin only, istiod egress when meshed. The 443 (AWS), 5432/6432 (Postgres) and 4317 (OTLP) egress rules take destinations from `networkPolicy.egress.{aws,postgres,otel}.{cidrs,peers}`; `APP_ENV=prod` (the chart default) refuses to render while any is empty unless `networkPolicy.egress.allowUnrestricted=true` (tracked exception). HTTPRoute or Ingress is off by default and exposes only `/api/v1/audit`. |
 
