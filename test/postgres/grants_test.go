@@ -99,6 +99,7 @@ func TestGrants_FunctionExecute(t *testing.T) {
 	assert.True(t, check("audit_app", "audit_ensure_partitions(int,int)"))
 	assert.True(t, check("audit_reconciler", "audit_ensure_partitions(int,int)"))
 	assert.True(t, check("audit_app", "rls_check_tenant(uuid,text)"))
+	assert.False(t, check("audit_app", "log_rls_violation(text,uuid,text)"), "only reachable via rls_check_tenant (000012)")
 }
 
 // Roles carry the RLS attributes §4.3 requires; admin_readonly is created
