@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type warnRec struct{ msgs []string }
@@ -79,5 +82,49 @@ func TestSupervise_RestartsAfterPanic(t *testing.T) {
 	supervise(ctx2, log, "probe", time.Hour, func(context.Context) { calls++; panic("late") })
 	if calls != 1 {
 		t.Fatalf("a panic after shutdown must not restart, calls = %d", calls)
+	}
+}
+
+type failReader struct{}
+
+func (failReader) Read([]byte) (int, error) { return 0, errors.New("entropy exhausted") }
+
+// An exhausted entropy source surfaces as an error from the id minter (the
+// ingest path then rejects the entry instead of writing a zero id).
+func TestNewUUIDv7_EntropyFailure(t *testing.T) {
+	uuid.SetRand(failReader{})
+	t.Cleanup(func() { uuid.SetRand(nil) })
+	id, err := newUUIDv7()
+	if err == nil || id != "" {
+		t.Fatalf("newUUIDv7() = %q, %v; want empty id and an error", id, err)
+	}
+}
+
+// Shutdown arriving during the restart backoff after a panic ends the loop
+// without another run.
+func TestSupervise_ShutdownDuringBackoff(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	log := &panicLog{}
+	runs := 0
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		supervise(ctx, log, "probe", time.Hour, func(context.Context) { runs++; panic("boom") })
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if len(log.msgs) == 1 {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("supervise did not return when ctx ended during backoff")
+	}
+	if runs != 1 {
+		t.Fatalf("runs = %d, want 1", runs)
 	}
 }
