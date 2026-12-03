@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -51,9 +53,23 @@ func TestNewUUIDv7(t *testing.T) {
 	}
 }
 
-type panicLog struct{ msgs []map[string]any }
+type panicLog struct {
+	mu   sync.Mutex
+	msgs []map[string]any
+}
 
-func (l *panicLog) Error(_ string, f map[string]any) { l.msgs = append(l.msgs, f) }
+func (l *panicLog) Error(_ string, f map[string]any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.msgs = append(l.msgs, f)
+}
+
+// count is safe to call while a supervised loop is still logging.
+func (l *panicLog) count() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.msgs)
+}
 
 // A panicking background loop is recovered, logged with its stack and
 // restarted; a loop that returns because ctx ended is not restarted.
@@ -105,15 +121,15 @@ func TestNewUUIDv7_EntropyFailure(t *testing.T) {
 func TestSupervise_ShutdownDuringBackoff(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	log := &panicLog{}
-	runs := 0
+	var runs atomic.Int32
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		supervise(ctx, log, "probe", time.Hour, func(context.Context) { runs++; panic("boom") })
+		supervise(ctx, log, "probe", time.Hour, func(context.Context) { runs.Add(1); panic("boom") })
 	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if len(log.msgs) == 1 {
+		if log.count() == 1 {
 			break
 		}
 		time.Sleep(time.Millisecond)
@@ -124,7 +140,7 @@ func TestSupervise_ShutdownDuringBackoff(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("supervise did not return when ctx ended during backoff")
 	}
-	if runs != 1 {
-		t.Fatalf("runs = %d, want 1", runs)
+	if n := runs.Load(); n != 1 {
+		t.Fatalf("runs = %d, want 1", n)
 	}
 }
