@@ -4,6 +4,10 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Documentation (2026-12-04: operator actors, LLD rev 0.46)
+
+- LLD §10.3 and a rev 0.46 row record how a platform operator appears in the audit trail (`{user, <platform-realm sub>}`, no new actor type), which operator actions are audited and visible to the tenant Owner in E7, and the open limits (no operator label in E7, operator IP/user agent visible to the tenant). No code, taxonomy or schema change.
+
 ## [0.7.0] - 2026-12-04
 
 > **Versioning:** MINOR. Security and production hardening, a toolchain and dependency refresh, and a coverage gate raise. Migration `000012_db_hardening` is additive (function `search_path`, grants, case-insensitive redaction). **Deploy actions:** (1) set `networkPolicy.egress.*` (or `allowUnrestricted`) per environment: the chart no longer renders in prod without them; (2) review `mesh.authorizationPolicy.provenanceReaderPrincipals` (AL-7 readers; Commercial and Billing excluded, D-31); (3) confirm the platform RDS major version supports PostgreSQL 19 (the service is only tested against 19 now); (4) the `preStop` sleep needs Kubernetes 1.30+; (5) apply the `usage-audit-q` FilterPolicy in Terraform (RELEASE_CHECKLIST item 12) if not already done. No route, queue or metric change.
