@@ -5,9 +5,9 @@
 # LLD's "init-localstack.sh" — same role, sibling tooling).
 #
 # Creates:
-#   12 SNS topics      — the consumed topics (owned by other services in
+#   14 SNS topics      — the consumed topics (owned by other services in
 #                        production; created here so local dev can publish)
-#   12 SQS queues+DLQs — <topic-short>-audit-q / -dlq, maxReceiveCount=5,
+#   14 SQS queues+DLQs — <topic-short>-audit-q / -dlq, maxReceiveCount=5,
 #                        each subscribed catch-all (no filter, AL-EVT-2)
 #                        with RawMessageDelivery=true, except usage-audit-q,
 #                        filtered to the audited EventTypes (D-33)
@@ -74,6 +74,8 @@ usage-events:usage-audit-q:USAGE_AUDIT_QUEUE_URL
 entitlement-events:entitlement-audit-q:ENTITLEMENT_AUDIT_QUEUE_URL
 wf-workflow-events:wf-workflow-audit-q:WF_WORKFLOW_AUDIT_QUEUE_URL
 wf-template-events:wf-template-audit-q:WF_TEMPLATE_AUDIT_QUEUE_URL
+llm-generation-events:llm-generation-audit-q:LLM_GENERATION_AUDIT_QUEUE_URL
+llm-index-events:llm-index-audit-q:LLM_INDEX_AUDIT_QUEUE_URL
 "
 
 # Each topic/queue pair is independent, so provision them concurrently: the

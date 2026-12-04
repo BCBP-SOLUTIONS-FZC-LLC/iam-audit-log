@@ -2,7 +2,7 @@
 
 This document describes the internal structure, dependency rules, and runtime data flows of `iam-audit-log`.
 
-`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.27.4) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.38**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 12 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 12-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
+`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.27.4) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.45**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 14 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 14-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
 
 All eight build phases (LLD §19) are implemented. Phases 0–8 are committed as `13c96bd`, `9d62133`, `612ccd6`, `c96ad3c` and `b64f932`. The platform-library confinement and the Enterprise Platform Observability Standard alignment (gaps 43–46) sit on top of them; see `CHANGELOG.md` and `git log`.
 
@@ -19,8 +19,8 @@ The service is organised in concentric Clean Architecture layers. Inner layers h
 ```mermaid
 graph TD
     subgraph cmd["Composition Roots  —  cmd/"]
-        main["server/main.go\ngincommon logger first, then config.LoadServer\nmigrations via platform-pgcommon/pkg/migrate (audit_migrator DSN)\npgcommon.NewPool (AppPoolConfig: GUCProvider, PGBouncerMode forced true)\nstartup role check (audit_app, NOBYPASSRLS)\nbackground loops under supervise (panic → logged restart):\nPlanPoller (CAT-I2) · export worker · OpsMonitor (D-21)\nconsumer fleet: 12 × events.NewSQSConsumer (config.LoadSQS)\n+ WithDLQForwarding (D-22) · concurrent Stop\nrouter + /metrics listener (telemetry.MetricsHandler)"]
-        reconciler["reconciler/main.go\nsingle binary, --job=<name> dispatch (audit_reconciler, BYPASSRLS)\nreconcile · redaction-retry · redaction-sweep · processed-events-prune\none run per job: reconciler_job_lease (000011)"]
+        main["server/main.go\ngincommon logger first, then config.LoadServer\nmigrations via platform-pgcommon/pkg/migrate (audit_migrator DSN)\npgcommon.NewPool (AppPoolConfig: GUCProvider, PGBouncerMode forced true)\nstartup role check (audit_app, NOBYPASSRLS)\nbackground loops under supervise (panic → logged restart):\nPlanPoller (CAT-I2) · export worker · OpsMonitor (D-21)\nconsumer fleet: 14 × events.NewSQSConsumer (config.LoadSQS)\n+ WithDLQForwarding (D-22) · concurrent Stop\nrouter + /metrics listener (telemetry.MetricsHandler)"]
+        reconciler["reconciler/main.go\nsingle binary, --job=<name> dispatch (audit_reconciler, BYPASSRLS)\nreconcile · redaction-retry · redaction-sweep · processed-events-prune\none run per job: reconciler_job_lease (000011)\nhardening: search_path, grants, case-insensitive redaction (000012)"]
         jobs["reconciler/jobs/\nReconcile · RedactionRetry · RedactionSweep · ProcessedEventsPrune\nContext = dependency bag (ports only)"]
     end
 
@@ -30,7 +30,7 @@ graph TD
     end
 
     subgraph adapters_out["Outbound Adapters  —  internal/adapter/outbound/"]
-        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000011"]
+        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000012"]
         s3["s3/\nStore — ReadArchive · PutExport · PresignExport\nPutArchive · ArchiveChecksum (SSE-KMS, Object Lock verify)"]
         glue["glue/\ndecode-only Codec (18-byte header, zlib, bomb-bounded)\nRegistryResolver (glue:GetSchemaVersion) · schema-validated\nEncode refuses (AL-INV-10)"]
         catalog["catalog/\nClient — GET /api/v1/internal/plans (CAT-I2)\niam-system headers · 1 MiB cap · ErrCatalogTimeout"]
@@ -571,7 +571,7 @@ erDiagram
     rls_violation_log ||..|| ops_export_watermark : "counted up to last_id"
 ```
 
-Migrations are `000001`–`000011` under `internal/adapter/outbound/postgres/migrations/`, run at `cmd/server` startup on `MIGRATION_DATABASE_URL`:
+Migrations are `000001`–`000012` under `internal/adapter/outbound/postgres/migrations/`, run at `cmd/server` startup on `MIGRATION_DATABASE_URL`:
 
 | Migration | Adds |
 |---|---|
@@ -586,12 +586,13 @@ Migrations are `000001`–`000011` under `internal/adapter/outbound/postgres/mig
 | `000009` | `audit_ops_stats()` |
 | `000010` | `audit_rls_violation_counts()` + watermark |
 | `000011` | `reconciler_job_lease`: one reconciler run per job at a time, manual Jobs included |
+| `000012` | `db_hardening`: `search_path` pins, additional grants, case-insensitive redaction match |
 
 ---
 
 ## Event consumption flow
 
-The service owns its 12 inbound queues (§7.1). It consumes them only through platform-events (gap 45), and it has no publish side at all.
+The service owns its 14 inbound queues (§7.1). It consumes them only through platform-events (gap 45), and it has no publish side at all.
 
 > Source: [`docs/architecture/mermaid/event-consumption-flow.mmd`](docs/architecture/mermaid/event-consumption-flow.mmd)
 
@@ -599,12 +600,12 @@ The service owns its 12 inbound queues (§7.1). It consumes them only through pl
 flowchart LR
     subgraph producers["Producers (publish via their own platform-events outbox)"]
         P1["iam.auth / user / membership / tenant\n/ delegation / serviceaccount events"]
-        P2["tender.events · billing.events\nusage.events · wf.workflow / wf.template"]
+        P2["tender.events · billing.events\nusage.events · wf.workflow / wf.template\nllm-generation-events · llm-index-events"]
     end
     SNS[("SNS topics\n(raw message delivery)")]
     subgraph queues["SQS — owned by this service (§7.1)"]
-        Q["12 × *-audit-q\nredrive maxReceiveCount = 5"]
-        DLQ["12 × *-audit-q-dlq"]
+        Q["14 × *-audit-q\nredrive maxReceiveCount = 5"]
+        DLQ["14 × *-audit-q-dlq"]
     end
     subgraph server["cmd/server — platform-events consumer fleet"]
         C["events.NewSQSConsumer\n(config.LoadSQS: region, endpoint, batch,\nlong-poll, visibility, SQS_CONCURRENCY)"]
@@ -637,7 +638,7 @@ flowchart LR
 - **Codec.** A local, decode-only Glue codec validates every payload against the producer's registered schema version (AL-D12). An unresolvable version or a violation is a decode failure, so the message is redelivered and reaches the DLQ.
 - **Unknown types.** An unrecognized type is persisted as `<domain>.unknown` (AL-EVT-4).
 - **Malformed envelopes (D-22, supersedes D-3).** platform-events v2 forwards a body that is not a valid envelope, or one past the threshold whose decode fails, to the queue's own DLQ (`events.WithDLQForwarding`, wired once in `cmd/server`), and deletes the source copy only once the forward succeeds. It logs only the body's size and SHA-256 (gap 42 closed). `platform_messages_failed_total{reason="malformed"}` still alerts (RB-10), and `IAMAuditLogDLQNotEmpty` follows. `TestWire_MalformedEnvelopeForwardedToDLQ_D22` pins it on floci.
-- **Shutdown.** `Fleet.Stop` stops all 12 consumers concurrently, so the SIGTERM drain is one `SQS_DRAIN_TIMEOUT` (15 s), not one per queue; `SQS_HANDLER_TIMEOUT` (20 s) caps a delivery below the visibility timeout.
+- **Shutdown.** `Fleet.Stop` stops all 14 consumers concurrently, so the SIGTERM drain is one `SQS_DRAIN_TIMEOUT` (15 s), not one per queue; `SQS_HANDLER_TIMEOUT` (20 s) caps a delivery below the visibility timeout.
 
 ---
 
@@ -824,7 +825,8 @@ flowchart LR
     subgraph k8s["Kubernetes namespace iam"]
         subgraph server["cmd/server — 3 replicas, audit_app"]
             API["Gin API\nAL-1..AL-7"]
-            FLEET["platform-events consumer fleet\n12 queues"]
+            FLEET["platform-events consumer fleet
+14 queues"]
             POLL["PlanPoller (CAT-I2)"]
             EXP["Export worker"]
             OPS["OpsMonitor (D-21)"]
@@ -868,7 +870,7 @@ flowchart LR
 
 | Binary | Path in image | Purpose |
 |---|---|---|
-| `iam-audit-log-server` | `/iam-audit-log-server` | HTTP API (`cmd/server`), the image's `ENTRYPOINT`, exposing `8080` (API) and `9090` (metrics). It runs migrations at startup and hosts the 12-queue consumer fleet, the CAT-I2 poller, the export worker and the OpsMonitor |
+| `iam-audit-log-server` | `/iam-audit-log-server` | HTTP API (`cmd/server`), the image's `ENTRYPOINT`, exposing `8080` (API) and `9090` (metrics). It runs migrations at startup and hosts the 14-queue consumer fleet, the CAT-I2 poller, the export worker and the OpsMonitor |
 | `iam-audit-log-reconciler` | `/iam-audit-log-reconciler` | One-shot reconciler (`cmd/reconciler`), dispatched via `--job=<name>` by the 4 CronJobs |
 
 The `Dockerfile` has two stages: a `golang:1.27.4-trixie` builder (SHA-pinned; private modules fetched through a BuildKit secret, `-trimpath`, `buildVersion` via `-ldflags`), and a `gcr.io/distroless/static-debian13:nonroot` runtime (SHA-pinned, no shell, `nonroot`) that copies only the two binaries. `api/asyncapi.yaml` and the per-source JSON Schemas are compiled in via `//go:embed`.
@@ -888,7 +890,7 @@ There is one Secret per composition root: the server secret never carries the re
 
 ### Migration safety
 
-`cmd/server` runs `000001`…`000011` at startup through `platform-pgcommon/pkg/migrate` on `MIGRATION_DATABASE_URL`. That DSN is direct, not via PgBouncer, because the runner's advisory lock is session-scoped. The migration table is pgcommon's default `pgcommon_migrations` (gap 13). **Release prerequisite (gap 34):** Terraform must grant `audit_migrator` membership in `audit_reconciler`, or `000007`'s `ALTER FUNCTION apply_redaction … OWNER TO audit_reconciler` fails at startup; see `docs/implementation/RELEASE_CHECKLIST.md`. The service had never been released when gap 46 was applied (no tags then, and it has never been deployed), which is why label-set changes on unchanged metric names were applied directly.
+`cmd/server` runs `000001`…`000012` at startup through `platform-pgcommon/pkg/migrate` on `MIGRATION_DATABASE_URL`. That DSN is direct, not via PgBouncer, because the runner's advisory lock is session-scoped. The migration table is pgcommon's default `pgcommon_migrations` (gap 13). **Release prerequisite (gap 34):** Terraform must grant `audit_migrator` membership in `audit_reconciler`, or `000007`'s `ALTER FUNCTION apply_redaction … OWNER TO audit_reconciler` fails at startup; see `docs/implementation/RELEASE_CHECKLIST.md`. The service had never been released when gap 46 was applied (no tags then, and it has never been deployed), which is why label-set changes on unchanged metric names were applied directly.
 
 ---
 
@@ -944,7 +946,7 @@ This service is the **consumer**. Before a producer publishes to an audited topi
 
 ## Schema lifecycle
 
-The producers own their event schemas in the AWS Glue Schema Registry. This service only **reads** them: `glue:GetSchemaVersion` by the version id in the 18-byte header, compiled once per version and cached (`internal/adapter/outbound/glue`). Because platform-events v1.4.0 has no `GlueCodec` or `ValidatingCodec`, the codec is local (gap 14). It is decode-only, zlib-safe and bomb-bounded, and plugged in through `events.WithConsumerCodec`. `Encode` refuses (AL-INV-10). `api/asyncapi.yaml` declares **only** `receive` operations: 69 messages, each carrying `x-audit-entry-type` / `x-audit-retention-tier`. `check-asyncapi-receive-only.sh`, `TestAsyncAPI_NoSendOperations_ALINV10` and the AsyncAPI ↔ taxonomy contract test keep it in lockstep with the compiled taxonomy.
+The producers own their event schemas in the AWS Glue Schema Registry. This service only **reads** them: `glue:GetSchemaVersion` by the version id in the 18-byte header, compiled once per version and cached (`internal/adapter/outbound/glue`). Because platform-events v1.4.0 has no `GlueCodec` or `ValidatingCodec`, the codec is local (gap 14). It is decode-only, zlib-safe and bomb-bounded, and plugged in through `events.WithConsumerCodec`. `Encode` refuses (AL-INV-10). `api/asyncapi.yaml` declares **only** `receive` operations across 14 channels, each carrying `x-audit-entry-type` / `x-audit-retention-tier`. `check-asyncapi-receive-only.sh`, `TestAsyncAPI_NoSendOperations_ALINV10` and the AsyncAPI ↔ taxonomy contract test keep it in lockstep with the compiled taxonomy.
 
 ---
 
@@ -1015,8 +1017,8 @@ graph LR
         arch["ARCHITECTURE.md\nembeds mermaid blocks + prose"]
         claude[".claude/CLAUDE.md + siblings\narchitecture · database-schema\napi-caching-events · request-flows · operations"]
         readme["README.md\ncapabilities · quick start · gates · docs index"]
-        asyncapi_yaml["api/asyncapi.yaml\nreceive-only AsyncAPI (117 messages)"]
-        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.46"]
+        asyncapi_yaml["api/asyncapi.yaml\nreceive-only AsyncAPI (14 channels)"]
+        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.47"]
         plan["docs/implementation/\nBUILD_PLAN.md · RELEASE_CHECKLIST.md"]
         ops["docs/runbook.md · deploy/observability/"]
     end
@@ -1051,11 +1053,12 @@ graph LR
 | [`.claude/request-flows.md`](.claude/request-flows.md) | Ingest, query routing, export, archival/re-open, redaction |
 | [`.claude/operations.md`](.claude/operations.md) | Configuration, CronJobs, metrics and alerts, local dev, troubleshooting |
 | [`docs/architecture/README.md`](docs/architecture/README.md) | Standalone Mermaid diagram index (the 14 `.mmd` files embedded above) |
-| [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | Full LLD (rev 0.46): §16 open questions, §17 error taxonomy, §22 decision register, §25 name inventory |
-| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → enforcement → test map, decisions D-1..D-33, gaps 1–46 |
+| [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | Full LLD (rev 0.47): §16 open questions, §17 error taxonomy, §22 decision register, §25 name inventory |
+| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → enforcement → test map, decisions D-1..D-34, gaps 1–46 |
+| [`docs/errors.md`](docs/errors.md) | RFC 9457 error code catalog: every errorCode, HTTP status, type URI and meaning |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented, generated metric inventory, migration, per-alert runbooks |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo (Terraform role grant, bucket, namespace, CronJob alerting) |
-| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 operational runbooks |
+| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-11 operational runbooks |
 | [`deploy/observability/`](deploy/observability/) | Metric registry + lint config, alerts, recording rules, SLOs, dashboard, prometheus-adapter rule |
 
 Render a diagram locally: open any `.mmd` file in a Mermaid-aware IDE (VS Code + Mermaid Preview, IntelliJ + Mermaid plugin) or paste it into [mermaid.live](https://mermaid.live).

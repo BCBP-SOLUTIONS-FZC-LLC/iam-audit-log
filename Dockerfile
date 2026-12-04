@@ -5,7 +5,7 @@
 # Multi-stage build producing a minimal, non-root, distroless runtime image
 # carrying BOTH binaries this service ships (LLD §3, §13):
 #   /iam-audit-log-server       query + ingest API (AL-1..AL-7) and the
-#                               11-queue SQS consumer fleet, in one process.
+#                               14-queue SQS consumer fleet, in one process.
 #                               The image's default ENTRYPOINT.
 #   /iam-audit-log-reconciler   archival / partition / prune CronJob entry
 #                               points, selected via --job=<name>. No

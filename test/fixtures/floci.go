@@ -104,7 +104,7 @@ func NewFloci(ctx context.Context) (*Floci, func(), error) {
 		return nil, nil, fmt.Errorf("aws config: %w", err)
 	}
 	g := glue.NewFromConfig(cfg)
-	// init-floci.sh provisions 12 topics, 24 queues, subscriptions, the bucket
+	// init-floci.sh provisions 14 topics, 28 queues, subscriptions, the bucket
 	// and the Glue registries; on a loaded Docker host that has taken longer
 	// than 120 s.
 	deadline := time.Now().Add(360 * time.Second)

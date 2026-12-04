@@ -102,6 +102,10 @@ var lldTable = []struct {
 	{TopicTender, "TenderKeyInformationExtracted", "tender.key_information.extracted", TierAccess90d},
 	{TopicTender, "TenderKeyInformationReExtracted", "tender.key_information.re_extracted", TierAccess90d},
 	{TopicTender, "TenderDeadlineApproaching", "tender.deadline.approaching", TierAccess90d},
+	// IAM-D (Tender departure-lifecycle, LLD rev 0.43)
+	{TopicTender, "TenderTenantKeyDestroyed", "tender.tenant_key.destroyed", TierCompliance7y},
+	{TopicTender, "TenderTenantExportDownloaded", "tender.tenant_export.downloaded", TierCompliance7y},
+	{TopicTender, "TenderErasureApplied", "tender.erasure.applied", TierCompliance7y},
 	{TopicBilling, "TenantPlanChanged", "tenant.plan_changed", TierSecurity3y},
 	{TopicBilling, "TenantPaymentPastDue", "tenant.payment_past_due", TierSecurity3y},
 	{TopicBilling, "TenantSubscriptionCancelled", "tenant.subscription_cancelled", TierSecurity3y},
@@ -119,6 +123,15 @@ var lldTable = []struct {
 	{TopicWFWorkflow, "TaskReassigned", "workflow.task.reassigned", TierSecurity3y},
 	{TopicWFWorkflow, "WorkflowFinished", "workflow.finished", TierAccess90d},
 	{TopicWFTemplate, "TemplatePublished", "workflow.template.published", TierSecurity3y},
+	// llm-generation-events / llm-index-events (D-33, LLD rev 0.44)
+	{TopicLLMGeneration, "GenerationCompleted", "llm.generation.completed", TierCompliance7y},
+	{TopicLLMGeneration, "SectionRegenerated", "llm.section.regenerated", TierCompliance7y},
+	{TopicLLMGeneration, "FactConflictResolved", "llm.fact_conflict.resolved", TierCompliance7y},
+	{TopicLLMGeneration, "ArtefactPurged", "llm.artefact.purged", TierCompliance7y},
+	{TopicLLMGeneration, "GenerationFailed", "llm.generation.failed", TierAccess90d},
+	{TopicLLMGeneration, "GenerationCancelled", "llm.generation.cancelled", TierAccess90d},
+	{TopicLLMIndex, "ArtefactArchived", "llm.artefact.archived", TierSecurity3y},
+	{TopicLLMIndex, "SectionFlagged", "llm.section.flagged", TierSecurity3y},
 }
 
 // lldDirectWrite is §7.1's direct-write rows (the only AL-5/AL-6 types, D-6).
@@ -228,8 +241,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 156 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 156 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 167 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 167 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 

@@ -7,7 +7,7 @@ What gets versioned here is:
 - the **Helm chart** (`deploy/helm/`) that deploys it;
 - the runtime contract that its dependants rely on.
 
-Those dependants are the platform's audit producers (every IAM and domain service publishing to the 12 audited topics), the direct-write callers of AL-5/AL-6 (Realm Provisioner, Catalog / Admin Config, Group Mapping, Tender ACL, Org & Membership and others; LLD §18.2), tenant admins through the UI (AL-1..AL-4), compliance callers of AL-7, and operators. Versions are published with **Git tags** and described in [CHANGELOG.md](./CHANGELOG.md).
+Those dependants are the platform's audit producers (every IAM and domain service publishing to the 14 audited topics), the direct-write callers of AL-5/AL-6 (Realm Provisioner, Catalog / Admin Config, Group Mapping, Tender ACL, Org & Membership and others; LLD §18.2), tenant admins through the UI (AL-1..AL-4), compliance callers of AL-7, and operators. Versions are published with **Git tags** and described in [CHANGELOG.md](./CHANGELOG.md).
 
 This document follows the same SemVer / image-tag / maintainer-process layout as [`iam-org-membership/VERSIONING.md`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-org-membership/blob/main/VERSIONING.md), which is itself modeled on `iam-realm-provisioner`'s and `iam-authz-enrichment`'s.
 
@@ -29,11 +29,11 @@ This service has no Go package for another service to import. Its "public API" i
 |---------------------------|------------------------------------------|
 | The 7 routes across two prefixes, with method, path, and documented request/response field names (LLD §5.4, README § API overview): `/api/v1/audit/*` AL-1 `GET /events`, AL-2 `GET /events/:id`, AL-3 `POST /exports`, AL-4 `GET /exports/:id`; `/api/v1/internal/*` AL-5 `POST /audit-entries`, AL-6 `POST /audit-entries:batch`, AL-7 `GET /audit/events`. Also: AL-6's always-207 per-entry body (D-4), AL-1's `202` deferral (D-10), AL-7's `422 range_too_large` (D-14) | `internal/*` package structure, exported Go identifiers and file layout; no other module imports them. Gin's internal route-group structure is not part of the wire contract |
 | The `Idempotency-Key` header semantics on AL-5 (it becomes `source_event_id`; a replay returns `200` with the same id; AL-INV-4), and on AL-6 the per-entry `idempotency_key` (D-4) with an optional, unstored header (D-26) | How the replay is detected internally (the ledger vs the `uq_audit_events_source_id` backstop) |
-| The **12 consumed queue names** (`*-audit-q` + `-dlq`, LLD §7.1 / §25) and their `processed_events.consumer` discriminators (`auth`, `user`, `membership`, `tenant`, `delegation`, `serviceaccount`, `tender`, `billing`, `usage`, `wf_workflow`, `wf_template`, `entitlement`, plus `direct_write`); consumed event types, which are **receive-only** (`api/asyncapi.yaml`, zero send operations: AL-INV-10) | Consumer concurrency (`SQS_CONCURRENCY`), visibility-timeout tuning, the Glue decode internals |
+| The **14 consumed queue names** (`*-audit-q` + `-dlq`, LLD §7.1 / §25) and their `processed_events.consumer` discriminators (`auth`, `user`, `membership`, `tenant`, `delegation`, `serviceaccount`, `tender`, `billing`, `usage`, `wf_workflow`, `wf_template`, `entitlement`, `llm_generation`, `llm_index`, plus `direct_write`); consumed event types, which are **receive-only** (`api/asyncapi.yaml`, zero send operations: AL-INV-10) | Consumer concurrency (`SQS_CONCURRENCY`), visibility-timeout tuning, the Glue decode internals |
 | The **`entry_type` vocabulary and each type's `retention_tier`** (LLD §7.1, `internal/core/domain/taxonomy.go`). A tier may only lengthen, never shorten (AL-INV-6); unknown types persist as `<domain>.unknown` (AL-EVT-4) | How the taxonomy is stored in code; the normaliser's derivation of actor/target (D-8), so long as the persisted shape is unchanged |
 | §17 error **codes** (`internal/core/domain/errors.go`, 13 codes, e.g. `unknown_entry_type`, `metadata_too_large`, `range_too_large`, `forbidden_peer`) and their HTTP statuses | Exact error `message` wording |
 | Required env var **names and semantics** (`internal/config/config.go`; required outside dev: `DATABASE_URL`, `MIGRATION_DATABASE_URL` for `cmd/server`, and `RECONCILER_DATABASE_URL` for `cmd/reconciler`), plus `AUDIT_ARCHIVE_*`; the library-owned `PG_*` / `SQS_*` / `OTEL_*` names follow their libraries | Env var **defaults** (`AUDIT_DEFAULT_QUERY_WINDOW_DAYS=365`, `ARCHIVE_SYNC_MAX_ROWS=10000`, `EXPORT_JOB_LEASE=15m`, `OPS_STATS_INTERVAL=60s`, etc.): tunable without a MAJOR bump, unless the new default itself breaks a documented invariant |
-| Database objects consumers and operators rely on (LLD §4, §25): tables, enums, roles (`audit_app`, `audit_reconciler`, `audit_migrator`, `admin_readonly`), RLS policy / function names; the migration sequence `000001`–`000010` is append-only | Index tuning; the internals of definer function bodies, so long as their name, signature and grants are unchanged |
+| Database objects consumers and operators rely on (LLD §4, §25): tables, enums, roles (`audit_app`, `audit_reconciler`, `audit_migrator`, `admin_readonly`), RLS policy / function names; the migration sequence `000001`–`000012` is append-only | Index tuning; the internals of definer function bodies, so long as their name, signature and grants are unchanged |
 | The **S3 key schemes** (LLD §15.4, §25): archive `{retention_tier}/{tenant_id}/{yyyy}/{mm}/audit_events_{yyyy}_{mm}-part-NNNN.jsonl.gz` (D-10), export `exports/{tenant_id}/{export_id}.jsonl.gz`, and the gzipped-JSONL record shape | Object part sizes (`ARCHIVE_PART_MAX_ROWS`) |
 | `deploy/helm/values.yaml` top-level key names and shapes consumers actually set (`image.*`, `env`, `serverEnv`, `reconcilerEnv`, `secrets.*`, `cronjobs.*`, `autoscaling.*`, `prometheusRule.*`, `serviceMonitor.*`, `networkPolicy.*`, replica fields) | Chart internals (`_helpers.tpl`, template structure) not exposed as a `values.yaml` key |
 | Prometheus metric **names, label sets and label vocabularies** under the Enterprise Platform Observability Standard (`deploy/observability/metric-registry.yaml`, `metrics/registry.go`): the 10 Canonical Tier-1 `platform_*` series, Tier-2 `iam_rls_violations_total`, and the Tier-3 `iam_audit_log_*` series. A rename follows the standard's compatibility period: old and new emitted in parallel, the old marked `deprecated` with `replaced_by` / `sunset`, and removed only after the sunset (a MINOR bump while in parallel, and removal in a MAJOR bump, or after the approved sunset) | Histogram bucket boundaries; recording-rule names; dashboard layout |
@@ -141,7 +141,7 @@ helm upgrade iam-audit-log ./deploy/helm \
 
 `image.tag` (`deploy/helm/values.yaml`) falls back to the chart's own `appVersion` (`Chart.yaml`) when unset. Chart `version`/`appVersion` are bumped manually alongside the Git tag (see the maintainer process below); no workflow derives them from the tag today. **Each composition root has its own Secret** (implementation rule 5): the server's never contains `RECONCILER_DATABASE_URL`, and the reconciler's never contains `DATABASE_URL`. `test/unit/deploy_contract_test.go` enforces this.
 
-The chart deploys **one** `Deployment` (`iam-audit-log`: the HTTP API on both route prefixes, the 12-queue consumer fleet, the CAT-I2 plan poller, the export worker and the ops monitor) plus **4** `CronJob`s:
+The chart deploys **one** `Deployment` (`iam-audit-log`: the HTTP API on both route prefixes, the 14-queue consumer fleet, the CAT-I2 plan poller, the export worker and the ops monitor) plus **4** `CronJob`s:
 
 | CronJob | Schedule |
 |---|---|
@@ -194,7 +194,7 @@ When cutting a tagged release:
 
 7. **Notify dependants** with upgrade notes if the release is MINOR or MAJOR:
    - the direct-write callers (Realm Provisioner, Catalog / Admin Config, Group Mapping, Tender ACL, Org & Membership);
-   - the producers of the 12 audited topics;
+   - the producers of the 14 audited topics;
    - compliance callers of AL-7 and the UI team owning AL-1..AL-4;
    - whoever owns the Helm deployment.
 
@@ -227,7 +227,7 @@ None of those libraries is re-exported. A consumer of this *service* never needs
 | [README.md](./README.md) | Mental model, API overview, integration, local dev, CI/CD summary |
 | [CONTRIBUTING.md](./CONTRIBUTING.md#deployment) | Deployment pipeline as it exists today (`ci.yml` / `release.yml`) |
 | [docs/lld/iam-lld-audit-log-service.md](./docs/lld/iam-lld-audit-log-service.md) | The runtime contract in full: §5 API, §7 events and taxonomy, §12 configuration, §16 open-question register, §17 error taxonomy, §25 name inventory |
-| [docs/implementation/BUILD_PLAN.md](./docs/implementation/BUILD_PLAN.md) | Build decisions D-1..D-33 and the spec-gap register (gaps 1–46) |
+| [docs/implementation/BUILD_PLAN.md](./docs/implementation/BUILD_PLAN.md) | Build decisions D-1..D-34 and the spec-gap register (gaps 1–46) |
 | [docs/implementation/RELEASE_CHECKLIST.md](./docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites that must be met before the first deployment |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Layer model, flows, key invariants, threat model |
 | [deploy/observability/metric-registry.yaml](./deploy/observability/metric-registry.yaml) | The metric contract: tiers, label vocabulary, deprecations with replacement and sunset |

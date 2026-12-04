@@ -23,7 +23,9 @@
         "arn:aws:sqs:ap-south-1:ACCOUNT_ID:usage-audit-q",
         "arn:aws:sqs:ap-south-1:ACCOUNT_ID:entitlement-audit-q",
         "arn:aws:sqs:ap-south-1:ACCOUNT_ID:wf-workflow-audit-q",
-        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:wf-template-audit-q"
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:wf-template-audit-q",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:llm-generation-audit-q",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:llm-index-audit-q"
       ]
     },
     {

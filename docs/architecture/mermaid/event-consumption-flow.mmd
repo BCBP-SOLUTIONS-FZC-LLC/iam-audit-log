@@ -1,12 +1,12 @@
 flowchart LR
     subgraph producers["Producers (publish via their own platform-events outbox)"]
         P1["iam.auth / user / membership / tenant\n/ delegation / serviceaccount events"]
-        P2["tender.events · billing.events\nusage.events · wf.workflow / wf.template"]
+        P2["tender.events · billing.events\nusage.events · wf.workflow / wf.template\nllm-generation-events · llm-index-events"]
     end
     SNS[("SNS topics\n(raw message delivery)")]
     subgraph queues["SQS — owned by this service (§7.1)"]
-        Q["12 × *-audit-q\nredrive maxReceiveCount = 5"]
-        DLQ["12 × *-audit-q-dlq"]
+        Q["14 × *-audit-q\nredrive maxReceiveCount = 5"]
+        DLQ["14 × *-audit-q-dlq"]
     end
     subgraph server["cmd/server — platform-events consumer fleet"]
         C["events.NewSQSConsumer\n(config.LoadSQS: region, endpoint, batch,\nlong-poll, visibility, SQS_CONCURRENCY)"]
