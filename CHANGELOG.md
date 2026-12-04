@@ -4,6 +4,18 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+
+- **LLM audit queues (D-34, taxonomy 167):** two new SQS consumers — `llm-generation-audit-q` (topic `llm-generation-events`) and `llm-index-audit-q` (topic `llm-index-events`) — consuming events from the LLM Retrieval & Generation service (AI team 2026-12-01, HLD v1.60 §9.4). Eight new taxonomy entry types: `llm.generation.completed`, `llm.section.regenerated`, `llm.fact_conflict.resolved`, `llm.artefact.purged`, `llm.generation.failed`, `llm.generation.cancelled`, `llm.artefact.archived`, `llm.section.flagged`. AsyncAPI spec, Helm `serverEnv`, IRSA policy and `scripts/init-floci.sh` updated. The queue decision was originally numbered D-33 (a duplicate); renumbered to **D-34** to avoid collision with the existing `usage-audit-q` filter decision (also D-33). No schema, route, metric or mesh change.
+- **RFC 9457 Problem Details compliance documentation** (`docs/errors.md`): full error code catalog listing every `errorCode`, HTTP status, type URI and meaning. The wire format and middleware were already owned by `platform-gincommon`; this change documents the service's error contract and extracts all error code and type URI string literals into a single constants file (`internal/adapter/inbound/http/errorcodes.go`) so they are defined once and referenced everywhere. No client-visible behavior change.
+- **RFC 9457 router-level tests**: three new tests assert that unknown routes (404), wrong-method requests (405) and panicking handlers (500) all return `Content-Type: application/problem+json` with no internal detail in the body, exercising the `ObservabilityMiddlewares` global error boundary end-to-end.
+
+### Changed
+
+- **`platform-gincommon/v2` v2.8.0 → v2.9.0** (additive): `StartSpan`/`PushMetrics`/`SwaggerDefinitions` APIs added; `validationErrors` JSON field names are now deterministic regardless of build order. No call-site changes.
+- **`platform-pgcommon/v2` v2.1.0 → v2.2.0** (additive): `IsInsufficientPrivilege` and `IsRLSViolation` helpers added. No call-site changes.
+- **Postgres volume mount path** updated from `/var/lib/postgresql/data` to `/var/lib/postgresql` in `docker-compose.yml`, required by PostgreSQL 18+ Docker images.
+
 ## [0.7.0] - 2026-12-04
 
 > **Versioning:** MINOR. Security and production hardening, a toolchain and dependency refresh, and a coverage gate raise. Migration `000012_db_hardening` is additive (function `search_path`, grants, case-insensitive redaction). **Deploy actions:** (1) set `networkPolicy.egress.*` (or `allowUnrestricted`) per environment: the chart no longer renders in prod without them; (2) review `mesh.authorizationPolicy.provenanceReaderPrincipals` (AL-7 readers; Commercial and Billing excluded, D-31); (3) confirm the platform RDS major version supports PostgreSQL 19 (the service is only tested against 19 now); (4) the `preStop` sleep needs Kubernetes 1.30+; (5) apply the `usage-audit-q` FilterPolicy in Terraform (RELEASE_CHECKLIST item 12) if not already done. No route, queue or metric change.

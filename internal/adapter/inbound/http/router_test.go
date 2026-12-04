@@ -15,6 +15,7 @@ import (
 
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/pkg/requestctx"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2/pkg/gincommon"
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2/pkg/problem"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-pgcommon/v2/pkg/pgcommon"
 )
 
@@ -197,4 +198,50 @@ func TestDocsHiddenInProductionUnlessEnabled(t *testing.T) {
 	})
 	assert.Equal(t, http.StatusUnauthorized, do(t, r, http.MethodGet, "/asyncapi.yaml", nil).Code)
 	assert.Equal(t, http.StatusOK, do(t, r, http.MethodGet, "/asyncapi.yaml", map[string]string{"Authorization": "Bearer s3cret"}).Code)
+}
+
+// RFC 9457 §12: unknown routes must return 404 as application/problem+json.
+// ObservabilityMiddlewares converts gin's bodiless 404 to a problem body.
+func TestRouter_UnknownRoute_404ProblemDetails(t *testing.T) {
+	w := do(t, probeRouter(nil), http.MethodGet, "/api/v1/no-such-route", nil)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Equal(t, problem.ContentType, w.Header().Get("Content-Type"))
+	body := decode(t, w)
+	assert.Equal(t, float64(http.StatusNotFound), body["status"])
+}
+
+// RFC 9457 §12: a known path with the wrong method must return 405 as
+// application/problem+json. HandleMethodNotAllowed=true sends gin's bodiless
+// 405 through ObservabilityMiddlewares, which converts it.
+func TestRouter_MethodNotAllowed_405ProblemDetails(t *testing.T) {
+	r := NewRouter(RouterConfig{
+		GinConfig: gincommon.Config{Domain: "iam", Environment: "test", ServiceName: "iam-audit-log", BuildVersion: "test"},
+		Query:     &QueryHandler{},
+	})
+	// GET /api/v1/audit/events is registered; POST must be 405.
+	w := do(t, r, http.MethodPost, "/api/v1/audit/events", nil)
+	assert.Equal(t, http.StatusMethodNotAllowed, w.Code)
+	assert.Equal(t, problem.ContentType, w.Header().Get("Content-Type"))
+	body := decode(t, w)
+	assert.Equal(t, float64(http.StatusMethodNotAllowed), body["status"])
+}
+
+// RFC 9457 §12: a panicking handler must yield 500 application/problem+json
+// with no internal detail in the body (panic message must not reach the client).
+func TestRouter_PanicInHandler_500ProblemDetailsNoInternalDetail(t *testing.T) {
+	r := NewRouter(RouterConfig{
+		GinConfig: gincommon.Config{Domain: "iam", Environment: "test", ServiceName: "iam-audit-log", BuildVersion: "test"},
+		Docs:      DocsConfig{Environment: "test"},
+		Audit: func(g *gin.RouterGroup) {
+			g.GET("/bomb", func(c *gin.Context) { panic("secret internal message") })
+		},
+	})
+	w := do(t, r, http.MethodGet, "/api/v1/audit/bomb", map[string]string{
+		"x-user-id": userA, "x-tenant-id": tenantA, "x-tenant-roles": "tenant_admin",
+	})
+	require.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, problem.ContentType, w.Header().Get("Content-Type"))
+	assert.NotContains(t, w.Body.String(), "secret internal message", "panic detail must not reach the client")
+	body := decode(t, w)
+	assert.Equal(t, float64(http.StatusInternalServerError), body["status"])
 }

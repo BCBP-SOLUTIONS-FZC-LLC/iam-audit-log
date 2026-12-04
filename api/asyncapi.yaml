@@ -89,6 +89,14 @@ servers:
     host: sqs.ap-south-1.amazonaws.com
     protocol: sqs
     description: wf-template-audit-q (subscribed to wf.template.events)
+  llmGenerationAuditQueue:
+    host: sqs.ap-south-1.amazonaws.com
+    protocol: sqs
+    description: llm-generation-audit-q (subscribed to llm-generation-events; producer — LLM Retrieval & Generation service; D-34)
+  llmIndexAuditQueue:
+    host: sqs.ap-south-1.amazonaws.com
+    protocol: sqs
+    description: llm-index-audit-q (subscribed to llm-index-events; producer — LLM Retrieval & Generation service; D-34)
 channels:
   authAudit:
     address: auth-audit-q
@@ -382,6 +390,12 @@ channels:
         $ref: '#/components/messages/tenderAuditTenderKeyInformationReExtracted'
       tenderAuditTenderDeadlineApproaching:
         $ref: '#/components/messages/tenderAuditTenderDeadlineApproaching'
+      tenderAuditTenderTenantKeyDestroyed:
+        $ref: '#/components/messages/tenderAuditTenderTenantKeyDestroyed'
+      tenderAuditTenderTenantExportDownloaded:
+        $ref: '#/components/messages/tenderAuditTenderTenantExportDownloaded'
+      tenderAuditTenderErasureApplied:
+        $ref: '#/components/messages/tenderAuditTenderErasureApplied'
   billingAudit:
     address: billing-audit-q
     title: billing.events → billing-audit-q
@@ -509,6 +523,52 @@ channels:
         $ref: '#/components/messages/wfTemplateAuditTemplatePublished'
       wfTemplateAuditWorkflowTemplatePublished:
         $ref: '#/components/messages/wfTemplateAuditWorkflowTemplatePublished'
+  llmGenerationAudit:
+    address: llm-generation-audit-q
+    title: llm-generation-events → llm-generation-audit-q
+    description: Catch-all audit subscription to llm-generation-events (producer — LLM Retrieval & Generation service; D-34, LLD rev 0.46).
+    servers:
+    - $ref: '#/servers/llmGenerationAuditQueue'
+    bindings:
+      sqs:
+        queue:
+          name: llm-generation-audit-q
+          fifoQueue: false
+        deadLetterQueue:
+          name: llm-generation-audit-q-dlq
+          maxReceiveCount: 5
+    messages:
+      llmGenerationAuditGenerationCompleted:
+        $ref: '#/components/messages/llmGenerationAuditGenerationCompleted'
+      llmGenerationAuditSectionRegenerated:
+        $ref: '#/components/messages/llmGenerationAuditSectionRegenerated'
+      llmGenerationAuditFactConflictResolved:
+        $ref: '#/components/messages/llmGenerationAuditFactConflictResolved'
+      llmGenerationAuditArtefactPurged:
+        $ref: '#/components/messages/llmGenerationAuditArtefactPurged'
+      llmGenerationAuditGenerationFailed:
+        $ref: '#/components/messages/llmGenerationAuditGenerationFailed'
+      llmGenerationAuditGenerationCancelled:
+        $ref: '#/components/messages/llmGenerationAuditGenerationCancelled'
+  llmIndexAudit:
+    address: llm-index-audit-q
+    title: llm-index-events → llm-index-audit-q
+    description: Catch-all audit subscription to llm-index-events (producer — LLM Retrieval & Generation service; D-34, LLD rev 0.46).
+    servers:
+    - $ref: '#/servers/llmIndexAuditQueue'
+    bindings:
+      sqs:
+        queue:
+          name: llm-index-audit-q
+          fifoQueue: false
+        deadLetterQueue:
+          name: llm-index-audit-q-dlq
+          maxReceiveCount: 5
+    messages:
+      llmIndexAuditArtefactArchived:
+        $ref: '#/components/messages/llmIndexAuditArtefactArchived'
+      llmIndexAuditSectionFlagged:
+        $ref: '#/components/messages/llmIndexAuditSectionFlagged'
 operations:
   receiveAuthAudit:
     action: receive
@@ -644,6 +704,9 @@ operations:
     - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderKeyInformationExtracted'
     - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderKeyInformationReExtracted'
     - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderDeadlineApproaching'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderTenantKeyDestroyed'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderTenantExportDownloaded'
+    - $ref: '#/channels/tenderAudit/messages/tenderAuditTenderErasureApplied'
   receiveBillingAudit:
     action: receive
     channel:
@@ -698,6 +761,26 @@ operations:
     messages:
     - $ref: '#/channels/wfTemplateAudit/messages/wfTemplateAuditTemplatePublished'
     - $ref: '#/channels/wfTemplateAudit/messages/wfTemplateAuditWorkflowTemplatePublished'
+  receiveLlmGenerationAudit:
+    action: receive
+    channel:
+      $ref: '#/channels/llmGenerationAudit'
+    summary: Persist every llm-generation-events event as one immutable audit_events row (D-34).
+    messages:
+    - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditGenerationCompleted'
+    - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditSectionRegenerated'
+    - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditFactConflictResolved'
+    - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditArtefactPurged'
+    - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditGenerationFailed'
+    - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditGenerationCancelled'
+  receiveLlmIndexAudit:
+    action: receive
+    channel:
+      $ref: '#/channels/llmIndexAudit'
+    summary: Persist every llm-index-events event as one immutable audit_events row (D-34).
+    messages:
+    - $ref: '#/channels/llmIndexAudit/messages/llmIndexAuditArtefactArchived'
+    - $ref: '#/channels/llmIndexAudit/messages/llmIndexAuditSectionFlagged'
 components:
   tags:
     consumed:
@@ -2019,6 +2102,48 @@ components:
       x-audit-topic: tender.events
       x-audit-entry-type: tender.deadline.approaching
       x-audit-retention-tier: access_90d
+    tenderAuditTenderTenantKeyDestroyed:
+      x-lifecycle:
+        status: active
+      name: TenderTenantKeyDestroyed
+      title: TenderTenantKeyDestroyed
+      summary: TenderTenantKeyDestroyed on tender.events → entry_type tender.tenant_key.destroyed (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderTenantKeyDestroyedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.tenant_key.destroyed
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderTenantExportDownloaded:
+      x-lifecycle:
+        status: active
+      name: TenderTenantExportDownloaded
+      title: TenderTenantExportDownloaded
+      summary: TenderTenantExportDownloaded on tender.events → entry_type tender.tenant_export.downloaded (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderTenantExportDownloadedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.tenant_export.downloaded
+      x-audit-retention-tier: compliance_7y
+    tenderAuditTenderErasureApplied:
+      x-lifecycle:
+        status: active
+      name: TenderErasureApplied
+      title: TenderErasureApplied
+      summary: TenderErasureApplied on tender.events → entry_type tender.erasure.applied (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TenderAuditTenderErasureAppliedPayload'
+      x-audit-topic: tender.events
+      x-audit-entry-type: tender.erasure.applied
+      x-audit-retention-tier: compliance_7y
     billingAuditTenantPlanChanged:
       x-lifecycle:
         status: active
@@ -2366,6 +2491,118 @@ components:
       x-audit-entry-type: workflow.template.published
       x-audit-retention-tier: security_3y
       x-wire-alias: decision D-7 (Workflow Engine wire spelling)
+    llmGenerationAuditGenerationCompleted:
+      x-lifecycle:
+        status: active
+      name: GenerationCompleted
+      title: GenerationCompleted
+      summary: GenerationCompleted on llm-generation-events → entry_type llm.generation.completed (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmGenerationAuditGenerationCompletedPayload'
+      x-audit-topic: llm-generation-events
+      x-audit-entry-type: llm.generation.completed
+      x-audit-retention-tier: compliance_7y
+    llmGenerationAuditSectionRegenerated:
+      x-lifecycle:
+        status: active
+      name: SectionRegenerated
+      title: SectionRegenerated
+      summary: SectionRegenerated on llm-generation-events → entry_type llm.section.regenerated (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmGenerationAuditSectionRegeneratedPayload'
+      x-audit-topic: llm-generation-events
+      x-audit-entry-type: llm.section.regenerated
+      x-audit-retention-tier: compliance_7y
+    llmGenerationAuditFactConflictResolved:
+      x-lifecycle:
+        status: active
+      name: FactConflictResolved
+      title: FactConflictResolved
+      summary: FactConflictResolved on llm-generation-events → entry_type llm.fact_conflict.resolved (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmGenerationAuditFactConflictResolvedPayload'
+      x-audit-topic: llm-generation-events
+      x-audit-entry-type: llm.fact_conflict.resolved
+      x-audit-retention-tier: compliance_7y
+    llmGenerationAuditArtefactPurged:
+      x-lifecycle:
+        status: active
+      name: ArtefactPurged
+      title: ArtefactPurged
+      summary: ArtefactPurged on llm-generation-events → entry_type llm.artefact.purged (compliance_7y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmGenerationAuditArtefactPurgedPayload'
+      x-audit-topic: llm-generation-events
+      x-audit-entry-type: llm.artefact.purged
+      x-audit-retention-tier: compliance_7y
+    llmGenerationAuditGenerationFailed:
+      x-lifecycle:
+        status: active
+      name: GenerationFailed
+      title: GenerationFailed
+      summary: GenerationFailed on llm-generation-events → entry_type llm.generation.failed (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmGenerationAuditGenerationFailedPayload'
+      x-audit-topic: llm-generation-events
+      x-audit-entry-type: llm.generation.failed
+      x-audit-retention-tier: access_90d
+    llmGenerationAuditGenerationCancelled:
+      x-lifecycle:
+        status: active
+      name: GenerationCancelled
+      title: GenerationCancelled
+      summary: GenerationCancelled on llm-generation-events → entry_type llm.generation.cancelled (access_90d).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmGenerationAuditGenerationCancelledPayload'
+      x-audit-topic: llm-generation-events
+      x-audit-entry-type: llm.generation.cancelled
+      x-audit-retention-tier: access_90d
+    llmIndexAuditArtefactArchived:
+      x-lifecycle:
+        status: active
+      name: ArtefactArchived
+      title: ArtefactArchived
+      summary: ArtefactArchived on llm-index-events → entry_type llm.artefact.archived (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmIndexAuditArtefactArchivedPayload'
+      x-audit-topic: llm-index-events
+      x-audit-entry-type: llm.artefact.archived
+      x-audit-retention-tier: security_3y
+    llmIndexAuditSectionFlagged:
+      x-lifecycle:
+        status: active
+      name: SectionFlagged
+      title: SectionFlagged
+      summary: SectionFlagged on llm-index-events → entry_type llm.section.flagged (security_3y).
+      tags:
+      - $ref: '#/components/tags/consumed'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LlmIndexAuditSectionFlaggedPayload'
+      x-audit-topic: llm-index-events
+      x-audit-entry-type: llm.section.flagged
+      x-audit-retention-tier: security_3y
   schemas:
     # One open schema per consumed message (D-24), so schema-gov extract writes
     # internal/eventschema/<stem>.json and validate's Pass 7 finds it. The payload is
@@ -2651,6 +2888,15 @@ components:
     TenderAuditTenderDeadlineApproachingPayload:
       type: object
       additionalProperties: true
+    TenderAuditTenderTenantKeyDestroyedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderTenantExportDownloadedPayload:
+      type: object
+      additionalProperties: true
+    TenderAuditTenderErasureAppliedPayload:
+      type: object
+      additionalProperties: true
     BillingAuditTenantPlanChangedPayload:
       type: object
       additionalProperties: true
@@ -2721,5 +2967,29 @@ components:
       type: object
       additionalProperties: true
     WfTemplateAuditWorkflowTemplatePublishedPayload:
+      type: object
+      additionalProperties: true
+    LlmGenerationAuditGenerationCompletedPayload:
+      type: object
+      additionalProperties: true
+    LlmGenerationAuditSectionRegeneratedPayload:
+      type: object
+      additionalProperties: true
+    LlmGenerationAuditFactConflictResolvedPayload:
+      type: object
+      additionalProperties: true
+    LlmGenerationAuditArtefactPurgedPayload:
+      type: object
+      additionalProperties: true
+    LlmGenerationAuditGenerationFailedPayload:
+      type: object
+      additionalProperties: true
+    LlmGenerationAuditGenerationCancelledPayload:
+      type: object
+      additionalProperties: true
+    LlmIndexAuditArtefactArchivedPayload:
+      type: object
+      additionalProperties: true
+    LlmIndexAuditSectionFlaggedPayload:
       type: object
       additionalProperties: true

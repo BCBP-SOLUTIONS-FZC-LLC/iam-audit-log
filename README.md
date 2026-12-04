@@ -1,10 +1,10 @@
 # iam-audit-log
 
-The Audit Log Service is the **compliance system of record** for the Tender Management SaaS platform. It keeps one append-only, tenant-scoped store that answers *"who did what, to what, when, and from where"* for every IAM and domain service. It is a **pure sink**: it consumes every audit-bearing SNS topic through 12 SQS queues and accepts a small set of non-bus "direct audit writes" over the mesh. It publishes nothing and has no outbox (AL-INV-10). Tenant admins read their trail through a plan-window-clamped query and export API. Compliance callers read it through a mesh-only provenance endpoint.
+The Audit Log Service is the **compliance system of record** for the Tender Management SaaS platform. It keeps one append-only, tenant-scoped store that answers *"who did what, to what, when, and from where"* for every IAM and domain service. It is a **pure sink**: it consumes every audit-bearing SNS topic through 14 SQS queues and accepts a small set of non-bus "direct audit writes" over the mesh. It publishes nothing and has no outbox (AL-INV-10). Tenant admins read their trail through a plan-window-clamped query and export API. Compliance callers read it through a mesh-only provenance endpoint.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`
 **Module:** Go 1.27.4 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
-**Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.45** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, the platform-audit open items D-25..D-28, the Tender, Entitlements and Usage & Metering taxonomy and admissions, and the `usage-audit-q` filter, D-32/D-33). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-33) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
+**Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.46** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, the platform-audit open items D-25..D-28, the Tender, Entitlements, Usage & Metering and LLM audit queue taxonomy and admissions, and the `usage-audit-q` filter, D-33/D-34). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-34) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
 
 **Status:** **v0.7.0** released 2026-12-04 (MINOR: security and production hardening, Go 1.27.4 and latest dependencies, PostgreSQL 19 for dev/tests, merged coverage 98.1% with a 98% gate). `v0.6.0` (2026-12-03) added the Entitlements and Usage & Metering audit types (MINOR: Entitlements and Usage & Metering audit types, `usage-audit-q` filter D-33, `tenant_entitlements_changed` wire mapping, taxonomy 156). `v0.5.0` (2026-11-29) added 47 `tender.events` entry types (Tender TND-Q7, taxonomy 152). `v0.4.0` (2026-11-29) added `billing.trial_addon_cap.changed` (Billing B-O18, taxonomy 105). `v0.3.0` (2026-11-28) added Billing operator types `billing.invoice.suspension_disposition` and `billing.provider.certification_reviewed`, `billing.token_addon.refunded` (taxonomy 104) and attributed automated Commercial bus events to `{service_account, …00c1}` (D-30); `v0.2.0` (2026-11-18) added `config.plan.trial_profile.updated` and the Catalog CAT-I2 port fix; `v0.1.1` (2026-11-16) was the first published release; `v0.1.0` is a tag with no published release. Signed image and chart; not yet deployed: the release deploy gate is opt-in, D-29. Shared libraries: platform-gincommon/v2 v2.7.0, platform-events/v2 v2.3.0, platform-pgcommon/v2 v2.0.2; merged test coverage **98.1%** (gate 98%); deployment prerequisites outside this repo (Terraform roles, Istio, the KMS key ARN, the Object Lock bucket) are tracked in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
 ---
@@ -24,7 +24,7 @@ The Audit Log Service is the **compliance system of record** for the Tender Mana
 
 The trail has two ingest paths that produce **the same row shape** (AL-INV-2):
 
-- **Bus** (`ingest_mode='bus'`): the 12-queue consumer fleet.
+- **Bus** (`ingest_mode='bus'`): the 14-queue consumer fleet.
 - **Direct-write** (`ingest_mode='direct_write'`): AL-5/AL-6, for the 47 taxonomy types that have no bus event (AL-D1, D-6).
 
 Neither path can mutate or delete a row. The only ways data leaves the hot store are:
@@ -151,7 +151,7 @@ Ports and adapters: dependencies point inward, and outer layers are never import
 ```
 iam-audit-log/
 ├── cmd/
-│   ├── server/                        # Composition root: pgcommon pool (audit_app) + migrations, 12-queue consumer fleet,
+│   ├── server/                        # Composition root: pgcommon pool (audit_app) + migrations, 14-queue consumer fleet,
 │   │                                  #   CAT-I2 plan poller, export worker, OpsMonitor gauges (D-21), API :8080 + /metrics :9090;
 │   │                                  #   background loops run under supervise.go (panic → logged restart)
 │   └── reconciler/                    # One binary, --job=<name>; jobs/ holds reconcile, redaction-retry, redaction-sweep,
@@ -176,10 +176,10 @@ iam-audit-log/
 │           ├── metrics/               # Three-tier Prometheus collectors + registry.go ledger
 │           └── telemetry/             # Thin wrappers over gincommon tracing / /metrics (gap 43)
 ├── pkg/requestctx/                    # Typed RequestContext{UserID, TenantID, Roles, ClientIP, UserAgent}
-├── api/asyncapi.yaml                  # 12 consumed channels, receive-only
+├── api/asyncapi.yaml                  # 14 consumed channels, receive-only
 ├── docs/
 │   ├── lld/                           # The spec: §17 error taxonomy, §16 open questions, §22 decisions
-│   ├── implementation/                # BUILD_PLAN.md (phases, D-1..D-33, gaps), RELEASE_CHECKLIST.md
+│   ├── implementation/                # BUILD_PLAN.md (phases, D-1..D-34, gaps), RELEASE_CHECKLIST.md
 │   ├── architecture/                  # Mermaid diagrams
 │   ├── swagger/                       # Generated REST contract (make swag)
 │   ├── observability/                 # Observability standard here, generated metric inventory, migration, per-alert runbooks
@@ -219,7 +219,7 @@ iam-audit-log/
 | **Primary store** | PostgreSQL 19, database `audit` (PgBouncer transaction pooling in production) | `audit_events` is partitioned monthly on `occurred_at`, with a DEFAULT partition as a safety net. `FORCE ROW LEVEL SECURITY` and GUC `app.tenant_id`. Three roles: `audit_app` (server, INSERT+SELECT on `audit_events`, RLS-bound), `audit_reconciler` (BYPASSRLS, jobs only) and `audit_migrator` (DDL). |
 | **Cache** | None | No cache means no invalidation cost. Every read hits Postgres or S3, which is the right posture for a compliance store (LLD §6, §21). |
 | **Events (outbound)** | **None** | No SNS publisher, no outbox (AL-INV-10). The server warns and ignores `SNS_TOPIC_ARN`/`OUTBOX_DATABASE_URL` if they are set. |
-| **Events (inbound)** | AWS SQS, 12 queues | `<topic>-audit-q`, each with a `-dlq` and `maxReceiveCount=5`. Each is subscribed catch-all (no filter policy, AL-EVT-2), except `usage-audit-q`, filtered to the three quota types (D-33), with `RawMessageDelivery=true`. Consumed through `platform-events`. Dedup is on `Envelope.ID` in the same transaction as the insert. |
+| **Events (inbound)** | AWS SQS, 14 queues | `<topic>-audit-q`, each with a `-dlq` and `maxReceiveCount=5`. Each is subscribed catch-all (no filter policy, AL-EVT-2), except `usage-audit-q`, filtered to the three quota types (D-33), with `RawMessageDelivery=true`. Consumed through `platform-events`. Dedup is on `Envelope.ID` in the same transaction as the insert. |
 | **Schema registry** | AWS Glue, 6 IAM registries (read-only) | The codec is invoked only when the envelope's `dataschema` is set. A plain-JSON envelope skips it (AL-D12). This service registers no schemas. |
 | **Archive / exports** | AWS S3 `iam-audit-archive`, SSE-KMS `alias/iam-audit-archive`, Object Lock `COMPLIANCE` | Per-tenant, per-tier parts (`ARCHIVE_PART_MAX_ROWS`) go into a sealed manifest (D-12/D-20). Exports are written to the same bucket and read back through presigned URLs. |
 
@@ -227,8 +227,8 @@ iam-audit-log/
 
 | Library | Version | Purpose | Confinement rule (CI) |
 |---|---|---|---|
-| `platform-gincommon/v2` | v2.8.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
-| `platform-pgcommon/v2` | v2.1.0 | pgx/v5 pools, `ConfigFromEnv`, GUC injection, transactions, error classification, migrations | **Every DB connection, config value and operation goes through pgcommon only** (gap 44, `arch-lint.sh`) |
+| `platform-gincommon/v2` | v2.9.0 | HTTP middleware, Zap logger, tracing API (`InitTracingWithConfig`, `NewSpanTracer`, `SpanTraceID`), the Prometheus registry, `MetricsHandler`, registry-built `NewShared*Vec` and validating Tier-3 constructors | **All logs, metrics and traces go through gincommon only**. Nothing imports OpenTelemetry or promhttp (gap 43, `check-observability-confinement.sh`). |
+| `platform-pgcommon/v2` | v2.2.0 | pgx/v5 pools, `ConfigFromEnv`, GUC injection, transactions, error classification, migrations | **Every DB connection, config value and operation goes through pgcommon only** (gap 44, `arch-lint.sh`) |
 | `platform-events/v2` | v2.4.0 | SQS consumer, envelope, `config.LoadSQS`, dedup | **Events, SQS config and dedup go through platform-events only**, with no publisher or outbox APIs (gap 45, `check-forbidden-events-bypass.sh`, `check-outbox-access.sh`) |
 
 ---
@@ -256,6 +256,7 @@ Every producer below publishes to its own topic as usual. This service owns the 
 | Usage & Metering | `usage.events` | `usage-audit-q` (only the three quota types; `UsagePeriodClosed` is filtered out, D-33) |
 | Workflow Engine | `wf.workflow.events`, `wf.template.events` | `wf-workflow-audit-q`, `wf-template-audit-q` |
 | Commercial Entitlements | `entitlement.events` | `entitlement-audit-q` |
+| LLM Retrieval & Generation | `llm-generation-events`, `llm-index-events` | `llm-generation-audit-q`, `llm-index-audit-q` |
 
 **Contract for producers:**
 
@@ -484,8 +485,8 @@ make docker-up
 
 `scripts/init-floci.sh` runs automatically as floci's ready hook. It provisions:
 
-- 12 SNS topics
-- 12 `*-audit-q` queues, each with a `-dlq` and `maxReceiveCount=5`, subscribed catch-all (except `usage-audit-q`, D-33) with `RawMessageDelivery=true`
+- 14 SNS topics
+- 14 `*-audit-q` queues, each with a `-dlq` and `maxReceiveCount=5`, subscribed catch-all (except `usage-audit-q`, D-33) with `RawMessageDelivery=true`
 - the `iam-audit-archive` S3 bucket with Object Lock enabled
 - 6 Glue registries (`iam-auth-events` … `iam-serviceaccount-events`), created last
 
@@ -714,7 +715,7 @@ The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files
 
 | Binary | Path in image | Purpose |
 |---|---|---|
-| `iam-audit-log-server` | `/iam-audit-log-server` | `cmd/server`, the image's `ENTRYPOINT`. Serves AL-1..AL-7 and runs the 12-queue consumer fleet, the CAT-I2 poller, the export worker and `OpsMonitor`. Self-migrates at startup. |
+| `iam-audit-log-server` | `/iam-audit-log-server` | `cmd/server`, the image's `ENTRYPOINT`. Serves AL-1..AL-7 and runs the 14-queue consumer fleet, the CAT-I2 poller, the export worker and `OpsMonitor`. Self-migrates at startup. |
 | `iam-audit-log-reconciler` | `/iam-audit-log-reconciler` | `cmd/reconciler`, dispatched with `--job=<name>` by the 4 CronJobs. No listener. |
 
 The `Dockerfile` has two stages:
@@ -749,7 +750,7 @@ Secrets are split per root: `DATABASE_URL` and `MIGRATION_DATABASE_URL` for the 
 
 **Expand/contract rule.** Rolling updates run old and new pods side by side, so a migration must work for the previous release's code: add (nullable column, new table, new function) in one release, switch the code, and remove in a later release (contract). Never rename or drop a column, table or function the previous release still uses, and put grants in guarded `DO $$ … $$` blocks. Migrations run in `cmd/server` at pod start, before the listener (`runMigrations` in `cmd/server/main.go`, `pgmigrate.Runner.Up`): the runner holds a session advisory lock, so replicas starting together serialise. A replica that cannot get the lock (or a DDL table lock) within `lock_timeout` (pgcommon default 30 s) fails, exits 1 and restarts, and a failed migration also exits 1 before serving, so the rolling update stalls with the old pods still up. The `startupProbe` allows 300 s. Keep each migration well under the lock timeout (no long table rewrites on `audit_events`); a larger change needs its own maintenance window or a batched backfill in a reconciler job.
 
-**Connection sizing.** Each server replica holds up to `PG_MAX_CONNS` (20) app connections, shared by the 12 queue consumers (`SQS_CONCURRENCY` handlers each, default 4, so up to 48 concurrent handlers) and the HTTP API. With `SQS_CONCURRENCY` × 12 above `PG_MAX_CONNS`, handlers queue for a connection (visible as rising handler latency and pool wait in the pgcommon pool metrics); that is safe but slows ingest, so raise `PG_MAX_CONNS` before `SQS_CONCURRENCY`. PgBouncer limits apply across the fleet: `replicas × PG_MAX_CONNS` (`replicaCount` 3, or `autoscaling.maxReplicas` 6 when the HPA is on, so 60 to 120) plus reconciler jobs (`PG_MAX_CONNS` 4 each) must fit the PgBouncer per-database `pool_size` / `max_db_connections` for `audit` and Postgres `max_connections`. Migrations use a separate direct connection and are outside PgBouncer. Restore and DR steps are in RB-11 of [`docs/runbook.md`](docs/runbook.md).
+**Connection sizing.** Each server replica holds up to `PG_MAX_CONNS` (20) app connections, shared by the 14 queue consumers (`SQS_CONCURRENCY` handlers each, default 4, so up to 56 concurrent handlers) and the HTTP API. With `SQS_CONCURRENCY` × 14 above `PG_MAX_CONNS`, handlers queue for a connection (visible as rising handler latency and pool wait in the pgcommon pool metrics); that is safe but slows ingest, so raise `PG_MAX_CONNS` before `SQS_CONCURRENCY`. PgBouncer limits apply across the fleet: `replicas × PG_MAX_CONNS` (`replicaCount` 3, or `autoscaling.maxReplicas` 6 when the HPA is on, so 60 to 120) plus reconciler jobs (`PG_MAX_CONNS` 4 each) must fit the PgBouncer per-database `pool_size` / `max_db_connections` for `audit` and Postgres `max_connections`. Migrations use a separate direct connection and are outside PgBouncer. Restore and DR steps are in RB-11 of [`docs/runbook.md`](docs/runbook.md).
 
 Prerequisites outside this repo (Terraform, the Object Lock bucket, KMS, IRSA, the queues) are listed in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
 
@@ -829,7 +830,7 @@ DATABASE_URL=postgres://audit_app:...@pgbouncer:6432/audit?sslmode=require
 MIGRATION_DATABASE_URL=postgres://audit_migrator:...@audit-db:5432/audit?sslmode=require
 RECONCILER_DATABASE_URL=postgres://audit_reconciler:...@pgbouncer:6432/audit?sslmode=require   # cmd/reconciler only
 
-# Inbound queues (all 12 required outside dev)
+# Inbound queues (all 14 required outside dev)
 AUTH_AUDIT_QUEUE_URL=https://sqs.ap-south-1.amazonaws.com/<acct>/auth-audit-q
 # … USER_ / MEMBERSHIP_ / TENANT_ / DELEGATION_ / SERVICEACCOUNT_ / TENDER_ / BILLING_ / USAGE_ /
 #   ENTITLEMENT_ / WF_WORKFLOW_ / WF_TEMPLATE_AUDIT_QUEUE_URL
@@ -878,7 +879,7 @@ Hot-path writes (AL-5/AL-6 and bus ingest) depend on **Postgres only**.
 
 ### 3. Async event dependencies
 
-**Events this service consumes:** all 12 queues in [Integrating §2](#2-bus-producers-publish-to-your-own-topic-and-nothing-else-is-needed). Each is catch-all, so every type on the topic is recorded, except `usage-audit-q`, which takes only the three quota types (D-33). Two event families also drive side effects beyond the audit row:
+**Events this service consumes:** all 14 queues in [Integrating §2](#2-bus-producers-publish-to-your-own-topic-and-nothing-else-is-needed). Each is catch-all, so every type on the topic is recorded, except `usage-audit-q`, which takes only the three quota types (D-33). Two event families also drive side effects beyond the audit row:
 
 | Event | Queue | Side effect |
 |---|---|---|
@@ -892,7 +893,7 @@ Hot-path writes (AL-5/AL-6 and bus ingest) depend on **Postgres only**.
 | System | Role |
 |---|---|
 | **PostgreSQL** (`audit` DB) | The trail, the ledger, the archive state, export jobs and redaction tasks. RLS, monthly partitions, three roles. |
-| **AWS SQS** | 12 `*-audit-q` queues, each with a `-dlq` (`maxReceiveCount=5`) |
+| **AWS SQS** | 14 `*-audit-q` queues, each with a `-dlq` (`maxReceiveCount=5`) |
 | **AWS SNS** | Producer-owned topics. This service only holds the audit subscriptions (catch-all, except `usage-audit-q`, filtered to the quota types, D-33). |
 | **AWS S3 + KMS** | `iam-audit-archive`: Object Lock COMPLIANCE archive and export objects, SSE-KMS `alias/iam-audit-archive` |
 | **AWS Glue Schema Registry** | 6 IAM registries, read-only, used only for envelopes that carry `dataschema` |
@@ -930,9 +931,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, extending the taxo
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Detailed architecture narrative |
 | [`docs/architecture/`](docs/architecture/README.md) | Mermaid diagrams |
 | [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | The LLD: §5 API, §7 events, §11 observability, §17 error taxonomy, §22 decisions |
-| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-33, gaps |
+| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → test map, D-1..D-34, gaps |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo |
 | [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-11 |
+| [`docs/errors.md`](docs/errors.md) | RFC 9457 error code catalog: every errorCode, HTTP status, type URI and meaning |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented here, metric inventory, migration, per-alert runbooks |
 | [`deploy/observability/README.md`](deploy/observability/README.md) | Metric inventory, rule files, dashboard |
 | [`CHANGELOG.md`](CHANGELOG.md) / [`VERSIONING.md`](VERSIONING.md) | Release history / versioning policy |

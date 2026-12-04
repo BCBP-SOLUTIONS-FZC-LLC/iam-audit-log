@@ -37,8 +37,10 @@ None (AL-D5). The only in-process state is the CAT-I2 plan map, a stale-if-error
   | `billing-audit-q` | `billing.events` |
   | `usage-audit-q` (filtered to the quota types, D-33) | `usage.events` |
   | `entitlement-audit-q` | `entitlement.events` |
-  | `wf-workflow-audit-q` | `wf.workflow.events` |
-  | `wf-template-audit-q` | `wf.template.events` |
+  | `wf-workflow-audit-q`     | `wf.workflow.events`    |
+  | `wf-template-audit-q`    | `wf.template.events`    |
+  | `llm-generation-audit-q` | `llm-generation-events` |
+  | `llm-index-audit-q`      | `llm-index-events`      |
 
 - **Consumer:** the platform-events `NewSQSConsumer`, configured by `config.LoadSQS`. The Glue codec validates against the producer's registered schema version (AL-D12). Decode failure → redelivery → DLQ.
 - **Taxonomy:** `internal/core/domain/taxonomy.go`. An unknown type is persisted as `<domain>.unknown` with `security_3y` (AL-EVT-4). Direct-write types may name allowed producers: `legal.terms.accepted` (`TermsAccepted`, `compliance_7y`, LLD rev 0.31) is accepted only from `iam-realm-provisioner`. The workflow wire aliases are D-7; actor/target derivation is D-8 (Commercial `…00c1` actors: D-30); oversized payloads get a truncation marker (D-9).

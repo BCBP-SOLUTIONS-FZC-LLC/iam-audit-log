@@ -1,6 +1,6 @@
 flowchart LR
     subgraph producers["Producers"]
-        SNS["SNS topics\n(iam.*, tender, billing, usage, wf.*)"]
+        SNS["SNS topics\n(iam.*, tender, billing, usage, wf.*, llm.*)"]
         DW["Direct-write callers\n(Catalog, RP, O&M, Group Mapping, Tender ACL,\nEntitlements, Billing)"]
         GW["Gateway\n(tenant admins)"]
     end
@@ -8,7 +8,7 @@ flowchart LR
     subgraph k8s["Kubernetes namespace iam"]
         subgraph server["cmd/server — 3 replicas, audit_app"]
             API["Gin API\nAL-1..AL-7"]
-            FLEET["platform-events consumer fleet\n12 queues"]
+            FLEET["platform-events consumer fleet\n14 queues"]
             POLL["PlanPoller (CAT-I2)"]
             EXP["Export worker"]
             OPS["OpsMonitor (D-21)"]
