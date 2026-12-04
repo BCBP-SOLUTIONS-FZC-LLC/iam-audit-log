@@ -25,7 +25,7 @@ import (
 
 // The Enterprise Platform Observability Standard's CI validation (gap 46):
 // every collector cmd/server/cmd/reconciler register is checked in-process
-// against deploy/monitoring/metric-registry.yaml (the inventory) and
+// against deploy/observability/metric-registry.yaml (the inventory) and
 // metric-lint.yaml (which checks run), and the shared tiers against
 // metrics.PlatformRegistry / DomainRegistry (the ratification ledger).
 
@@ -171,7 +171,7 @@ func ownFamilies(t *testing.T) map[string]*dto.MetricFamily {
 func loadMetricRegistry(t *testing.T) metricRegistryFile {
 	t.Helper()
 	var r metricRegistryFile
-	repoYAML(t, "deploy/monitoring/metric-registry.yaml", &r)
+	repoYAML(t, "deploy/observability/metric-registry.yaml", &r)
 	if len(r.Metrics) == 0 {
 		t.Fatal("metric-registry.yaml lists no metrics")
 	}
@@ -181,7 +181,7 @@ func loadMetricRegistry(t *testing.T) metricRegistryFile {
 func loadMetricLint(t *testing.T) metricLintFile {
 	t.Helper()
 	var l metricLintFile
-	repoYAML(t, "deploy/monitoring/metric-lint.yaml", &l)
+	repoYAML(t, "deploy/observability/metric-lint.yaml", &l)
 	if len(l.Checks) == 0 {
 		t.Fatal("metric-lint.yaml declares no checks")
 	}

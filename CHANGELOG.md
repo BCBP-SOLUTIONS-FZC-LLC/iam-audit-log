@@ -4,6 +4,42 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+> **Versioning:** MINOR. Security and production hardening, a toolchain and dependency refresh, and a coverage gate raise. Migration `000012_db_hardening` is additive (function `search_path`, grants, case-insensitive redaction). **Deploy actions:** (1) set `networkPolicy.egress.*` (or `allowUnrestricted`) per environment: the chart no longer renders in prod without them; (2) review `mesh.authorizationPolicy.provenanceReaderPrincipals` (AL-7 readers; Commercial and Billing excluded, D-31); (3) confirm the platform RDS major version supports PostgreSQL 19 (the service is only tested against 19 now); (4) the `preStop` sleep needs Kubernetes 1.30+; (5) apply the `usage-audit-q` FilterPolicy in Terraform (RELEASE_CHECKLIST item 12) if not already done. No route, queue or metric change.
+
+### Changed (2026-12-04: test coverage)
+
+- **Merged test coverage 95.8% to 98.1%**; the CI coverage gate (`COVERAGE_THRESHOLD`) is raised from 95% to **98%**. Tests only, no production change: failure and fallback paths of `cmd/server` and `cmd/reconciler` (exit codes, drain, pool failures), sanitization and fleet-restart edge cases, repository error mapping against a damaged schema, S3 archive-put retry limits, export row limits. Remaining uncovered statements are defensive branches with no reachable trigger (for example `main()`, marshal errors on valid data).
+
+### Changed (2026-12-03: dependencies, images, Postgres 19)
+
+- **Go 1.27.4**; `platform-events/v2` v2.4.0, `platform-gincommon/v2` v2.8.0, `platform-pgcommon/v2` v2.1.0 and every other direct and indirect module updated to latest.
+- **Images:** builder `golang:1.27.4-trixie`, runtime `distroless/static-debian13:nonroot` (digest-pinned), floci `2.6.0-compat`, **PostgreSQL 19** (`postgres:19-alpine`) for local dev and every test tier. Deploy action: confirm the platform RDS major version supports 19 before deploying; the service itself is only tested against 19 now.
+- **floci 2.6.0 behavior:** an overwrite of a COMPLIANCE-locked key is stored as a new version, as in S3 (`TestReconciler_FlociObjectLockSupport` pins it; gap 16 divergence no longer applies).
+- **Local stack:** new `floci-ui` service (`make docker-up`, port 4673). `init-floci.sh` provisions topics, queues and registries concurrently (about 260 s to 25 s on a loaded host) and floci's init-hook timeout is 300 s (the fixture waits 360 s).
+- `.trivyignore` still names debian12 tzdata advisories; they no longer apply to the debian13 runtime and can be removed after `make trivy` is clean.
+
+### Security and production hardening (2026-12-03)
+
+- **Mesh (D-31):** the AuthorizationPolicy now splits AL-5/AL-6 writes (`internalCallerPrincipals`) from the AL-7 provenance read (new `mesh.authorizationPolicy.provenanceReaderPrincipals`, `iam` namespace principals only; Commercial and Billing excluded). Deploy action: review the reader list per environment.
+- **Helm:** NetworkPolicy egress destinations are values-driven (`networkPolicy.egress.*`; required in prod unless `allowUnrestricted`), soft zone topology spread, `preStop` sleep (Kubernetes 1.30+), startup probe budget 300 s. Deploy action: set the egress values before the next prod render.
+- **Consumer:** a failed queue consumer restarts with capped exponential backoff instead of leaving the pod permanently unready.
+- **Redaction:** user target ids are lowercased on ingest and redaction compares `lower(target_id)` (migration 000012), so uppercase-UUID producers are no longer missed. Migration 000012 also moves definer `search_path` to `public, pg_catalog, pg_temp`, revokes TEMP from PUBLIC and `log_rls_violation` from `audit_app`.
+- **Validation:** direct-write rejects over-long text fields and NUL bytes (400); query filters reject NUL / over-long values (400, was 500); the bus builder sanitizes (strip NUL, truncate, `_sanitized` marker).
+- **Server:** prod refuses `DOCS_ENABLED` without `DOCS_AUTH_TOKEN`; `SHUTDOWN_DRAIN` flips `/readyz` before the listener closes and background waits are bounded; DLQ URLs validated (optional `<NAME>_AUDIT_DLQ_URL`).
+- **Archive:** reads reject records of another tenant and cap decompressed object size at 2 GiB.
+- **Reconciler:** per-job deadline and lease TTL (deadline + 1 m); `redaction-retry` lease 35 m to 10 m.
+- **CI:** actions pinned to commit SHAs; dispatch inputs moved to `env:`. Docs: runbook RB-11 (backup, restore, DR), release checklist DR section, migration-safety and pool-sizing notes.
+
+## [0.6.0] - 2026-12-03
+
+> **Versioning:** MINOR. New entry types (vocabulary 152 to 156) and a corrected Entitlements wire mapping; additive. `usage-audit-q` now has an SNS `FilterPolicy` (D-33): apply it in platform Terraform before Usage & Metering publishes `UsagePeriodClosed` (RELEASE_CHECKLIST item 12). `deploy/monitoring/` is renamed `deploy/observability/` (repo layout only). Entitlements' `FEATURE_AUDIT_EXPIRY_DEFERRED` / `FEATURE_AUDIT_SHORTFALL_RESOLVED` flags and Usage & Metering's AL-5 writes need this release deployed first.
+
+### Changed (2026-12-03: directory rename)
+
+- `deploy/monitoring/` renamed `deploy/observability/` to match `docs/observability/`; every path reference updated. No behavior change.
+
 ### Added (2026-12-01 — Entitlements: add-on shortfall disposition ENT-D11; LLD rev 0.45)
 
 - **New direct-write entry type `billing.token_addon.shortfall_resolved`** (`security_3y`, AL-5/AL-6, any producer like the other `billing.token_addon.*` types). Written by Entitlements once per add-on shortfall when it is resolved: by an operator (ENT-O7, actor `{user, <operator sub>}`) or auto-accepted within tolerance (ENT-I3, actor `{service_account, …00c1}`). Target `{quota_addon_shortfall, <shortfall_id>}`; metadata includes `resolution`, `disposition_owner` and `disposition_ref` (Usage & Metering's `correction_id` for a `metering_correction`).
@@ -418,7 +454,7 @@ All gaps below were already implemented in code; these are the required LLD docu
   - `runbooks.md`: per-alert triage for all 30 alerts, linking the full RB procedures in `docs/runbook.md`.
 - **`make metrics-lint` / `make metrics-inventory`** (`.github/scripts/metricslint.sh`, `metrics-inventory.py`), in `make ci` and Validate / Quality. They run platform-gincommon's `metricslint check` on the full scrape, `metricslint refs` on `deploy/` and the operator Markdown, and the inventory drift check.
   - `refs` walks directories for rule and dashboard extensions only, so the Markdown files are named explicitly.
-- **Fixed stale operator docs:** `docs/runbook.md`, `deploy/monitoring/README.md`, `README.md` and `.claude/` still described `service="audit-log"`, the removed deprecated gauges and the pre-v1.4.0 label sets.
+- **Fixed stale operator docs:** `docs/runbook.md`, `deploy/observability/README.md`, `README.md` and `.claude/` still described `service="audit-log"`, the removed deprecated gauges and the pre-v1.4.0 label sets.
 - **`business.go`:** collectors are built in `buildCollectors` with `must(...)`, and one recover point (`build`) turns a constructor error into `Register`'s error. This replaces one `if err != nil` per collector, and is tested once (`TestBuild_MustAbortsWithError`).
 
 ### Changed — platform-gincommon v1.6.0 and full gincommon API adoption (2026-10-03)
@@ -458,14 +494,14 @@ All gaps below were already implemented in code; these are the required LLD docu
 - **Labels:** `service="audit-log"` and `domain="iam"` are injected centrally on every series.
 - **Tier 2:** `iam_rls_violations_total` is now fed (migration `000010`, `audit_rls_violation_counts()`, exactly once fleet-wide).
 - **Tier-3 gauge renames, compatibility period:** `default_partition_rows_total` → `default_partition_rows`, `archive_stalled` → `archive_stalled_partitions`, and `iam_audit_log_dlq_messages_total` → `platform_dlq_depth`. The old names are still emitted, marked deprecated.
-- **Registry and CI:** `deploy/monitoring/metric-registry.yaml` (inventory and label vocabulary), `metric-lint.yaml`, `metrics/registry.go`, and `test/unit/metrics_registry_test.go`. `TestAlerts_ReferenceKnownMetrics` now covers every artifact and bans deprecated names.
+- **Registry and CI:** `deploy/observability/metric-registry.yaml` (inventory and label vocabulary), `metric-lint.yaml`, `metrics/registry.go`, and `test/unit/metrics_registry_test.go`. `TestAlerts_ReferenceKnownMetrics` now covers every artifact and bans deprecated names.
 - **Artifacts:**
   - alerts migrated to the new names, with new failure-ratio, retry-spike, backlog, dead-lettered and dependency-error alerts;
   - new `recording-rules.yml`; `slo-rules.yml` for ingest lag, propagation, availability and DLQ, with burn-rate alerts;
   - new `dashboard-audit-log.json` and `prometheus-adapter-rule.yaml`;
   - the HPA has an optional `targetQueueDepthPerReplica`;
   - the Helm `PrometheusRule` is generated by `scripts/gen-prometheusrule.py`.
-- Runbook, `deploy/monitoring/README.md`, LLD §11 and §25 (rev 0.26) and the `.claude` docs are updated.
+- Runbook, `deploy/observability/README.md`, LLD §11 and §25 (rev 0.26) and the `.claude` docs are updated.
 
 ### Changed — platform-library confinement (gaps 43–45; e578208, 2026-09-28)
 - **Logs, metrics and traces go only through platform-gincommon (gap 43):**
@@ -493,7 +529,7 @@ All gaps below were already implemented in code; these are the required LLD docu
   - write path: ingested, duplicates, unknown, ingest lag, direct-write outcomes;
   - read path: plan-window clamps, archived reads, export lifecycle.
   Caller-supplied label values are bounded.
-- **Alerts:** a Helm `PrometheusRule` plus the static `deploy/monitoring/app-alerts.yml`, 19 rules, each with a `runbook_url`.
+- **Alerts:** a Helm `PrometheusRule` plus the static `deploy/observability/app-alerts.yml`, 19 rules, each with a `runbook_url`.
 - **Runbook:** `docs/runbook.md` covers RB-1..RB-10.
 - **Contract tests:** LLD §11 ↔ registry, alerts ↔ metrics, static ↔ Helm, and an AST log-hygiene check.
 - **Fixed:** schema-validation errors no longer quote payload values into logs.

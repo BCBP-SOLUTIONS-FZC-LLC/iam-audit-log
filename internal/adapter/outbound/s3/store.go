@@ -177,6 +177,33 @@ func NewWithAPI(api API, bucket, kmsKey string, presign func(ctx context.Context
 // maxRecordBytes bounds one JSONL line (metadata ≤ 8 KiB plus the row).
 const maxRecordBytes = 1 << 20
 
+// maxArchiveObjectBytes caps the decompressed size read from one archive
+// object (a gzip bomb or a corrupt object must not exhaust memory/CPU). A
+// part is at most ARCHIVE_PART_MAX_ROWS rows of ≤ 1 MiB; 2 GiB is far above
+// any real object.
+const maxArchiveObjectBytes int64 = 2 << 30
+
+// errArchiveTooLarge marks an object whose decompressed size passed the cap.
+var errArchiveTooLarge = errors.New("decompressed archive object exceeds the size cap")
+
+// capReader fails (rather than silently truncating) once n bytes are read.
+type capReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *capReader) Read(p []byte) (int, error) {
+	if c.n <= 0 {
+		return 0, errArchiveTooLarge
+	}
+	if int64(len(p)) > c.n {
+		p = p[:c.n]
+	}
+	n, err := c.r.Read(p)
+	c.n -= int64(n)
+	return n, err
+}
+
 // ReadArchive implements port.ArchiveReader: GET → gunzip → one
 // ArchiveRecord per line.
 func (s *Store) ReadArchive(ctx context.Context, bucket, key string, fn func(domain.ArchiveRecord) error) (err error) {
@@ -190,7 +217,7 @@ func (s *Store) ReadArchive(ctx context.Context, bucket, key string, fn func(dom
 		return fmt.Errorf("archive %s: gzip: %w", key, err)
 	}
 	defer func() { err = errors.Join(err, zr.Close()) }()
-	sc := bufio.NewScanner(zr)
+	sc := bufio.NewScanner(&capReader{r: zr, n: maxArchiveObjectBytes})
 	sc.Buffer(make([]byte, 64<<10), maxRecordBytes)
 	for sc.Scan() {
 		if len(sc.Bytes()) == 0 {

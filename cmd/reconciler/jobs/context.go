@@ -68,3 +68,31 @@ func Registry() map[string]Func {
 		"processed-events-prune": ProcessedEventsPrune,
 	}
 }
+
+// LeaseMargin is added to a job's deadline for its lease TTL, so a crashed run
+// frees its lease soon after it could last have been running.
+const LeaseMargin = time.Minute
+
+// jobDeadlineCaps are per-job run caps below RECONCILER_TIMEOUT, so a frequent
+// job (redaction-retry runs every 15 minutes) is not locked out for 35 minutes
+// by the lease a crashed run left. Each cap stays under the Helm CronJob's
+// activeDeadlineSeconds (cronjobs.* in values.yaml; checked by
+// test/unit/deploy_contract_test.go).
+var jobDeadlineCaps = map[string]time.Duration{
+	"redaction-retry": 9 * time.Minute,
+	"redaction-sweep": 25 * time.Minute,
+}
+
+// JobDeadline is the run deadline for job: RECONCILER_TIMEOUT (def), lowered
+// to the job's cap when it has one.
+func JobDeadline(job string, def time.Duration) time.Duration {
+	if c, ok := jobDeadlineCaps[job]; ok && c < def {
+		return c
+	}
+	return def
+}
+
+// LeaseTTL is the job-lease TTL for job: its deadline plus LeaseMargin.
+func LeaseTTL(job string, def time.Duration) time.Duration {
+	return JobDeadline(job, def) + LeaseMargin
+}

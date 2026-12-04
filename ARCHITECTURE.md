@@ -2,7 +2,7 @@
 
 This document describes the internal structure, dependency rules, and runtime data flows of `iam-audit-log`.
 
-`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.26.11) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.44**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 14 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 14-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
+`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.27.4) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.45**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 14 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 14-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
 
 All eight build phases (LLD §19) are implemented. Phases 0–8 are committed as `13c96bd`, `9d62133`, `612ccd6`, `c96ad3c` and `b64f932`. The platform-library confinement and the Enterprise Platform Observability Standard alignment (gaps 43–46) sit on top of them; see `CHANGELOG.md` and `git log`.
 
@@ -53,7 +53,7 @@ graph TD
     subgraph tests["Tests  —  test/"]
         unit["unit/\nLLD/taxonomy/asyncapi/deploy/migrations contracts\nmetrics_registry_test (Observability Standard conformance)\nobservability_contract_test (LLD §11, alerts, log hygiene)"]
         postgres_t["postgres/\nRLS Cases 1–4, GUC no-leak, grants, partitions\ningest · query · export · redaction · archive · ops"]
-        integration["integration/\nfloci SQS/SNS/Glue/S3 + PG15: real fleet, redaction e2e,\nreconciler archive→verify→drop→re-open, DLQ depth"]
+        integration["integration/\nfloci SQS/SNS/Glue/S3 + PG19: real fleet, redaction e2e,\nreconciler archive→verify→drop→re-open, DLQ depth"]
         e2e["e2e/\nreal NewRouter + binaries: AL-1..AL-7, exports, process tests"]
     end
 
@@ -676,7 +676,7 @@ graph LR
         poller["PlanPoller → catalog_plans_poll_total / stale_seconds"]
     end
 
-    subgraph rules["deploy/monitoring"]
+    subgraph rules["deploy/observability"]
         rec["recording-rules.yml\nservice:<metric>:<agg>"]
         slo["slo-rules.yml\ningest lag · propagation · availability · DLQ = 0"]
         alerts["app-alerts.yml ≡ helm PrometheusRule\n(gen-prometheusrule.py)"]
@@ -709,7 +709,7 @@ graph LR
 ```
 
 - **Tiers.** Tier 1 `platform_*` comes from the libraries; the service builds the five it records into from the central registry (`gincommon.NewShared*Vec`, `metrics/registry.go` `PlatformRegistry`), and platform-events adopts them. Tier 2 is `iam_rls_violations_total`, built from its registry entry (status proposed) and fed exactly once fleet-wide through `audit_rls_violation_counts()`. Tier 3 is the 18 `iam_audit_log_*` collectors, built with gincommon's validating constructors in `buildCollectors`. gincommon injects `domain=iam`, `service=iam-audit-log` and `environment` on every series, the reconciler's included. The generated inventory is [`docs/observability/metric-registry.md`](docs/observability/metric-registry.md).
-- **Inventory and compatibility.** `deploy/monitoring/metric-registry.yaml` holds the service inventory, label vocabulary and cardinality; `make metrics-lint` runs platform-gincommon's `metricslint` on a real scrape and checks `docs/observability/metric-registry.md` for drift. The pre-standard names were removed outright (nothing was deployed; [`docs/observability/migration.md`](docs/observability/migration.md)), and no rule, SLO, dashboard or HPA may reference a removed or unregistered name. Rules on proposed metrics carry `metric_status: proposed`, and every alert's `runbook_url` is an absolute link to a real heading.
+- **Inventory and compatibility.** `deploy/observability/metric-registry.yaml` holds the service inventory, label vocabulary and cardinality; `make metrics-lint` runs platform-gincommon's `metricslint` on a real scrape and checks `docs/observability/metric-registry.md` for drift. The pre-standard names were removed outright (nothing was deployed; [`docs/observability/migration.md`](docs/observability/migration.md)), and no rule, SLO, dashboard or HPA may reference a removed or unregistered name. Rules on proposed metrics carry `metric_status: proposed`, and every alert's `runbook_url` is an absolute link to a real heading.
 - **D-21 gauges.** `cmd/server` is always scraped, so it publishes the gauges alerting needs: archive stalled and lag, DEFAULT rows, stuck redactions, and queue and DLQ depth. The reconciler CronJob has no scrape endpoint; its own counters stay internal, and a blocked or stalled run exits non-zero (RB-9).
 - **Logs.** IDs only, never `metadata` or payload (`TestLogHygiene_NoPayloadFields`). Schema-validation errors carry paths and keywords, never values.
 
@@ -872,14 +872,14 @@ flowchart LR
 | `iam-audit-log-server` | `/iam-audit-log-server` | HTTP API (`cmd/server`), the image's `ENTRYPOINT`, exposing `8080` (API) and `9090` (metrics). It runs migrations at startup and hosts the 14-queue consumer fleet, the CAT-I2 poller, the export worker and the OpsMonitor |
 | `iam-audit-log-reconciler` | `/iam-audit-log-reconciler` | One-shot reconciler (`cmd/reconciler`), dispatched via `--job=<name>` by the 4 CronJobs |
 
-The `Dockerfile` has two stages: a `golang:1.26.11-bookworm` builder (SHA-pinned; private modules fetched through a BuildKit secret, `-trimpath`, `buildVersion` via `-ldflags`), and a `gcr.io/distroless/static-debian12:nonroot` runtime (SHA-pinned, no shell, `nonroot`) that copies only the two binaries. `api/asyncapi.yaml` and the per-source JSON Schemas are compiled in via `//go:embed`.
+The `Dockerfile` has two stages: a `golang:1.27.4-trixie` builder (SHA-pinned; private modules fetched through a BuildKit secret, `-trimpath`, `buildVersion` via `-ldflags`), and a `gcr.io/distroless/static-debian13:nonroot` runtime (SHA-pinned, no shell, `nonroot`) that copies only the two binaries. `api/asyncapi.yaml` and the per-source JSON Schemas are compiled in via `//go:embed`.
 
 ### Helm chart
 
 `deploy/helm/` renders:
 - one `Deployment` (3 replicas, PDB);
 - the 4 `CronJob`s, all `concurrencyPolicy: Forbid`: `reconcile` `0 2 * * *`, `processed-events-prune` `0 3 * * *`, `redaction-sweep` `30 3 * * *`, `redaction-retry` `*/15 * * * *`;
-- the `ServiceMonitor`, the `PrometheusRule` (generated from `deploy/monitoring/*.yml` by `scripts/gen-prometheusrule.py`) and the HPA (off by default; CPU/memory, optional RPS and `platform_queue_depth` targets through `deploy/monitoring/prometheus-adapter-rule.yaml`);
+- the `ServiceMonitor`, the `PrometheusRule` (generated from `deploy/observability/*.yml` by `scripts/gen-prometheusrule.py`) and the HPA (off by default; CPU/memory, optional RPS and `platform_queue_depth` targets through `deploy/observability/prometheus-adapter-rule.yaml`);
 - the NetworkPolicy (`/api/v1/internal/*` only from `networkPolicy.internalCallers`, Catalog egress only to Catalog Admin, istiod when meshed), and Ingress/HTTPRoute for `/api/v1/audit` only;
 - the Istio `AuthorizationPolicy` + `PeerAuthentication` (`templates/mesh.yaml`, D-23): `/api/v1/internal/*` only from the caller SPIFFE principals, `/api/v1/audit/*` only from the gateway. Server pods are labelled for sidecar injection; CronJob pods opt out. `APP_ENV=prod` refuses to render without the policy unless `mesh.acknowledgeNoMesh`.
 
@@ -900,20 +900,20 @@ There is one Secret per composition root: the server secret never carries the re
   - AsyncAPI ↔ taxonomy; Helm contract; migrations;
   - `metrics_registry_test.go` (the Observability Standard conformance gate, driven by `metric-lint.yaml`; each of its 12 checks is proven with a planted violation);
   - `observability_contract_test.go` (LLD §11 ↔ registry, alerts/recording/SLO/dashboard ↔ known and non-deprecated metrics, static ↔ Helm rules, log-hygiene AST check).
-- **Postgres** (`test/postgres/`, testcontainers PG15, full migrations; tag `integration`):
+- **Postgres** (`test/postgres/`, testcontainers PG19, full migrations; tag `integration`):
   - RLS Cases 1–4 and `TestGUC_*`;
   - grants, roles, constraints and partitions;
   - the ingest, query, export, redaction, archive and ops repositories, including `TestReconciler_*`, `TestRedaction_*`, `TestExport_ClaimOldestAcrossTenants_D2` and the `audit_rls_violation_counts` exactly-once test;
   - `TestReconcilerRepositories_RefusedAsAuditApp` (rule 5 / AL-INV-1: 42501 for every reconciler step as `audit_app`, fail-closed reads) and `TestJobLease_OneRunPerJob` (migration `000011`);
   - `cmd/server` and `cmd/reconciler` start-up tests: fleet boot and SIGTERM drain, the job lease held / free / missing. `APP_ENV=prod` cases run in a child process (`fixtures.InOwnProcess`, one metrics identity per process), whose coverage is merged through `-test.gocoverdir`.
-- **Integration** (`test/integration/`, floci SQS/SNS/Glue/S3 plus PG15, the real consumer fleet). The package shares **one** floci per run, so a test must purge or filter its own queues. Covers:
+- **Integration** (`test/integration/`, floci SQS/SNS/Glue/S3 plus PG19, the real consumer fleet). The package shares **one** floci per run, so a test must purge or filter its own queues. Covers:
   - bus dedup, unknown types, D-7 aliases, the plan projection, the Glue-validated payload and a schema violation → DLQ;
   - `TestRedaction_BusUserDeletedEndToEnd` and the late-event D-18 test;
   - `TestReconciler_ArchiveVerifyDrop_HappyPath`, blocked, S3-failure, late-arrival and re-open tests;
   - the DLQ-depth monitor, `TestWire_MalformedEnvelopeForwardedToDLQ_D22`, and `TestReconciler_FlociObjectLockSupport`, which pins floci's Object Lock behavior (gap 16).
 - **E2E** (`test/e2e/`, tag `e2e`, `make test-e2e`; its own parallel `e2e` job in `validate-test.yml`, which runs `make build` and points `E2E_BINARY_DIR` at `bin/`). The real `NewRouter` and the built binaries: AL-1..AL-7, exports to a presigned object, the archived AL-2 lookup, the CAT-I2 poller against a fake Catalog, process and security tests, and producer contract replays.
 
-`make test-ci` runs unit, postgres and integration in parallel and merges coverage. `.github/scripts/coverage-gate.sh` enforces **95%** (`COVERAGE_THRESHOLD`), and merged coverage is 96.5% (2026-10-04). The postgres package needs about 6–7 minutes under `-race` (`TEST_POSTGRES_TIMEOUT`, 1500 s). The floci and Postgres fixtures tolerate a loaded Docker host. Run one `make test-ci` per working tree at a time: concurrent runs share `.coverage/*.out` and corrupt the merged profile. The full suite takes more than 10 minutes locally, so run it in the background.
+`make test-ci` runs unit, postgres and integration in parallel and merges coverage. `.github/scripts/coverage-gate.sh` enforces **98%** (`COVERAGE_THRESHOLD`), and merged coverage is 98.1% (2026-10-04). The postgres package needs about 6–7 minutes under `-race` (`TEST_POSTGRES_TIMEOUT`, 1500 s). The floci and Postgres fixtures tolerate a loaded Docker host. Run one `make test-ci` per working tree at a time: concurrent runs share `.coverage/*.out` and corrupt the merged profile. The full suite takes more than 10 minutes locally, so run it in the background.
 
 ---
 
@@ -1017,9 +1017,9 @@ graph LR
         claude[".claude/CLAUDE.md + siblings\narchitecture · database-schema\napi-caching-events · request-flows · operations"]
         readme["README.md\ncapabilities · quick start · gates · docs index"]
         asyncapi_yaml["api/asyncapi.yaml\nreceive-only AsyncAPI (14 channels)"]
-        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.44"]
+        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.45"]
         plan["docs/implementation/\nBUILD_PLAN.md · RELEASE_CHECKLIST.md"]
-        ops["docs/runbook.md · deploy/monitoring/"]
+        ops["docs/runbook.md · deploy/observability/"]
     end
 
     subgraph rendered["Rendered by"]
@@ -1057,6 +1057,6 @@ graph LR
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented, generated metric inventory, migration, per-alert runbooks |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo (Terraform role grant, bucket, namespace, CronJob alerting) |
 | [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 operational runbooks |
-| [`deploy/monitoring/`](deploy/monitoring/) | Metric registry + lint config, alerts, recording rules, SLOs, dashboard, prometheus-adapter rule |
+| [`deploy/observability/`](deploy/observability/) | Metric registry + lint config, alerts, recording rules, SLOs, dashboard, prometheus-adapter rule |
 
 Render a diagram locally: open any `.mmd` file in a Mermaid-aware IDE (VS Code + Mermaid Preview, IntelliJ + Mermaid plugin) or paste it into [mermaid.live](https://mermaid.live).

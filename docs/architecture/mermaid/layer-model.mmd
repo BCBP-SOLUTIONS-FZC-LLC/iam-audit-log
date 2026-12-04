@@ -34,7 +34,7 @@ graph TD
     subgraph tests["Tests  —  test/"]
         unit["unit/\nLLD/taxonomy/asyncapi/deploy/migrations contracts\nmetrics_registry_test (Observability Standard conformance)\nobservability_contract_test (LLD §11, alerts, log hygiene)"]
         postgres_t["postgres/\nRLS Cases 1–4, GUC no-leak, grants, partitions\ningest · query · export · redaction · archive · ops"]
-        integration["integration/\nfloci SQS/SNS/Glue/S3 + PG15: real fleet, redaction e2e,\nreconciler archive→verify→drop→re-open, DLQ depth"]
+        integration["integration/\nfloci SQS/SNS/Glue/S3 + PG19: real fleet, redaction e2e,\nreconciler archive→verify→drop→re-open, DLQ depth"]
         e2e["e2e/\nreal NewRouter + binaries: AL-1..AL-7, exports, process tests"]
     end
 

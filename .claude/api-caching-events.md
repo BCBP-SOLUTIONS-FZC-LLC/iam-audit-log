@@ -35,7 +35,7 @@ None (AL-D5). The only in-process state is the CAT-I2 plan map, a stale-if-error
   | `serviceaccount-audit-q` | `iam.serviceaccount.events` |
   | `tender-audit-q` | `tender.events` |
   | `billing-audit-q` | `billing.events` |
-  | `usage-audit-q` | `usage.events` |
+  | `usage-audit-q` (filtered to the quota types, D-33) | `usage.events` |
   | `entitlement-audit-q` | `entitlement.events` |
   | `wf-workflow-audit-q`     | `wf.workflow.events`    |
   | `wf-template-audit-q`    | `wf.template.events`    |

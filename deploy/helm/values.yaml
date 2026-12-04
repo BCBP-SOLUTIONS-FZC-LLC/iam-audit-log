@@ -1,7 +1,7 @@
 # Default values for iam-audit-log (LLD §12, §13).
 #
 # Topology: a "server" Deployment (3 replicas, HLD §5.7) runs the query +
-# ingest API AND the 11-queue SQS consumer fleet as audit_app; reconciler
+# ingest API AND the 12-queue SQS consumer fleet as audit_app; reconciler
 # CronJobs run from the SAME image as audit_reconciler. Deploy in the `iam`
 # namespace with release name `iam-audit-log`, so the mesh address is
 # http://iam-audit-log.iam.svc.cluster.local:8080 (AL-Q17) and the pod
@@ -40,7 +40,7 @@ autoscaling:
   targetMemoryUtilizationPercentage: 80
   targetRPSPerReplica: 0
   # Opt-in: scale on the inbound audit-queue backlog (platform_queue_depth,
-  # summed via deploy/monitoring/prometheus-adapter-rule.yaml). 0 = off.
+  # summed via deploy/observability/prometheus-adapter-rule.yaml). 0 = off.
   targetQueueDepthPerReplica: 0
 
 resources:
@@ -142,6 +142,7 @@ serverEnv:
   OPS_ARCHIVE_STALL_GRACE: "48h"        # past archival eligibility before "stalled" (RB-2)
   OPS_REDACTION_PENDING_AGE: "15m"      # pending redaction older than this is stuck (RB-7)
   DOCS_ENABLED: "false"
+  SHUTDOWN_DRAIN: "5s"                  # /readyz fails this long before the listener closes on SIGTERM
 
 # Reconciler-only env.
 reconcilerEnv:
@@ -182,6 +183,22 @@ rotationEpoch: "0"
 
 terminationGracePeriodSeconds: 80  # > liveness failure deadline (3×15=45s) + 30s shutdown drain; was 45s (no margin)
 
+# Seconds the server pod keeps serving after it is marked terminating, before
+# SIGTERM (preStop sleep). Lets endpoint removal propagate so no request hits a
+# draining pod; 0 disables. Counts against terminationGracePeriodSeconds.
+preStopSleepSeconds: 5
+
+# Soft zone spread (never blocks scheduling). The hard hostname anti-affinity
+# in the Deployment is separate and needs >= replicaCount (+1 for the rolling
+# surge) schedulable nodes; with fewer nodes pods stay Pending. PDB
+# minAvailable 2 only holds a node drain at 3 replicas if they sit on distinct
+# nodes, so size the node pool for it.
+topologySpread:
+  enabled: true
+  maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: ScheduleAnyway
+
 podDisruptionBudget:
   enabled: true
   minAvailable: 2
@@ -210,7 +227,7 @@ tolerations: []
 startupProbe:
   httpGet: { path: /healthz, port: http }
   periodSeconds: 5
-  failureThreshold: 24   # 120s — migrations run before the listener starts
+  failureThreshold: 60   # 300s — migrations run before the listener starts (advisory lock wait included)
   timeoutSeconds: 3
 livenessProbe:
   httpGet: { path: /healthz, port: http }
@@ -285,6 +302,18 @@ networkPolicy:
   catalogPort: 8081
   additionalIngressRules: []
   additionalEgressRules: []
+  # Destinations of the three open-by-port egress rules. Each of aws (HTTPS
+  # 443: SQS, S3, KMS, Glue, STS; prefer VPC endpoint CIDRs), postgres (5432 /
+  # 6432: the database or PgBouncer) and otel (4317: the collector) takes
+  # `cidrs` (ipBlock list) and/or `peers` (raw NetworkPolicyPeer list, e.g. a
+  # namespaceSelector + podSelector for an in-cluster PgBouncer). Empty means
+  # any destination on that port (dev). APP_ENV=prod refuses to render with an
+  # empty class unless allowUnrestricted is true (tracked security exception).
+  egress:
+    allowUnrestricted: false
+    aws: { cidrs: [], peers: [] }
+    postgres: { cidrs: [], peers: [] }
+    otel: { cidrs: [], peers: [] }
 
 # Istio identity policy (templates/mesh.yaml). APP_ENV=prod fails to render
 # without authorizationPolicy.enabled unless acknowledgeNoMesh is set under a
@@ -293,13 +322,14 @@ mesh:
   # The pods run an Istio sidecar. Implied when either policy is enabled.
   enabled: true
   revision: ""                       # istio.io/rev for a revisioned control plane
-  # Below terminationGracePeriodSeconds (45s), above the app's own drain.
+  # Below terminationGracePeriodSeconds (80s), above the app's own drain.
   terminationDrainDuration: 40s
   acknowledgeNoMesh: false
   authorizationPolicy:
     enabled: true
-    # SPIFFE ids (cluster.local/ns/<ns>/sa/<serviceaccount>) of the AL-5/AL-6/
-    # AL-7 callers; keep in step with networkPolicy.internalCallers.
+    # SPIFFE ids (cluster.local/ns/<ns>/sa/<serviceaccount>) of the AL-5/AL-6
+    # writers (POST /api/v1/internal/audit-entries[:batch] only); keep in step
+    # with networkPolicy.internalCallers.
     internalCallerPrincipals:
       - cluster.local/ns/iam/sa/iam-catalog-admin
       - cluster.local/ns/iam/sa/iam-realm-provisioner
@@ -309,6 +339,20 @@ mesh:
       - cluster.local/ns/commercial/sa/commercial-entitlements  # billing.token_addon.* (IAM-8/IAM-11, CD-55)
       - cluster.local/ns/commercial/sa/commercial-usage-metering  # commercial.* jobs and corrections (UM-OQ-10, rev 0.42)
       - cluster.local/ns/billing/sa/commercial-billing          # billing.* operator actions (BL-OQ-10, rev 0.34)
+    # AL-7 provenance read (GET /api/v1/internal/audit/events*): a cross-tenant
+    # read, so a strict SUBSET of the writers above (LLD AL-7: compliance and
+    # verification callers, role iam-system only). D-31: Billing, Entitlements
+    # and Usage & Metering have no cross-tenant read, so no Commercial principal
+    # may be listed. No dedicated compliance service exists yet; the default is
+    # the IAM-namespace services that present the iam-system role. Narrow it to
+    # the compliance service's principal when that service is built. Rendering
+    # fails when empty (an empty list would otherwise deny every reader).
+    provenanceReaderPrincipals:
+      - cluster.local/ns/iam/sa/iam-catalog-admin
+      - cluster.local/ns/iam/sa/iam-realm-provisioner
+      - cluster.local/ns/iam/sa/iam-org-membership
+      - cluster.local/ns/iam/sa/iam-group-mapping
+      - cluster.local/ns/iam/sa/iam-tender-acl
     # The gateway's principal when Envoy Gateway is mesh-injected (then set
     # peerAuthentication.apiPortMode: STRICT). Empty: /api/v1/audit/* is
     # allowed only from sources with no mesh principal (the non-injected
@@ -321,7 +365,7 @@ mesh:
     apiPortMode: PERMISSIVE
 
 prometheusRule:
-  enabled: true            # LLD §11 alert rules (deploy/monitoring/app-alerts.yml mirror)
+  enabled: true            # LLD §11 alert rules (deploy/observability/app-alerts.yml mirror)
   additionalLabels: {}     # e.g. release: kube-prometheus-stack
 
 serviceMonitor:
@@ -391,7 +435,7 @@ cronjobs:
     concurrencyPolicy: Forbid
     successfulJobsHistoryLimit: 3
     failedJobsHistoryLimit: 3
-    activeDeadlineSeconds: 600
+    activeDeadlineSeconds: 600       # > the job's 9m deadline (jobs.JobDeadline); lease TTL 10m < the 15m schedule
     resources:
       requests: { cpu: 50m, memory: 64Mi }
       limits: { cpu: 500m, memory: 256Mi }

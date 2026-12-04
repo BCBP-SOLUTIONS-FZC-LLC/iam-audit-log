@@ -57,8 +57,8 @@ TEST_INTERNAL_PKGS := ./cmd/... ./internal/... ./pkg/... ./api/...
 COVER_PKG_LIST := $(shell $(GO) list ./cmd/... ./internal/... ./pkg/... 2>/dev/null | tr '\n' ',' | sed 's/,$$//')
 
 # Dockerfile base images (pinned by `make pin-base-images`).
-GOLANG_IMAGE     := golang:1.26.10-bookworm
-DISTROLESS_IMAGE := gcr.io/distroless/static-debian12:nonroot
+GOLANG_IMAGE     := golang:1.27.4-trixie
+DISTROLESS_IMAGE := gcr.io/distroless/static-debian13:nonroot
 
 # -----------------------------
 # SETUP
@@ -133,7 +133,7 @@ help:
 	@echo "  make metrics-lint     - platform-gincommon metricslint (scrape, refs) + docs/observability inventory drift"
 	@echo "  make metrics-inventory - regenerate docs/observability/metric-registry.md"
 	@echo "  make test             - unit + postgres + integration tests (requires Docker)"
-	@echo "  make test-ci          - test with race detector + merged coverage (used in CI; 95% gate)"
+	@echo "  make test-ci          - test with race detector + merged coverage (used in CI; 98% gate)"
 	@echo "  make test-unit        - unit tests only (no Docker required)"
 	@echo "  make test-postgres    - Postgres/RLS/grant/partition tests (testcontainers)"
 	@echo "  make test-integration - SQS/Glue/S3 integration tests (testcontainers + floci)"
@@ -148,11 +148,11 @@ help:
 	@echo "  make cover            - coverage HTML report"
 	@echo "  make cover-func       - coverage summary by function"
 	@echo "  make ci               - tidy + fmt-check + vet + lint + arch-lint + invariant-lint + metrics-lint + test-ci + build"
-	@echo "  make docker-up        - start local Postgres + floci (SNS/SQS/S3/Glue)"
+	@echo "  make docker-up        - start local Postgres + floci (SNS/SQS/S3/Glue) + floci UI (:4673)"
 	@echo "  make docker-down      - stop local containers"
 	@echo "  make mod-verify       - go mod verify"
 	@echo "  make vuln-check       - govulncheck on internal + pkg"
-	@echo "  make prometheusrule   - regenerate the Helm PrometheusRule from deploy/monitoring/"
+	@echo "  make prometheusrule   - regenerate the Helm PrometheusRule from deploy/observability/"
 	@echo "  make taxonomy-json    - regenerate api/taxonomy.json from taxonomy.go (a unit test gates drift)"
 	@echo "  make swag             - regenerate docs/swagger/ from handler annotations"
 	@echo "  make swag-check       - fail if Swagger regeneration would change docs/swagger/ (CI drift gate)"
@@ -399,8 +399,8 @@ migrate-create:
 
 .PHONY: docker-up
 docker-up:
-	@echo "Starting local PostgreSQL (:5548) + floci (SNS/SQS/S3/Glue, :4573)..."
-	docker compose up -d postgres floci
+	@echo "Starting local PostgreSQL (:5548) + floci (SNS/SQS/S3/Glue, :4573) + floci-ui (:4673)..."
+	docker compose up -d postgres floci floci-ui
 
 .PHONY: docker-down
 docker-down:
@@ -429,7 +429,7 @@ cover-func: test-ci
 # -----------------------------
 # MONITORING
 # -----------------------------
-# deploy/monitoring/{app-alerts,recording-rules,slo-rules}.yml are the source
+# deploy/observability/{app-alerts,recording-rules,slo-rules}.yml are the source
 # of truth; the Helm PrometheusRule is generated from them, and a unit test
 # fails if the two drift.
 

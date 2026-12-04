@@ -27,9 +27,9 @@ Pinned (from sibling `go.mod`, matches LLD §3.1): Go `1.26.6`, `platform-events
 - [x] Middleware: `IdentityBridgeMiddleware` (401 `missing_identity_headers`; binds the transaction-local GUC), `RequireSystemRole` (403 `forbidden_peer`), `RequireAuditReader` (403 `insufficient_permissions`), `RequireIdempotencyKey` (400, required, ≤256 chars), `RequireJSONContentType`.
 - [x] Shutdown order per RP; `run() int` in both roots so defers always run.
 - [x] AL-INV-10: `SNS_TOPIC_ARN`/`OUTBOX_DATABASE_URL` produce a warning only. `LoadSNS`/`LoadOutbox` are never called (CI-forbidden).
-- [x] CI: `.go-arch-lint.yml` (`depOnAnyVendor: false`; domain/service vendor-free, verified by a probe), `arch-lint.sh`, `check-grants.sh`, `check-forbidden-events-bypass.sh` (probe-verified), `check-asyncapi-receive-only.sh`, `check-metric-naming.sh`, workflows (`validate-test` gains the invariant gates; release `deploy-gate` runs under `production-data-migrations`), Makefile, `.golangci.yml` (0 issues), Dockerfile (both binaries), docker-compose (PG15 + floci), `scripts/init-floci.sh`.
+- [x] CI: `.go-arch-lint.yml` (`depOnAnyVendor: false`; domain/service vendor-free, verified by a probe), `arch-lint.sh`, `check-grants.sh`, `check-forbidden-events-bypass.sh` (probe-verified), `check-asyncapi-receive-only.sh`, `check-metric-naming.sh`, workflows (`validate-test` gains the invariant gates; release `deploy-gate` runs under `production-data-migrations`), Makefile, `.golangci.yml` (0 issues), Dockerfile (both binaries), docker-compose (PG19 + floci), `scripts/init-floci.sh`.
 - [x] Helm: 3 replicas, required pod labels, **separate server/reconciler Secrets** (neither pod can read the other role's DSN), CronJobs disabled until their jobs exist, NetworkPolicy (gateway + same-namespace ingress, AWS/PG/Catalog egress), `deploy/iam/policy.json` (no `sns:*`; explicit Deny on S3 delete / lock bypass).
-- [x] Tests: config defaults/queues/role separation, router + middleware (401/403/GUC binding/idempotency key/docs gating), §17 status map, role checks, `TestAsyncAPI_NoSendOperations_ALINV10`, composition-root boot/serve/drain against PG15 (testcontainers), smoke (non-zero exit on missing config).
+- [x] Tests: config defaults/queues/role separation, router + middleware (401/403/GUC binding/idempotency key/docs gating), §17 status map, role checks, `TestAsyncAPI_NoSendOperations_ALINV10`, composition-root boot/serve/drain against PG19 (testcontainers), smoke (non-zero exit on missing config).
 
 - [x] **`.github/` aligned with iam-org-membership (2026-09-26, user request).** O&M's workflows and scripts are the base. Only these deltas were applied: two binaries, the build secret, the `production-data-migrations` deploy environment, per-root Helm Secrets, the `iam` namespace, and a coverage gate now at 95% (96.8% measured). The AL-INV gates were added to `validate-quality`.
   - **Not ported:** `schema-registry.yml`, `schema-prune.yml`, `schema-health-quarterly.yml`, `freeze-watchdog.yml`, `stage-produced-event-schemas.sh`. They all manage schemas the service *produces*, and this service produces and registers none (LLD §7.3.1, AL-INV-10). **Superseded by D-24:** they were ported later, and the AsyncAPI was made to satisfy them.
@@ -79,7 +79,7 @@ Pinned (from sibling `go.mod`, matches LLD §3.1): Go `1.26.6`, `platform-events
 - [x] Tests:
   - unit: codec (registry validation, caching, zlib, bombs, header errors), the normaliser matrix built from real producer shapes, bus ingest + projection, fleet/handler/DLQ/metrics.
   - postgres: plan-window recency guard.
-  - integration (floci + PG15, the real fleet): publish → row with provenance; redelivery dedup; unknown persisted; D-7 alias; plan projection; a **Glue-framed payload validated against a schema registered in floci**; a schema violation → DLQ and never persisted; bus/direct-write same shape.
+  - integration (floci + PG19, the real fleet): publish → row with provenance; redelivery dedup; unknown persisted; D-7 alias; plan projection; a **Glue-framed payload validated against a schema registered in floci**; a schema violation → DLQ and never persisted; bus/direct-write same shape.
 - Deferred by design: the `iam_audit_log_unknown_event_total` / DLQ-depth Tier-3 metrics and alerts go to Phase 8, and the `UserDeleted` → redaction task to Phase 6.
 
 ### Phase 4 — Query + export (§5.1–§5.4 AL-1..AL-4, §8.4, §15.3; AL-INV-8, AL-D5; decisions D-2, D-10..D-12) — ✅ done, awaiting review
@@ -141,7 +141,7 @@ Pinned (from sibling `go.mod`, matches LLD §3.1): Go `1.26.6`, `platform-events
 
   Caller-supplied label values (`source_service`, `plan_code`) are bounded to slugs, else `other`, so cardinality can't explode.
 - [x] Log hygiene: an audit of every log call found IDs only, no metadata or payload. Schema-validation errors are now rendered as instance paths plus keywords only, because the validator's messages quote payload values and reach logs through the retry/DLQ path.
-- [x] Alerts: `deploy/helm/templates/prometheusrule.yaml` (`prometheusRule.enabled`) plus the static mirror `deploy/monitoring/app-alerts.yml`, 19 rules:
+- [x] Alerts: `deploy/helm/templates/prometheusrule.yaml` (`prometheusRule.enabled`) plus the static mirror `deploy/observability/app-alerts.yml`, 19 rules:
   - DLQ > 0, malformed envelopes > 0 (D-3), DEFAULT rows > 0, archive stalled, stuck pending redactions and RLS cross-tenant are Critical;
   - catalog stale 2×/10×, archive lag 1 d/3 d, unknown types, direct-write errors, ingest-lag SLO and CronJob failures (gap 40 ops note) are graded.
   Each carries a `runbook_url`.
@@ -374,8 +374,8 @@ Found during Phase 8:
   - **Tier 2 (`iam_*`):** `iam_rls_violations_total{violation_type}`, user-profile's IAM domain metric. It was registered but **never fed**, so the Critical RLS alert could not fire. Migration `000010` adds `audit_rls_violation_counts()`, a watermark-advancing SECURITY DEFINER function that counts each logged violation exactly once across all replicas; `OpsMonitor` feeds it every pass.
   - **Tier 3 (`iam_audit_log_*`):**
     - gauge names fixed: `default_partition_rows_total` → `default_partition_rows`; `archive_stalled` → `archive_stalled_partitions`; `iam_audit_log_dlq_messages_total` (gauge) → Canonical `platform_dlq_depth{queue}`;
-    - the old names are **emitted in parallel, marked deprecated with replacement and sunset** in `deploy/monitoring/metric-registry.yaml`.
+    - the old names are **emitted in parallel, marked deprecated with replacement and sunset** in `deploy/observability/metric-registry.yaml`.
   - **Labels:**
     - `service` is now injected centrally as `"audit-log"`, the service name within the domain, overriding gincommon's `iam-audit-log`, as event-consumer does. `domain`/`service`/`environment` are injected in `platformLabels`/`serviceLabels` only.
     - Label-set and value changes on unchanged names can't be dual-emitted, since Prometheus allows one label set per name. They are applied directly because **the service has never been released** (no tag, no deployment). The compatibility period applies to the renamed series.
-  - **Governance:** `metrics/registry.go` (`PlatformRegistry` + `DomainRegistry`, read by `metrics-registry-lint.sh`), `deploy/monitoring/metric-registry.yaml` (the full inventory with the label vocabulary) and `metric-lint.yaml` (the CI checks).
+  - **Governance:** `metrics/registry.go` (`PlatformRegistry` + `DomainRegistry`, read by `metrics-registry-lint.sh`), `deploy/observability/metric-registry.yaml` (the full inventory with the label vocabulary) and `metric-lint.yaml` (the CI checks).

@@ -1,8 +1,8 @@
 # Runbooks: iam-audit-log alerts
 
-This page has one entry for every alert in [`deploy/monitoring/app-alerts.yml`](../../deploy/monitoring/app-alerts.yml) and [`deploy/monitoring/slo-rules.yml`](../../deploy/monitoring/slo-rules.yml), which [`make prometheusrule`](../../scripts/gen-prometheusrule.py) mirrors into the Helm [`PrometheusRule`](../../deploy/helm/templates/prometheusrule.yaml).
+This page has one entry for every alert in [`deploy/observability/app-alerts.yml`](../../deploy/observability/app-alerts.yml) and [`deploy/observability/slo-rules.yml`](../../deploy/observability/slo-rules.yml), which [`make prometheusrule`](../../scripts/gen-prometheusrule.py) mirrors into the Helm [`PrometheusRule`](../../deploy/helm/templates/prometheusrule.yaml).
 
-- **Headings.** Each heading is the alert name. Each entry gives the meaning, the triage queries and the mitigation, then points to the full operator procedure in [`../runbook.md`](../runbook.md) (RB-1 … RB-10). The alert's `runbook_url` annotation is an absolute link to that RB section, or to this page for the four alerts with no RB procedure; `TestAlerts_RunbookURLsResolve` checks every anchor.
+- **Headings.** Each heading is the alert name. Each entry gives the meaning, the triage queries and the mitigation, then points to the full operator procedure in [`../runbook.md`](../runbook.md) (RB-1 … RB-11). The alert's `runbook_url` annotation is an absolute link to that RB section, or to this page for the four alerts with no RB procedure; `TestAlerts_RunbookURLsResolve` checks every anchor.
 - **Labels.** Every alert on a service metric selects `domain="iam"`, `service="iam-audit-log"` and keeps `environment`. The alerts with `metric_status: proposed` read a registry metric that is not ratified yet (see [README.md](README.md#proposed-metrics-in-live-rules)).
 - **Library alerts.** Platform-level alerts on the libraries' own metrics are documented in platform-gincommon's `docs/observability/runbooks.md`.
 

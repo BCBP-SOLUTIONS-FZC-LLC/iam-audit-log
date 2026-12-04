@@ -8,7 +8,7 @@ metadata:
   {{- if or .Values.autoscaling.targetRPSPerReplica .Values.autoscaling.targetQueueDepthPerReplica }}
   annotations:
     # Both custom/external metrics come from Proposed (not yet ratified)
-    # platform_* metrics (deploy/monitoring/prometheus-adapter-rule.yaml).
+    # platform_* metrics (deploy/observability/prometheus-adapter-rule.yaml).
     observability.platform/metric-status: proposed
   {{- end }}
 spec:
@@ -39,7 +39,7 @@ spec:
     # RPS-based scaling: opt-in, off by default (§14 has no queue-depth/RPS
     # scaling requirement for this service). PREREQUISITE: prometheus-adapter
     # must be installed and configured with the rule at
-    # deploy/monitoring/prometheus-adapter-rule.yaml (it exposes gincommon's
+    # deploy/observability/prometheus-adapter-rule.yaml (it exposes gincommon's
     # platform_http_requests_total as platform_http_requests_per_second).
     # Without it this metric is silently absent from the custom metrics API
     # and the HPA falls back to CPU/memory only.
@@ -53,10 +53,10 @@ spec:
     {{- end }}
     {{- if .Values.autoscaling.targetQueueDepthPerReplica }}
     # Queue-backlog scaling: opt-in, off by default. Scales on the total
-    # backlog of the 11 inbound audit queues (platform_queue_depth, Proposed,
+    # backlog of the 12 inbound audit queues (platform_queue_depth, Proposed,
     # summed by prometheus-adapter as
     # platform_queue_depth_audit_log). PREREQUISITE: the external rule in
-    # deploy/monitoring/prometheus-adapter-rule.yaml.
+    # deploy/observability/prometheus-adapter-rule.yaml.
     - type: External
       external:
         metric:

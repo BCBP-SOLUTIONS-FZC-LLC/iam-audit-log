@@ -23,7 +23,7 @@ New in the same step:
 - Tier 1: `platform_retry_total`, `platform_duplicate_messages_total`, `platform_event_propagation_seconds`, `platform_queue_depth` and `platform_dlq_depth`.
 - Tier 2: `iam_rls_violations_total` was registered earlier but never incremented. It is now fed through `audit_rls_violation_counts()` (migration `000010`).
 
-All three removed names were emitted in parallel, marked `deprecated` in `deploy/monitoring/metric-registry.yaml`, until step 2.
+All three removed names were emitted in parallel, marked `deprecated` in `deploy/observability/metric-registry.yaml`, until step 2.
 
 ## 2. Platform library migration (gincommon v1.4.0, 2026-10-02)
 

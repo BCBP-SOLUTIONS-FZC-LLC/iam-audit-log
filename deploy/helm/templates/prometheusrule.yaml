@@ -1,7 +1,7 @@
 {{- /*
 PrometheusRule for iam-audit-log: the alerts, recording rules and SLOs (LLD
 §11; Enterprise Platform Observability Standard, gap 46). GENERATED from
-deploy/monitoring/{app-alerts,recording-rules,slo-rules}.yml by
+deploy/observability/{app-alerts,recording-rules,slo-rules}.yml by
 scripts/gen-prometheusrule.py; do not edit by hand.
 TestAlerts_StaticMirrorMatchesHelm keeps it identical to those files.
 Prometheus template braces are escaped for Helm.

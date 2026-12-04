@@ -1,6 +1,6 @@
 // Package metrics registers this service's Prometheus collectors per the
 // Enterprise Platform Observability Standard's three-tier taxonomy (LLD §11;
-// deploy/monitoring/metric-registry.yaml is the inventory, checked by
+// deploy/observability/metric-registry.yaml is the inventory, checked by
 // test/unit/metrics_registry_test.go):
 //
 //   - Tier 1 — platform_* : cross-domain concepts (message-consumption

@@ -200,3 +200,49 @@ func TestIsDev(t *testing.T) {
 		}
 	}
 }
+
+func TestAppEnv(t *testing.T) {
+	t.Setenv("APP_ENV", "")
+	if got := AppEnv(); got != "dev" {
+		t.Errorf("AppEnv default = %q, want dev", got)
+	}
+	t.Setenv("APP_ENV", "staging")
+	if got := AppEnv(); got != "staging" {
+		t.Errorf("AppEnv = %q, want staging", got)
+	}
+}
+
+func TestMigrationDSN_PrefersMigrationURL(t *testing.T) {
+	c := Server{MigrationDatabaseURL: "postgres://migrator"}
+	if got := c.MigrationDSN(); got != "postgres://migrator" {
+		t.Errorf("MigrationDSN = %q, want the migrator DSN", got)
+	}
+}
+
+func TestQueueFilterPolicy(t *testing.T) {
+	if got := (Queue{}).FilterPolicy(); got != "" {
+		t.Errorf("catch-all queue FilterPolicy = %q, want empty", got)
+	}
+	q := Queue{FilterEventTypes: []string{"a", "b"}}
+	if got, want := q.FilterPolicy(), `{"EventType":["a","b"]}`; got != want {
+		t.Errorf("FilterPolicy = %s, want %s", got, want)
+	}
+}
+
+func TestLoadServer_RejectsArchiveReadConcurrencyOutOfRange(t *testing.T) {
+	for _, v := range []string{"33", "100"} {
+		clearEnv(t)
+		t.Setenv("DATABASE_URL", "postgres://app")
+		t.Setenv("ARCHIVE_READ_CONCURRENCY", v)
+		_, err := LoadServer("v")
+		if err == nil || !strings.Contains(err.Error(), "ARCHIVE_READ_CONCURRENCY: must be between 1 and 32") {
+			t.Errorf("ARCHIVE_READ_CONCURRENCY=%s: err = %v", v, err)
+		}
+	}
+	clearEnv(t)
+	t.Setenv("DATABASE_URL", "postgres://app")
+	t.Setenv("ARCHIVE_READ_CONCURRENCY", "32")
+	if _, err := LoadServer("v"); err != nil {
+		t.Errorf("32 is the inclusive upper bound: %v", err)
+	}
+}

@@ -2,6 +2,9 @@ package unit_test
 
 import (
 	"encoding/json"
+	"time"
+
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/cmd/reconciler/jobs"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,17 +29,22 @@ type helmValues struct {
 	Cronjobs map[string]struct {
 		JobName           string `yaml:"jobName"`
 		ConcurrencyPolicy string `yaml:"concurrencyPolicy"`
+		ActiveDeadline    int    `yaml:"activeDeadlineSeconds"`
 	} `yaml:"cronjobs"`
 	NetworkPolicy struct {
 		Enabled                bool             `yaml:"enabled"`
 		InternalCallers        []map[string]any `yaml:"internalCallers"`
 		AllowNoInternalCallers bool             `yaml:"allowNoInternalCallers"`
+		Egress                 struct {
+			AllowUnrestricted bool `yaml:"allowUnrestricted"`
+		} `yaml:"egress"`
 	} `yaml:"networkPolicy"`
 	Mesh struct {
 		AcknowledgeNoMesh   bool `yaml:"acknowledgeNoMesh"`
 		AuthorizationPolicy struct {
-			Enabled                  bool     `yaml:"enabled"`
-			InternalCallerPrincipals []string `yaml:"internalCallerPrincipals"`
+			Enabled                    bool     `yaml:"enabled"`
+			InternalCallerPrincipals   []string `yaml:"internalCallerPrincipals"`
+			ProvenanceReaderPrincipals []string `yaml:"provenanceReaderPrincipals"`
 		} `yaml:"authorizationPolicy"`
 	} `yaml:"mesh"`
 }
@@ -146,6 +154,20 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 			t.Errorf("principal %q must be an exact SPIFFE id", p)
 		}
 	}
+	// D-31 / LLD AL-7: the cross-tenant provenance read is admitted only to a
+	// subset of the writers, and never to a Commercial service.
+	readers := v.Mesh.AuthorizationPolicy.ProvenanceReaderPrincipals
+	if len(readers) == 0 {
+		t.Error("mesh.authorizationPolicy.provenanceReaderPrincipals must not be empty")
+	}
+	for _, p := range readers {
+		if !slices.Contains(v.Mesh.AuthorizationPolicy.InternalCallerPrincipals, p) {
+			t.Errorf("AL-7 reader %q is not a listed internal caller", p)
+		}
+		if strings.HasPrefix(p, "cluster.local/ns/commercial/") || strings.HasPrefix(p, "cluster.local/ns/billing/") {
+			t.Errorf("AL-7 reader %q: Commercial services have no cross-tenant read (D-31)", p)
+		}
+	}
 	if !v.NetworkPolicy.Enabled || len(v.NetworkPolicy.InternalCallers) == 0 || v.NetworkPolicy.AllowNoInternalCallers {
 		t.Errorf("networkPolicy defaults = %+v: an explicit internal caller list is required", v.NetworkPolicy)
 	}
@@ -155,12 +177,29 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 	}
 	mesh := string(repoFile(t, "deploy/helm/templates/mesh.yaml"))
 	for _, want := range []string{
-		`paths: ["/api/v1/internal/*"]`, `paths: ["/api/v1/audit/*"]`, `notPrincipals: ["*"]`,
+		`paths: ["/api/v1/internal/audit-entries", "/api/v1/internal/audit-entries:batch"]`,
+		`paths: ["/api/v1/internal/audit/events", "/api/v1/internal/audit/events/*"]`,
+		`paths: ["/api/v1/audit/*"]`, `notPrincipals: ["*"]`,
 		"APP_ENV=prod requires mesh.authorizationPolicy.enabled", "requires mesh.authorizationPolicy.internalCallerPrincipals",
+		"requires mesh.authorizationPolicy.provenanceReaderPrincipals",
 	} {
 		if !strings.Contains(mesh, want) {
 			t.Errorf("mesh.yaml missing %q", want)
 		}
+	}
+	// Egress: the 443 / 5432+6432 / 4317 rules take values-driven destinations,
+	// and prod refuses to render without them (or an explicit exception).
+	for _, want := range []string{
+		`include "iam-audit-log.egressTo" $eg.aws`, `include "iam-audit-log.egressTo" $eg.postgres`,
+		`include "iam-audit-log.egressTo" $eg.otel`, "APP_ENV=prod requires networkPolicy.egress.%s.cidrs",
+		"allowUnrestricted",
+	} {
+		if !strings.Contains(np, want) {
+			t.Errorf("networkpolicy.yaml missing %q", want)
+		}
+	}
+	if v.NetworkPolicy.Egress.AllowUnrestricted {
+		t.Error("networkPolicy.egress.allowUnrestricted must default to false")
 	}
 	if !strings.Contains(np, "networkPolicy.internalCallers must list") {
 		t.Error("networkpolicy.yaml must refuse an empty internal caller list")
@@ -264,5 +303,34 @@ func TestDockerfile_Contract(t *testing.T) {
 		if strings.HasPrefix(line, "FROM ") && !strings.Contains(line, "@sha256:") {
 			t.Errorf("unpinned base image: %s", line)
 		}
+	}
+}
+
+// Each CronJob's activeDeadlineSeconds must outlast its job's run deadline,
+// and the job's lease TTL (deadline + margin) must expire before the Job's
+// own deadline passes by more than the margin: a stalled run frees its lease
+// promptly, and a frequent job is not locked out by a crashed run.
+func TestHelm_CronJobDeadlinesMatchJobDeadlines(t *testing.T) {
+	v := loadValues(t)
+	timeout, err := time.ParseDuration(v.ReconcilerEnv["RECONCILER_TIMEOUT"])
+	if err != nil {
+		t.Fatalf("RECONCILER_TIMEOUT: %v", err)
+	}
+	for name, j := range v.Cronjobs {
+		if _, ok := jobs.Registry()[j.JobName]; !ok {
+			t.Errorf("cronjobs.%s: job %q is not registered", name, j.JobName)
+			continue
+		}
+		deadline := jobs.JobDeadline(j.JobName, timeout)
+		active := time.Duration(j.ActiveDeadline) * time.Second
+		if active <= deadline {
+			t.Errorf("cronjobs.%s: activeDeadlineSeconds %v must exceed the job deadline %v", name, active, deadline)
+		}
+		if lease := jobs.LeaseTTL(j.JobName, timeout); lease > active {
+			t.Errorf("cronjobs.%s: lease TTL %v outlives activeDeadlineSeconds %v", name, lease, active)
+		}
+	}
+	if jobs.LeaseTTL("redaction-retry", timeout) >= 15*time.Minute {
+		t.Error("redaction-retry runs every 15m: its lease must expire before the next run")
 	}
 }

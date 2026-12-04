@@ -71,6 +71,9 @@ type DirectWriteCommand struct {
 	Metadata        json.RawMessage
 }
 
+// MaxEntryTypeLen bounds entry_type (every taxonomy value is far shorter).
+const MaxEntryTypeLen = 128
+
 // MaxIdempotencyKeyLen bounds the key (it becomes source_event_id).
 const MaxIdempotencyKeyLen = 256
 
@@ -98,6 +101,33 @@ func BuildDirectWriteEntry(cmd DirectWriteCommand, maxMetadataBytes int) (AuditE
 	} {
 		if strings.TrimSpace(fv.value) == "" {
 			return zero, NewError(ErrInvalidRequest, fv.field+" is required")
+		}
+	}
+	for _, fv := range [...]struct {
+		field, value string
+		max          int
+	}{
+		{"entry_type", cmd.EntryType, MaxEntryTypeLen},
+		{"action", cmd.Action, MaxActionLen},
+		{"source_service", cmd.SourceService, MaxSourceServiceLen},
+		{"source_event_type", cmd.SourceEventType, MaxSourceEventTypeLen},
+		{"actor.display", cmd.Actor.Display, MaxActorDisplayLen},
+		{"user_agent", cmd.UserAgent, MaxUserAgentLen},
+		{"trace_id", cmd.TraceID, MaxTraceIDLen},
+		{"ip_address", cmd.IPAddress, 64},
+		{"actor.type", string(cmd.Actor.Type), 64},
+		{"actor.id", cmd.Actor.ID, 64},
+	} {
+		if err := checkText(fv.field, fv.value, fv.max); err != nil {
+			return zero, err
+		}
+	}
+	if cmd.Target != nil {
+		if err := checkText("target.type", cmd.Target.Type, MaxTargetTypeLen); err != nil {
+			return zero, err
+		}
+		if err := checkText("target.id", cmd.Target.ID, MaxTargetIDLen); err != nil {
+			return zero, err
 		}
 	}
 	if cmd.OccurredAt.IsZero() {
@@ -129,7 +159,7 @@ func BuildDirectWriteEntry(cmd DirectWriteCommand, maxMetadataBytes int) (AuditE
 		EntryType:       cmd.EntryType,
 		Action:          cmd.Action,
 		Actor:           ActorRef{Type: cmd.Actor.Type, ID: strings.ToLower(cmd.Actor.ID), Display: cmd.Actor.Display},
-		Target:          cmd.Target,
+		Target:          normalizeTarget(cmd.Target),
 		SourceService:   cmd.SourceService,
 		SourceEventType: cmd.SourceEventType,
 		SourceEventID:   cmd.IdempotencyKey,
@@ -140,6 +170,14 @@ func BuildDirectWriteEntry(cmd DirectWriteCommand, maxMetadataBytes int) (AuditE
 		TraceID:         cmd.TraceID,
 		Metadata:        meta,
 	}, nil
+}
+
+// normalizeTarget returns a copy of t with a user target's UUID id lowercased.
+func normalizeTarget(t *TargetRef) *TargetRef {
+	if t == nil {
+		return nil
+	}
+	return &TargetRef{Type: t.Type, ID: normalizeTargetID(t.Type, t.ID)}
 }
 
 // NormalizeMetadata returns raw as a compact JSON object ({} when absent),
@@ -156,6 +194,15 @@ func NormalizeMetadata(raw json.RawMessage, maxBytes int) (json.RawMessage, erro
 	var buf bytes.Buffer
 	if err := json.Compact(&buf, trimmed); err != nil {
 		return nil, NewError(ErrInvalidRequest, "metadata is not valid JSON")
+	}
+	if bytes.Contains(buf.Bytes(), []byte(`\u0000`)) {
+		var v any
+		if err := json.Unmarshal(buf.Bytes(), &v); err != nil {
+			return nil, NewError(ErrInvalidRequest, "metadata is not valid JSON")
+		}
+		if jsonHasNUL(v) {
+			return nil, NewError(ErrInvalidRequest, "metadata must not contain NUL bytes")
+		}
 	}
 	if maxBytes > 0 && buf.Len() > maxBytes {
 		return nil, NewError(ErrMetadataTooLarge, "metadata exceeds the size cap").

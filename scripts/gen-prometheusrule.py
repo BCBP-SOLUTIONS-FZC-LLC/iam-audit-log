@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate deploy/helm/templates/prometheusrule.yaml from the static rule files.
 
-The static files under deploy/monitoring/ are the source of truth
+The static files under deploy/observability/ are the source of truth
 (app-alerts.yml, recording-rules.yml, slo-rules.yml). This script
 concatenates their groups into one PrometheusRule, templating the release
 name into `job` selectors and escaping Prometheus template braces for Helm.
@@ -20,7 +20,7 @@ FULLNAME = '{{ include "iam-audit-log.fullname" . }}'
 HEADER = '''{{- /*
 PrometheusRule for iam-audit-log: the alerts, recording rules and SLOs (LLD
 §11; Enterprise Platform Observability Standard, gap 46). GENERATED from
-deploy/monitoring/{app-alerts,recording-rules,slo-rules}.yml by
+deploy/observability/{app-alerts,recording-rules,slo-rules}.yml by
 scripts/gen-prometheusrule.py; do not edit by hand.
 TestAlerts_StaticMirrorMatchesHelm keeps it identical to those files.
 Prometheus template braces are escaped for Helm.
@@ -56,7 +56,7 @@ def templatize(body: str) -> str:
 def main() -> None:
     parts = []
     for name in SOURCES:
-        text = (ROOT / "deploy" / "monitoring" / name).read_text()
+        text = (ROOT / "deploy" / "observability" / name).read_text()
         parts.append(templatize(groups_body(text)))
     body = "\n\n".join(parts)
     indented = "\n".join(("  " + line) if line else line for line in body.split("\n"))

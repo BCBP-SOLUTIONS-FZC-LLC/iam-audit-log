@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -369,5 +370,49 @@ func TestBuildBusEntry_TokenAddOnRefund_BLOQ23(t *testing.T) {
 	e, _, _ = BuildBusEntry(purchase, 8192, t0)
 	if e.EntryType != "billing.token_addon.purchased" {
 		t.Errorf("purchase → %s", e.EntryType)
+	}
+}
+
+func TestBuildBusEntry_UserTargetIDLowercased(t *testing.T) {
+	up := strings.ToUpper(uid)
+	e, _, err := BuildBusEntry(ev(TopicUser, "UserDeleted", "iam-system", `{"user_id":"`+up+`"}`), 8192, t0)
+	if err != nil || e.Target == nil || e.Target.ID != uid {
+		t.Fatalf("target = %+v err = %v", e.Target, err)
+	}
+	b := ev(TopicUser, "UserDeleted", "iam-system", `{}`)
+	b.Subject = up
+	e, _, _ = BuildBusEntry(b, 8192, t0)
+	if e.Target == nil || e.Target.ID != uid {
+		t.Fatalf("subject-derived target = %+v", e.Target)
+	}
+	o := ev("other.events", "Thing", "iam-system", `{}`)
+	o.Subject = up
+	e, _, _ = BuildBusEntry(o, 8192, t0)
+	if e.Target == nil || e.Target.Type != "subject" || e.Target.ID != uid {
+		t.Fatalf("subject target = %+v", e.Target)
+	}
+}
+
+func TestBuildBusEntry_SanitisesNULAndLongFields(t *testing.T) {
+	b := ev(TopicUser, "UserUpdated", "iam-system", `{"user_id":"`+uid+`","note":"a\u0000b","n":["x\u0000"]}`)
+	b.UserAgent = "ua\x00" + strings.Repeat("é", 400)
+	b.TraceID = strings.Repeat("t", 500)
+	b.Source = "svc\x00"
+	e, _, err := BuildBusEntry(b, 8192, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsRune(e.UserAgent, 0) || len(e.UserAgent) > MaxUserAgentLen || !utf8.ValidString(e.UserAgent) {
+		t.Errorf("user agent not sanitized: %d bytes", len(e.UserAgent))
+	}
+	if len(e.TraceID) != MaxTraceIDLen || e.SourceService != "svc" {
+		t.Errorf("trace/source = %d / %q", len(e.TraceID), e.SourceService)
+	}
+	if strings.Contains(string(e.Metadata), `\u0000`) {
+		t.Errorf("metadata still has NUL: %s", e.Metadata)
+	}
+	m := meta(t, e)
+	if m["note"] != "ab" || m[MarkerSanitized] != true {
+		t.Errorf("metadata = %v", m)
 	}
 }

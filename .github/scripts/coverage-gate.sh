@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Enforces minimum total test coverage (default 95%).
+# Enforces minimum total test coverage (default 98%).
 set -euo pipefail
 
-THRESHOLD="${COVERAGE_THRESHOLD:-95}"
+THRESHOLD="${COVERAGE_THRESHOLD:-98}"
 
 test -f coverage.out || {
   echo "::error file=coverage.out,title=Coverage gate::coverage.out missing — run 'make test-ci' before the coverage gate"

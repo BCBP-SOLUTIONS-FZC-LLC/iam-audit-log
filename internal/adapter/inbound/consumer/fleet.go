@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/domain"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-events/v2/pkg/events"
@@ -58,17 +59,49 @@ type Metrics interface {
 	DeadLettered(eventType string)
 }
 
+// Restart backoff for a consumer whose receive loop returned: the delay
+// doubles from restartInitialBackoff up to restartMaxBackoff, and resets
+// once a run lasted at least restartHealthyAfter.
+const (
+	restartInitialBackoff = time.Second
+	restartMaxBackoff     = time.Minute
+	restartHealthyAfter   = time.Minute
+)
+
 type running struct {
-	name     string
+	name   string
+	build  func() (events.Consumer, error)
+	exited atomic.Bool
+	err    atomic.Pointer[error]
+
+	mu       sync.Mutex
 	consumer events.Consumer
-	exited   atomic.Bool
-	err      atomic.Value // error
 }
 
-// Fleet runs every configured queue's consumer.
+func (r *running) current() events.Consumer {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.consumer
+}
+
+func (r *running) set(c events.Consumer) {
+	r.mu.Lock()
+	r.consumer = c
+	r.mu.Unlock()
+}
+
+// Fleet runs every configured queue's consumer. A consumer whose receive loop
+// returns is rebuilt and restarted with capped exponential backoff, so a
+// transient failure never leaves a queue unconsumed until the pod is replaced;
+// /readyz fails only while the consumer is down.
 type Fleet struct {
 	consumers []*running
 	wg        sync.WaitGroup
+
+	stopOnce sync.Once
+	stopCh   chan struct{}
+
+	initialBackoff, maxBackoff, healthyAfter time.Duration
 }
 
 // NewFleet builds one consumer per queue with a configured URL. handlerFor
@@ -76,7 +109,10 @@ type Fleet struct {
 // extra carries fleet-wide options (e.g. WithVisibilityTimeout from
 // SQS_VISIBILITY_TIMEOUT).
 func NewFleet(queues []Queue, build Builder, codec events.Codec, m Metrics, handlerFor func(Queue) events.Handler, extra ...events.ConsumerOption) (*Fleet, error) {
-	f := &Fleet{}
+	f := &Fleet{
+		stopCh:         make(chan struct{}),
+		initialBackoff: restartInitialBackoff, maxBackoff: restartMaxBackoff, healthyAfter: restartHealthyAfter,
+	}
 	for _, q := range queues {
 		if q.URL == "" {
 			continue
@@ -91,11 +127,15 @@ func NewFleet(queues []Queue, build Builder, codec events.Codec, m Metrics, hand
 			events.WithMaxReceiveCount(dlqObserveReceiveCount),
 			events.WithDeadLetterHandler(deadLetter(q, m)),
 		}, extra...)
-		c, err := build(q.URL, handlerFor(q), opts...)
+		handler := handlerFor(q)
+		mk := func() (events.Consumer, error) { return build(q.URL, handler, opts...) }
+		c, err := mk()
 		if err != nil {
 			return nil, fmt.Errorf("build %s consumer: %w", q.Name, err)
 		}
-		f.consumers = append(f.consumers, &running{name: q.Name, consumer: c})
+		r := &running{name: q.Name, build: mk}
+		r.set(c)
+		f.consumers = append(f.consumers, r)
 	}
 	return f, nil
 }
@@ -103,21 +143,84 @@ func NewFleet(queues []Queue, build Builder, codec events.Codec, m Metrics, hand
 // Len reports how many consumers the fleet runs.
 func (f *Fleet) Len() int { return len(f.consumers) }
 
-// Start launches every consumer on its own goroutine.
+// Start launches every consumer on its own supervised goroutine. onExit is
+// called each time a receive loop returns an error (other than cancellation);
+// the consumer is then rebuilt and restarted after a backoff until ctx is
+// cancelled or Stop is called.
 func (f *Fleet) Start(ctx context.Context, onExit func(queue string, err error)) {
 	for _, r := range f.consumers {
 		f.wg.Add(1)
 		go func(r *running) {
 			defer f.wg.Done()
-			err := r.consumer.Start(ctx)
-			if err != nil {
-				r.err.Store(err)
-			}
-			r.exited.Store(true)
-			if onExit != nil && err != nil && !errors.Is(err, context.Canceled) {
-				onExit(r.name, err)
-			}
+			f.supervise(ctx, r, onExit)
 		}(r)
+	}
+}
+
+func (f *Fleet) supervise(ctx context.Context, r *running, onExit func(string, error)) {
+	backoff := f.initialBackoff
+	for {
+		if ctx.Err() != nil || f.stopping() {
+			return
+		}
+		started := time.Now()
+		err := r.current().Start(ctx)
+		if err != nil {
+			r.err.Store(&err)
+		}
+		r.exited.Store(true)
+		if ctx.Err() != nil || f.stopping() {
+			return
+		}
+		if onExit != nil && err != nil && !errors.Is(err, context.Canceled) {
+			onExit(r.name, err)
+		}
+		if time.Since(started) >= f.healthyAfter {
+			backoff = f.initialBackoff
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-f.stopCh:
+			return
+		case <-time.After(backoff):
+		}
+		if backoff *= 2; backoff > f.maxBackoff {
+			backoff = f.maxBackoff
+		}
+		c, berr := r.build()
+		if berr != nil {
+			werr := fmt.Errorf("rebuild consumer: %w", berr)
+			r.err.Store(&werr)
+			if onExit != nil {
+				onExit(r.name, berr)
+			}
+			// Retry the build after the next backoff; the consumer stays down.
+			for berr != nil {
+				select {
+				case <-ctx.Done():
+					return
+				case <-f.stopCh:
+					return
+				case <-time.After(backoff):
+				}
+				if backoff *= 2; backoff > f.maxBackoff {
+					backoff = f.maxBackoff
+				}
+				c, berr = r.build()
+			}
+		}
+		r.set(c)
+		r.exited.Store(false)
+	}
+}
+
+func (f *Fleet) stopping() bool {
+	select {
+	case <-f.stopCh:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -128,11 +231,12 @@ func (f *Fleet) Start(ctx context.Context, onExit func(queue string, err error))
 // drain, and would add up to 11 drain timeouts against
 // terminationGracePeriodSeconds.
 func (f *Fleet) Stop() error {
+	f.stopOnce.Do(func() { close(f.stopCh) })
 	errs := make([]error, len(f.consumers))
 	var stopping sync.WaitGroup
 	for i, r := range f.consumers {
 		stopping.Go(func() {
-			if err := r.consumer.Stop(); err != nil {
+			if err := r.current().Stop(); err != nil {
 				errs[i] = fmt.Errorf("%s: %w", r.name, err)
 			}
 		})
@@ -147,8 +251,8 @@ func (f *Fleet) Stop() error {
 func (f *Fleet) Health(context.Context) error {
 	for _, r := range f.consumers {
 		if r.exited.Load() {
-			if err, ok := r.err.Load().(error); ok && err != nil {
-				return fmt.Errorf("%s consumer stopped: %w", r.name, err)
+			if ep := r.err.Load(); ep != nil && *ep != nil {
+				return fmt.Errorf("%s consumer stopped: %w", r.name, *ep)
 			}
 			return fmt.Errorf("%s consumer stopped", r.name)
 		}

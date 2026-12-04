@@ -19,9 +19,9 @@ import (
 // disabled too).
 func TestOpsQueues(t *testing.T) {
 	cfg := config.Server{Queues: []config.Queue{
-		{Name: "user-audit-q", URL: "http://sqs/000/user-audit-q"},
+		{Name: "user-audit-q", URL: "http://sqs/000/user-audit-q", DLQURL: "http://sqs/000/user-audit-q-dlq"},
 		{Name: "auth-audit-q", URL: ""},
-		{Name: "tender-audit-q", URL: "http://sqs/000/tender-audit-q"},
+		{Name: "tender-audit-q", URL: "http://sqs/000/tender-audit-q", DLQURL: "http://sqs/000/tender-audit-q-dlq"},
 	}}
 	got := opsQueues(cfg)
 	want := []service.OpsQueue{

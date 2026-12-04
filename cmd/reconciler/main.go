@@ -131,7 +131,7 @@ func run() int {
 		return 1
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), cfg.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), jobs.JobDeadline(jobName, cfg.Timeout))
 	defer cancel()
 	ctx, endSpan := telemetry.NewTracer(cfg.ServiceName).StartSpan(ctx, "reconciler."+jobName)
 	defer endSpan()
@@ -173,10 +173,10 @@ func run() int {
 	archives := pgadapter.NewArchiveRepository(pool)
 
 	// One run per job at a time, manual Jobs included (migration 000011). A
-	// lease left by a crashed run expires after the run deadline.
+	// lease left by a crashed run expires shortly after the job's deadline.
 	lease := pgadapter.NewJobLease(pool)
 	holder := leaseHolder()
-	acquired, err := lease.Claim(ctx, jobName, holder, cfg.Timeout+5*time.Minute)
+	acquired, err := lease.Claim(ctx, jobName, holder, jobs.LeaseTTL(jobName, cfg.Timeout))
 	if err != nil {
 		log.Error("claim job lease", "job", jobName, "error", err.Error())
 		return 1

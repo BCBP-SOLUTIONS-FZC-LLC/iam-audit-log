@@ -2,7 +2,7 @@
 
 // Package postgres_test is the Postgres-tier suite (LLD §14 "Postgres (RLS)"
 // / "Postgres (partition)" rows), mirroring iam-org-membership/test/postgres:
-// a fresh PostgreSQL 15 testcontainer per test, every embedded migration
+// a fresh PostgreSQL 19 testcontainer per test, every embedded migration
 // applied as superuser, and one pgcommon pool per LLD §4.3 runtime role:
 //
 //	appPool   — audit_app (NOBYPASSRLS), GUCProvider bound: every checkout

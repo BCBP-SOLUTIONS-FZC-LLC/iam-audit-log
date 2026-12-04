@@ -14,7 +14,7 @@ Ground truth is the code, in this order:
 - `internal/core/domain/{taxonomy,errors,sentinels,actor}.go`;
 - `internal/adapter/inbound/http/{router,middleware,ingest_handler,errors}.go`;
 - `internal/adapter/outbound/postgres/migrations/`;
-- `deploy/helm/` (`values.yaml`, `templates/mesh.yaml`), `deploy/monitoring/` (`metric-registry.yaml`, the rule files);
+- `deploy/helm/` (`values.yaml`, `templates/mesh.yaml`), `deploy/observability/` (`metric-registry.yaml`, the rule files);
 - `go.mod`, `Makefile`, `.github/workflows/`, `.github/scripts/`, `Dockerfile`;
 - `test/` (which tests enforce what).
 
@@ -55,12 +55,12 @@ Where the LLD and a BUILD_PLAN decision disagree, the decision is the implemente
    - the newest decision id (BUILD_PLAN vs CLAUDE.md "D-1..D-n");
    - the consumed topic/queue count (`api/asyncapi.yaml` receive operations vs README, VERSIONING, CLAUDE.md);
    - the entry_type count (taxonomy vs LLD §25 vs `taxonomy_test.go`);
-   - the coverage gate (95%) and the latest merged figure with its date;
+   - the coverage gate (98%) and the latest merged figure with its date;
    - which callers are admitted (Helm `internalCallerPrincipals` / `networkPolicy.internalCallers` vs LLD §10.2/§18.2 vs README);
    - the roles each internal route accepts;
    - what `[Unreleased]` holds;
    - the open items in RELEASE_CHECKLIST.
-4. **Shipped vs unreleased.** Check VERSIONING.md and the CHANGELOG for the current release state. Today the service's tags are `v0.1.0` (never published: its release run failed), `v0.1.1` (the first published release), `v0.2.0`, `v0.3.0`, `v0.4.0` and `v0.5.0` (current; all published with the deploy gate skipped, D-29), and it has never been deployed. A document must not:
+4. **Shipped vs unreleased.** Check VERSIONING.md and the CHANGELOG for the current release state. Today the service's tags are `v0.1.0` (never published: its release run failed), `v0.1.1` (the first published release), `v0.2.0`, `v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0` and `v0.7.0` (current; all published with the deploy gate skipped, D-29), and it has never been deployed. A document must not:
    - describe a release, tag, image or deployment that does not exist;
    - call something "pending" that the CHANGELOG or BUILD_PLAN already records as done;
    - say "deployed" or "in production" of anything.
@@ -72,7 +72,7 @@ Where the LLD and a BUILD_PLAN decision disagree, the decision is the implemente
    - §11 Tier-3 rows vs collectors (`TestMetrics_LLDTier3Registered`);
    - `docs/observability/metric-registry.md` vs registry (`make metrics-lint`);
    - alert `runbook_url` anchors vs `docs/observability/runbooks.md` headings (`TestAlerts_RunbookURLsResolve`);
-   - Helm `PrometheusRule` vs `deploy/monitoring/*.yml` (`make prometheusrule`);
+   - Helm `PrometheusRule` vs `deploy/observability/*.yml` (`make prometheusrule`);
    - swagger vs handler annotations (`make swag-check`);
    - CHANGELOG updated when `internal/`, `api/` or `deploy/` change (`changelog-check.yml`).
 6. **Diagrams.** `ARCHITECTURE.md` has inline `mermaid` fences, and `docs/architecture/mermaid/*.mmd` holds the diagram sources. No test keeps them in sync, so check by hand:

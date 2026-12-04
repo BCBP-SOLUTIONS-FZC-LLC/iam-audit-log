@@ -23,7 +23,7 @@ All run with `concurrencyPolicy: Forbid`, and each run also claims a lease row, 
 
 ## Metrics and alerts
 
-- **Standard:** the Enterprise Platform Observability Standard (LLD §11 rev 0.26, gap 46). Every series carries `{domain="iam", service="iam-audit-log", environment}`, injected by gincommon. Tier-1 `platform_*` (libraries; five built by the service from the registry), Tier-2 `iam_rls_violations_total` (registry, proposed), Tier-3 `iam_audit_log_*`. Docs: `docs/observability/` (README, generated `metric-registry.md`, `migration.md`, per-alert `runbooks.md`). The service inventory is `deploy/monitoring/metric-registry.yaml`; the shared-name ledger is `internal/adapter/outbound/metrics/registry.go`. `make metrics-lint` / `make metrics-inventory`.
+- **Standard:** the Enterprise Platform Observability Standard (LLD §11 rev 0.26, gap 46). Every series carries `{domain="iam", service="iam-audit-log", environment}`, injected by gincommon. Tier-1 `platform_*` (libraries; five built by the service from the registry), Tier-2 `iam_rls_violations_total` (registry, proposed), Tier-3 `iam_audit_log_*`. Docs: `docs/observability/` (README, generated `metric-registry.md`, `migration.md`, per-alert `runbooks.md`). The service inventory is `deploy/observability/metric-registry.yaml`; the shared-name ledger is `internal/adapter/outbound/metrics/registry.go`. `make metrics-lint` / `make metrics-inventory`.
 - **Collectors:** all are in `internal/adapter/outbound/metrics/business.go`.
 - **Ops gauges (D-21):** `cmd/server` publishes these from `audit_ops_stats()`, SQS and `audit_rls_violation_counts()`:
   - `platform_queue_depth`, `platform_dlq_depth` (per inbound queue);
@@ -32,7 +32,7 @@ All run with `concurrencyPolicy: Forbid`, and each run also claims a lease row, 
 - **Removed names:** the pre-standard names and the three gap-46 twins are gone (see `docs/observability/migration.md`); `metricslint refs` rejects them in `deploy/` and the operator docs.
 - **Docs and lint:** `docs/observability/` (README, generated `metric-registry.md`, `migration.md`, per-alert `runbooks.md`). `make metrics-lint` runs gincommon's `metricslint`; `make metrics-inventory` regenerates the inventory.
 - **Reconciler-only counters** stay internal (no scrape endpoint on a CronJob, gap 40); the CronJob-failure alert covers them.
-- **Rules:** `deploy/monitoring/{app-alerts,recording-rules,slo-rules}.yml`. The Helm `PrometheusRule` is generated from them (`make prometheusrule`). Dashboard `dashboard-audit-log.json`; HPA adapter rules `prometheus-adapter-rule.yaml`. See `deploy/monitoring/README.md`.
+- **Rules:** `deploy/observability/{app-alerts,recording-rules,slo-rules}.yml`. The Helm `PrometheusRule` is generated from them (`make prometheusrule`). Dashboard `dashboard-audit-log.json`; HPA adapter rules `prometheus-adapter-rule.yaml`. See `deploy/observability/README.md`.
 - **Runbook:** per-alert triage in `docs/observability/runbooks.md`; every alert's `runbook_url` is an absolute link checked by `TestAlerts_RunbookURLsResolve`. Full procedures in `docs/runbook.md`, RB-1..RB-10:
 
   | Runbook | Covers |
@@ -62,7 +62,7 @@ Complete `docs/implementation/RELEASE_CHECKLIST.md` before the first AWS deploy:
 
 - `make setup && make docker-up` starts Postgres on `localhost:5548` and floci on `localhost:4573` (`scripts/init-floci.sh` creates the 14 queues plus DLQs, the Object-Lock bucket and the Glue registries). Then `make run`, and `make run-reconciler JOB=reconcile`.
 - Ports: API `:8080`, metrics `:9090`.
-- floci 2.1.0-compat supports Object Lock and echoes it back, but it refuses to overwrite a locked key where S3 would version it (gap 16). Pinned by `TestReconciler_FlociObjectLockSupport`.
+- floci 2.6.0-compat supports Object Lock, echoes it back and (unlike 2.1.0-compat, gap 16) stores an overwrite of a locked key as a new version, as S3 does. Pinned by `TestReconciler_FlociObjectLockSupport` (`flociRejectsLockedOverwrite`).
 
 ## Troubleshooting
 

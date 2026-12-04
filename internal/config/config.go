@@ -35,6 +35,37 @@ type Queue struct {
 	// exception is usage-audit-q (D-33): usage.events also carries
 	// UsagePeriodClosed, which is a Billing input, not an audit event.
 	FilterEventTypes []string
+	// DLQURL is the queue's dead-letter queue URL, used for the depth gauge:
+	// the optional <NAME>_AUDIT_DLQ_URL override, else <URL>-dlq, which
+	// LoadServer accepts only when the queue URL's last path segment ends in
+	// the frozen queue name (so the derived DLQ is "<name>-dlq").
+	DLQURL string
+}
+
+// DLQEnvVar is the optional override env var for the queue's DLQ URL, e.g.
+// AUTH_AUDIT_QUEUE_URL -> AUTH_AUDIT_DLQ_URL.
+func (q Queue) DLQEnvVar() string { return strings.TrimSuffix(q.EnvVar, "_QUEUE_URL") + "_DLQ_URL" }
+
+// resolveDLQ sets q.DLQURL from the override or the validated derivation. It
+// returns a problem description, or "".
+func (q *Queue) resolveDLQ() string {
+	if q.URL == "" {
+		return ""
+	}
+	if v := os.Getenv(q.DLQEnvVar()); v != "" {
+		if u, err := url.Parse(v); err != nil || u.Host == "" {
+			return q.DLQEnvVar() + ": must be an absolute queue URL"
+		}
+		q.DLQURL = v
+		return ""
+	}
+	u, err := url.Parse(q.URL)
+	if err != nil || u.Host == "" || !strings.HasSuffix(strings.TrimRight(u.Path, "/"), q.Name) {
+		return q.EnvVar + ": cannot derive the " + q.Name + "-dlq URL (the queue URL must end in /" + q.Name +
+			"); set " + q.DLQEnvVar() + " explicitly"
+	}
+	q.DLQURL = strings.TrimRight(q.URL, "/") + "-dlq"
+	return ""
 }
 
 // FilterPolicy is the SNS subscription FilterPolicy JSON for q, or "" for a
@@ -134,6 +165,16 @@ type Server struct {
 	ExportWorkDir         string // "" → os.TempDir()
 
 	// Ops gauges from cmd/server (decision D-21, gaps 40/41).
+	// DocsEnabled / DocsAuthToken gate the AsyncAPI routes in production
+	// (DOCS_ENABLED, DOCS_AUTH_TOKEN). Production refuses DocsEnabled
+	// without a token.
+	DocsEnabled   bool
+	DocsAuthToken string
+	// ShutdownDrain is how long /readyz fails before the HTTP listener
+	// closes on SIGTERM, so the endpoints controller stops routing first
+	// (SHUTDOWN_DRAIN; default 5s, 0 in dev/test).
+	ShutdownDrain time.Duration
+
 	OpsStatsInterval       time.Duration // OPS_STATS_INTERVAL
 	OpsStallGrace          time.Duration // OPS_ARCHIVE_STALL_GRACE: past eligibility before "stalled"
 	OpsRedactionPendingAge time.Duration // OPS_REDACTION_PENDING_AGE: pending longer than this is stuck
@@ -252,12 +293,28 @@ func LoadServer(buildVersion string) (Server, error) {
 		OpsStallGrace:          envDuration("OPS_ARCHIVE_STALL_GRACE", 48*time.Hour),
 		OpsRedactionPendingAge: envDuration("OPS_REDACTION_PENDING_AGE", 15*time.Minute),
 	}
-	for _, q := range InboundQueues() {
-		q.URL = os.Getenv(q.EnvVar)
-		c.Queues = append(c.Queues, q)
+	c.DocsEnabled = os.Getenv("DOCS_ENABLED") == "true"
+	c.DocsAuthToken = os.Getenv("DOCS_AUTH_TOKEN")
+	drainDefault := 5 * time.Second
+	if IsDev(c.AppEnv) {
+		drainDefault = 0
 	}
+	c.ShutdownDrain = envDuration("SHUTDOWN_DRAIN", drainDefault)
 
 	var problems []string
+	for _, q := range InboundQueues() {
+		q.URL = os.Getenv(q.EnvVar)
+		if p := q.resolveDLQ(); p != "" {
+			problems = append(problems, p)
+		}
+		c.Queues = append(c.Queues, q)
+	}
+	if c.DocsEnabled && c.DocsAuthToken == "" && c.AppEnv == "prod" {
+		problems = append(problems, "DOCS_AUTH_TOKEN: required when DOCS_ENABLED=true in prod")
+	}
+	if c.ShutdownDrain < 0 || c.ShutdownDrain > 30*time.Second {
+		problems = append(problems, "SHUTDOWN_DRAIN: must be between 0 and 30s")
+	}
 	if c.DatabaseURL == "" {
 		problems = append(problems, "DATABASE_URL: audit DB DSN for the audit_app role is required")
 	}

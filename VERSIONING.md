@@ -36,7 +36,7 @@ This service has no Go package for another service to import. Its "public API" i
 | Database objects consumers and operators rely on (LLD §4, §25): tables, enums, roles (`audit_app`, `audit_reconciler`, `audit_migrator`, `admin_readonly`), RLS policy / function names; the migration sequence `000001`–`000010` is append-only | Index tuning; the internals of definer function bodies, so long as their name, signature and grants are unchanged |
 | The **S3 key schemes** (LLD §15.4, §25): archive `{retention_tier}/{tenant_id}/{yyyy}/{mm}/audit_events_{yyyy}_{mm}-part-NNNN.jsonl.gz` (D-10), export `exports/{tenant_id}/{export_id}.jsonl.gz`, and the gzipped-JSONL record shape | Object part sizes (`ARCHIVE_PART_MAX_ROWS`) |
 | `deploy/helm/values.yaml` top-level key names and shapes consumers actually set (`image.*`, `env`, `serverEnv`, `reconcilerEnv`, `secrets.*`, `cronjobs.*`, `autoscaling.*`, `prometheusRule.*`, `serviceMonitor.*`, `networkPolicy.*`, replica fields) | Chart internals (`_helpers.tpl`, template structure) not exposed as a `values.yaml` key |
-| Prometheus metric **names, label sets and label vocabularies** under the Enterprise Platform Observability Standard (`deploy/monitoring/metric-registry.yaml`, `metrics/registry.go`): the 10 Canonical Tier-1 `platform_*` series, Tier-2 `iam_rls_violations_total`, and the Tier-3 `iam_audit_log_*` series. A rename follows the standard's compatibility period: old and new emitted in parallel, the old marked `deprecated` with `replaced_by` / `sunset`, and removed only after the sunset (a MINOR bump while in parallel, and removal in a MAJOR bump, or after the approved sunset) | Histogram bucket boundaries; recording-rule names; dashboard layout |
+| Prometheus metric **names, label sets and label vocabularies** under the Enterprise Platform Observability Standard (`deploy/observability/metric-registry.yaml`, `metrics/registry.go`): the 10 Canonical Tier-1 `platform_*` series, Tier-2 `iam_rls_violations_total`, and the Tier-3 `iam_audit_log_*` series. A rename follows the standard's compatibility period: old and new emitted in parallel, the old marked `deprecated` with `replaced_by` / `sunset`, and removed only after the sunset (a MINOR bump while in parallel, and removal in a MAJOR bump, or after the approved sunset) | Histogram bucket boundaries; recording-rule names; dashboard layout |
 | `GET /healthz` / `GET /readyz`: existence and meaning (`/readyz` checks Postgres and every SQS consumer; `503` otherwise) | `GET /asyncapi` and `/asyncapi.yaml` content shape (documentation surfaces, not a contract a caller must hold stable); `METRICS_PORT`'s default (a Helm default, not a SemVer surface) |
 
 AL route ids are **permanently assigned**: a removed AL-n is never reused for a new endpoint. Reusing a retired id would itself be a breaking, confusing change, even though the id is technically free.
@@ -45,7 +45,7 @@ This service holds **no third-party admin-API client** to track in a compatibili
 
 ### Guarantees
 
-- **Pre-`v1.0.0` (current status):** per [SemVer §4](https://semver.org/#spec-item-4), anything may change at any time while the major version is `0`. This service has **never been deployed** to any environment (first published release v0.1.1, current v0.5.0, all with the deploy gate skipped, D-29; the earlier `v0.1.0` tag never published; no live deployment) and has not yet committed to a stable *service* contract through a tag. That is why, for example, the gap-46 metric relabelling could be applied directly without a compatibility period on unchanged names. The table above still indicates what is *more* disruptive than what within `v0.x`: a MINOR bump is still meant to signal "safer than a MAJOR bump would have been". But a producer or caller should not yet assume `v0.x` compatibility across a MINOR bump the way it could once `v1` ships.
+- **Pre-`v1.0.0` (current status):** per [SemVer §4](https://semver.org/#spec-item-4), anything may change at any time while the major version is `0`. This service has **never been deployed** to any environment (first published release v0.1.1, current v0.7.0, all with the deploy gate skipped, D-29; the earlier `v0.1.0` tag never published; no live deployment) and has not yet committed to a stable *service* contract through a tag. That is why, for example, the gap-46 metric relabelling could be applied directly without a compatibility period on unchanged names. The table above still indicates what is *more* disruptive than what within `v0.x`: a MINOR bump is still meant to signal "safer than a MAJOR bump would have been". But a producer or caller should not yet assume `v0.x` compatibility across a MINOR bump the way it could once `v1` ships.
 - **MAJOR (once `v1` ships):** we avoid breaking changes to the runtime contract within `v1.x`. A breaking change ships as `v2.0.0` with migration notes in the CHANGELOG. Retention tiers never shorten, in any version (AL-INV-6).
 - **MINOR:** safe to redeploy without changing producer topics, caller URLs, or Helm values, unless you opt into a new capability.
 - **PATCH:** drop-in image replacement; upgrade recommended for security fixes (every image is CVE-scanned, see below).
@@ -54,7 +54,9 @@ This service holds **no third-party admin-API client** to track in a compatibili
 
 | Version | Status | Image tag | Notes |
 |---------|--------|-----------|-------|
-| `v0.5.0` (2026-11-29) | **Released, not deployed** | `0.5.0` | MINOR: 47 `tender.events` entry types (Tender TND-Q7; vocabulary 152), LLD rev 0.40. Helm chart `version` / `appVersion` `0.5.0`. Deploy gate skipped (D-29) |
+| `v0.7.0` (2026-12-04) | **Released, not deployed** | `0.7.0` | MINOR: security and production hardening (mesh AL-7 reader split, NetworkPolicy egress values required in prod, consumer self-restart, redaction case fix with migration 000012, input validation, shutdown drain, per-job reconciler leases, DR runbook RB-11), Go 1.27.4 and latest dependencies, PostgreSQL 19 for dev/tests, debian13 runtime image, merged coverage 98.1% with a 98% gate. LLD rev 0.45. Helm chart `version` / `appVersion` `0.7.0`. Deploy gate skipped (D-29) |
+| `v0.6.0` (2026-12-03) | Superseded, not deployed | `0.6.0` | MINOR: Entitlements `billing.token_addon.expiry_deferred`, `billing.token_addon.shortfall_resolved`, `config.trial_assignment.set`; Usage & Metering admitted to AL-5 with `commercial.usage.corrected`; `usage-audit-q` filtered to the quota types (D-33); `tenant_entitlements_changed` wire type mapped (vocabulary 156), LLD rev 0.45. Helm chart `version` / `appVersion` `0.6.0`. Deploy gate skipped (D-29) |
+| `v0.5.0` (2026-11-29) | Superseded, not deployed | `0.5.0` | MINOR: 47 `tender.events` entry types (Tender TND-Q7; vocabulary 152), LLD rev 0.40. Helm chart `version` / `appVersion` `0.5.0`. Deploy gate skipped (D-29) |
 | `v0.4.0` (2026-11-29) | Superseded, not deployed | `0.4.0` | MINOR: `billing.trial_addon_cap.changed` (Billing B-O18, BL-OQ-31; vocabulary 105), LLD rev 0.39; D-31 (no cross-tenant read for Billing). Helm chart `version` / `appVersion` `0.4.0`. Deploy gate skipped (D-29) |
 | `v0.3.0` (2026-11-28) | Superseded, not deployed | `0.3.0` | MINOR: Billing operator types `billing.invoice.suspension_disposition` (B-O16, BL-OQ-25) and `billing.provider.certification_reviewed` (B-O17, BL-OQ-26), `billing.token_addon.refunded` (BL-OQ-23; vocabulary 104), automated Commercial bus events as `{service_account, …00c1}` (D-30), platform-gincommon/v2 v2.7.0 and AWS SDK v2 updates (LLD rev 0.37–0.38). Helm chart `version` / `appVersion` `0.3.0`. Deploy gate skipped (D-29) |
 | `v0.2.0` (2026-11-18) | Superseded, not deployed | `0.2.0` | MINOR: `config.plan.trial_profile.updated` (Catalog CAT-5a; vocabulary 101), the Catalog CAT-I2 port corrected to 8081 (`CATALOG_BASE_URL`, NetworkPolicy egress `networkPolicy.catalogPort`), and the Group Mapping docs (LLD rev 0.35–0.36). Helm chart `version` / `appVersion` `0.2.0`. Deploy gate skipped (D-29) |
@@ -81,7 +83,7 @@ This service is **not** consumed via `go get`; do not add this module as a depen
 For a tagged release:
 
 ```bash
-docker pull ghcr.io/bcbp-solutions-fzc-llc/iam-audit-log:0.5.0
+docker pull ghcr.io/bcbp-solutions-fzc-llc/iam-audit-log:0.7.0
 ```
 
 Tagged release images (`0.1.1` onward) are signed by `release.yml`, and `main`-branch images by `ci.yml` (see CI below), keylessly via Sigstore/Cosign (no long-lived key). Verify before deploying:
@@ -132,7 +134,7 @@ Separately, `ci.yml` pushes the image on every merge to `main` with branch and `
 helm upgrade iam-audit-log ./deploy/helm \
   --install \
   --namespace iam \
-  --set image.tag=0.5.0 \
+  --set image.tag=0.7.0 \
   --set secrets.server.existingSecret=iam-audit-log-server-secrets \
   --set secrets.reconciler.existingSecret=iam-audit-log-reconciler-secrets
 ```
@@ -148,7 +150,7 @@ The chart deploys **one** `Deployment` (`iam-audit-log`: the HTTP API on both ro
 | `redaction-sweep` | `30 3 * * *` |
 | `processed-events-prune` | `0 3 * * *` |
 
-All run from the same image, which carries both the `iam-audit-log-server` (`ENTRYPOINT`) and `iam-audit-log-reconciler` binaries. The chart also renders the `PrometheusRule` (alerts, recording rules and SLOs, generated from `deploy/monitoring/` by `scripts/gen-prometheusrule.py`), the `ServiceMonitor`, and an optional HPA.
+All run from the same image, which carries both the `iam-audit-log-server` (`ENTRYPOINT`) and `iam-audit-log-reconciler` binaries. The chart also renders the `PrometheusRule` (alerts, recording rules and SLOs, generated from `deploy/observability/` by `scripts/gen-prometheusrule.py`), the `ServiceMonitor`, and an optional HPA.
 
 ## Maintainer release process
 
@@ -164,7 +166,7 @@ When cutting a tagged release:
 
 4. **Run the gates locally** to confirm everything is green before tagging:
    ```bash
-   make ci         # tidy + fmt-check + vet + lint + arch-lint + invariant-lint + test-ci (-race, 95% coverage gate) + build
+   make ci         # tidy + fmt-check + vet + lint + arch-lint + invariant-lint + test-ci (-race, 98% coverage gate) + build
    make test-e2e   # not part of make ci
    ```
    `make ci` includes `go-arch-lint` and every invariant script. The full run takes more than 10 minutes locally, so run it in the background.
@@ -177,7 +179,7 @@ When cutting a tagged release:
    Every release job checks out the **tag**, so `.github/scripts/*` run as they were at the tagged commit. A `workflow_dispatch` re-run (`-f tag=…`) picks up a fixed `release.yml` from the branch it is dispatched on, but not fixed scripts: those need a new tag.
 
 6. **The release workflow** (`.github/workflows/release.yml`) runs:
-   - **`validate-test` / `validate-quality`:** the same reusable gates `ci.yml` uses, re-run at the exact tagged commit, including the **95% coverage gate** (`.github/scripts/coverage-gate.sh`). Merged coverage is about 96.5%.
+   - **`validate-test` / `validate-quality`:** the same reusable gates `ci.yml` uses, re-run at the exact tagged commit, including the **98% coverage gate** (`.github/scripts/coverage-gate.sh`). Merged coverage is about 98.1%.
    - **`build`:**
      - verifies that the tag matches HEAD (`verify-release-tag.sh`) and that the CHANGELOG entry exists (`verify-changelog-entry.sh`);
      - cross-compiles **both** binaries, `server` (`./cmd/server`) and `reconciler` (`./cmd/reconciler`), for 5 platforms (linux/darwin amd64+arm64, windows amd64) with `prepare-release-binary.sh`.
@@ -211,7 +213,8 @@ Both match `release.yml`'s `v*` tag trigger and produce a signed, scanned image,
 
 | iam-audit-log | Go (`go.mod`) | Shared platform libraries | Local AWS emulator |
 |---|---|---|---|
-| `v0.3.0`, `v0.4.0`, `v0.5.0` | `1.26.11` | `platform-gincommon/v2` v2.7.0, `platform-events/v2` v2.3.0, `platform-pgcommon/v2` v2.0.2 | `floci/floci:2.1.0-compat` |
+| `v0.7.0` | `1.27.4` | `platform-gincommon/v2` v2.8.0, `platform-events/v2` v2.4.0, `platform-pgcommon/v2` v2.1.0 | `floci/floci:2.6.0-compat`, `postgres:19-alpine` |
+| `v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0` | `1.26.11` | `platform-gincommon/v2` v2.7.0, `platform-events/v2` v2.3.0, `platform-pgcommon/v2` v2.0.2 | `floci/floci:2.1.0-compat` |
 | `v0.1.0`, `v0.1.1`, `v0.2.0` | `1.26.11` | `platform-gincommon/v2` v2.6.0, `platform-events/v2` v2.3.0, `platform-pgcommon/v2` v2.0.2 | `floci/floci:2.1.0-compat` (Object Lock behavior pinned by `TestReconciler_FlociObjectLockSupport`, gap 16) |
 
 None of those libraries is re-exported. A consumer of this *service* never needs them as a direct dependency of *this* module: producers and callers depend on the HTTP/event contract, not on any Go package here. Every log, metric and trace goes through platform-gincommon; every database connection, configuration and operation through platform-pgcommon; and every event consumption, SQS setting and dedup through platform-events (BUILD_PLAN gaps 43–45, CI-enforced). A bump of any of the three is therefore a change to review for contract impact, even though it is usually a PATCH. Runtime infrastructure (PostgreSQL 15 on RDS, S3 with Object Lock, SQS/SNS, Glue Schema Registry) is platform-provided and invisible to this matrix.
@@ -220,14 +223,14 @@ None of those libraries is re-exported. A consumer of this *service* never needs
 
 | File | Purpose |
 |------|---------|
-| [CHANGELOG.md](./CHANGELOG.md) | User-facing history per version (`[0.1.0]` is the first tag; `[0.1.1]` the first published release; `[0.2.0]`; `[0.3.0]`; `[0.4.0]`; `[0.5.0]` current) |
+| [CHANGELOG.md](./CHANGELOG.md) | User-facing history per version (`[0.1.0]` is the first tag; `[0.1.1]` the first published release; `[0.2.0]`; `[0.3.0]`; `[0.4.0]`; `[0.5.0]`; `[0.6.0]`; `[0.7.0]` current) |
 | [README.md](./README.md) | Mental model, API overview, integration, local dev, CI/CD summary |
 | [CONTRIBUTING.md](./CONTRIBUTING.md#deployment) | Deployment pipeline as it exists today (`ci.yml` / `release.yml`) |
 | [docs/lld/iam-lld-audit-log-service.md](./docs/lld/iam-lld-audit-log-service.md) | The runtime contract in full: §5 API, §7 events and taxonomy, §12 configuration, §16 open-question register, §17 error taxonomy, §25 name inventory |
 | [docs/implementation/BUILD_PLAN.md](./docs/implementation/BUILD_PLAN.md) | Build decisions D-1..D-33 and the spec-gap register (gaps 1–46) |
 | [docs/implementation/RELEASE_CHECKLIST.md](./docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites that must be met before the first deployment |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Layer model, flows, key invariants, threat model |
-| [deploy/monitoring/metric-registry.yaml](./deploy/monitoring/metric-registry.yaml) | The metric contract: tiers, label vocabulary, deprecations with replacement and sunset |
+| [deploy/observability/metric-registry.yaml](./deploy/observability/metric-registry.yaml) | The metric contract: tiers, label vocabulary, deprecations with replacement and sunset |
 | [.github/workflows/ci.yml](./.github/workflows/ci.yml) | Current image build / Trivy / Cosign-on-`main` pipeline |
 | [.github/workflows/release.yml](./.github/workflows/release.yml) | Tag-triggered release pipeline (validate → build → docker → deploy-gate → publish) |
 | [deploy/helm/Chart.yaml](./deploy/helm/Chart.yaml) | Helm chart version / app version |
