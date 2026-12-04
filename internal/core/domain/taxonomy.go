@@ -28,8 +28,8 @@ const (
 	TopicEntitlement    = "entitlement.events" // Commercial domain Entitlements service (CD-21)
 	TopicWFWorkflow     = "wf.workflow.events"
 	TopicWFTemplate     = "wf.template.events"
-	TopicLLMGeneration  = "llm-generation-events" // AI team confirmed 2026-12-01; D-33
-	TopicLLMIndex       = "llm-index-events"      // AI team confirmed 2026-12-01; D-33
+	TopicLLMGeneration  = "llm-generation-events" // AI team confirmed 2026-12-01; D-34
+	TopicLLMIndex       = "llm-index-events"      // AI team confirmed 2026-12-01; D-34
 )
 
 // entryTypeShape is the CI-asserted vocabulary shape (LLD §4.1).
@@ -186,11 +186,11 @@ var entryTypes = map[string]taxonomyEntry{
 	"usage.quota.restored": {tier: TierAccess90d}, // CD-21: new v0.7 event; headroom restored after exhaustion
 	// entitlement.events (CD-21: Commercial domain Entitlements service)
 	"entitlement.tenant_changed": {tier: TierSecurity3y},
-	// llm-generation-events / llm-index-events (AI team, 2026-12-01; D-33, LLD rev 0.44)
+	// llm-generation-events / llm-index-events (AI team, 2026-12-01; D-34, LLD rev 0.44)
 	// compliance_7y: generation output used in legal/tender work; artifact purge = data destruction.
 	// Wire types confirmed by HLD v1.60 §9.4: GenerationCompleted, GenerationFailed, GenerationCancelled.
 	// SectionRegenerated, FactConflictResolved, ArtefactPurged, ArtefactArchived, SectionFlagged not yet
-	// in HLD catalog — confirm with AI team before first deployment (LLD D-33).
+	// in HLD catalog — confirm with AI team before first deployment (LLD D-34).
 	"llm.generation.completed":   {tier: TierCompliance7y},
 	"llm.section.regenerated":    {tier: TierCompliance7y},
 	"llm.fact_conflict.resolved": {tier: TierCompliance7y},
@@ -408,7 +408,7 @@ var busTypes = map[busKey]string{
 
 	{TopicWFTemplate, "TemplatePublished"}: "workflow.template.published",
 
-	// llm-generation-events (D-33). Confirmed by HLD v1.60 §9.4: GenerationCompleted/Failed/Cancelled.
+	// llm-generation-events (D-34). Confirmed by HLD v1.60 §9.4: GenerationCompleted/Failed/Cancelled.
 	// SectionRegenerated/FactConflictResolved/ArtefactPurged not yet in HLD catalog — pending AI team.
 	{TopicLLMGeneration, "GenerationCompleted"}:  "llm.generation.completed",   // confirmed HLD v1.60
 	{TopicLLMGeneration, "SectionRegenerated"}:   "llm.section.regenerated",    // pending AI team
@@ -416,7 +416,7 @@ var busTypes = map[busKey]string{
 	{TopicLLMGeneration, "ArtefactPurged"}:       "llm.artefact.purged",        // pending AI team
 	{TopicLLMGeneration, "GenerationFailed"}:     "llm.generation.failed",      // confirmed HLD v1.60
 	{TopicLLMGeneration, "GenerationCancelled"}:  "llm.generation.cancelled",   // confirmed HLD v1.60
-	// llm-index-events (D-33). ArtefactArchived/SectionFlagged not yet in HLD catalog — pending AI team.
+	// llm-index-events (D-34). ArtefactArchived/SectionFlagged not yet in HLD catalog — pending AI team.
 	{TopicLLMIndex, "ArtefactArchived"}: "llm.artefact.archived", // pending AI team
 	{TopicLLMIndex, "SectionFlagged"}:   "llm.section.flagged",   // pending AI team
 

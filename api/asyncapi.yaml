@@ -92,11 +92,11 @@ servers:
   llmGenerationAuditQueue:
     host: sqs.ap-south-1.amazonaws.com
     protocol: sqs
-    description: llm-generation-audit-q (subscribed to llm-generation-events; producer — LLM Retrieval & Generation service; D-33)
+    description: llm-generation-audit-q (subscribed to llm-generation-events; producer — LLM Retrieval & Generation service; D-34)
   llmIndexAuditQueue:
     host: sqs.ap-south-1.amazonaws.com
     protocol: sqs
-    description: llm-index-audit-q (subscribed to llm-index-events; producer — LLM Retrieval & Generation service; D-33)
+    description: llm-index-audit-q (subscribed to llm-index-events; producer — LLM Retrieval & Generation service; D-34)
 channels:
   authAudit:
     address: auth-audit-q
@@ -526,7 +526,7 @@ channels:
   llmGenerationAudit:
     address: llm-generation-audit-q
     title: llm-generation-events → llm-generation-audit-q
-    description: Catch-all audit subscription to llm-generation-events (producer — LLM Retrieval & Generation service; D-33, LLD rev 0.44).
+    description: Catch-all audit subscription to llm-generation-events (producer — LLM Retrieval & Generation service; D-34, LLD rev 0.46).
     servers:
     - $ref: '#/servers/llmGenerationAuditQueue'
     bindings:
@@ -553,7 +553,7 @@ channels:
   llmIndexAudit:
     address: llm-index-audit-q
     title: llm-index-events → llm-index-audit-q
-    description: Catch-all audit subscription to llm-index-events (producer — LLM Retrieval & Generation service; D-33, LLD rev 0.44).
+    description: Catch-all audit subscription to llm-index-events (producer — LLM Retrieval & Generation service; D-34, LLD rev 0.46).
     servers:
     - $ref: '#/servers/llmIndexAuditQueue'
     bindings:
@@ -765,7 +765,7 @@ operations:
     action: receive
     channel:
       $ref: '#/channels/llmGenerationAudit'
-    summary: Persist every llm-generation-events event as one immutable audit_events row (D-33).
+    summary: Persist every llm-generation-events event as one immutable audit_events row (D-34).
     messages:
     - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditGenerationCompleted'
     - $ref: '#/channels/llmGenerationAudit/messages/llmGenerationAuditSectionRegenerated'
@@ -777,7 +777,7 @@ operations:
     action: receive
     channel:
       $ref: '#/channels/llmIndexAudit'
-    summary: Persist every llm-index-events event as one immutable audit_events row (D-33).
+    summary: Persist every llm-index-events event as one immutable audit_events row (D-34).
     messages:
     - $ref: '#/channels/llmIndexAudit/messages/llmIndexAuditArtefactArchived'
     - $ref: '#/channels/llmIndexAudit/messages/llmIndexAuditSectionFlagged'

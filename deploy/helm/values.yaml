@@ -118,8 +118,8 @@ serverEnv:
   ENTITLEMENT_AUDIT_QUEUE_URL: ""
   WF_WORKFLOW_AUDIT_QUEUE_URL: ""
   WF_TEMPLATE_AUDIT_QUEUE_URL: ""
-  LLM_GENERATION_AUDIT_QUEUE_URL: "" # D-33
-  LLM_INDEX_AUDIT_QUEUE_URL: ""      # D-33
+  LLM_GENERATION_AUDIT_QUEUE_URL: "" # D-34
+  LLM_INDEX_AUDIT_QUEUE_URL: ""      # D-34
   AUDIT_DEFAULT_QUERY_WINDOW_DAYS: "365"
   # iam-catalog-admin's Service and pods listen on 8081 (its APP_PORT).
   CATALOG_BASE_URL: "http://iam-catalog-admin.iam.svc.cluster.local:8081"

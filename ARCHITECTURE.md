@@ -20,7 +20,7 @@ The service is organised in concentric Clean Architecture layers. Inner layers h
 graph TD
     subgraph cmd["Composition Roots  —  cmd/"]
         main["server/main.go\ngincommon logger first, then config.LoadServer\nmigrations via platform-pgcommon/pkg/migrate (audit_migrator DSN)\npgcommon.NewPool (AppPoolConfig: GUCProvider, PGBouncerMode forced true)\nstartup role check (audit_app, NOBYPASSRLS)\nbackground loops under supervise (panic → logged restart):\nPlanPoller (CAT-I2) · export worker · OpsMonitor (D-21)\nconsumer fleet: 14 × events.NewSQSConsumer (config.LoadSQS)\n+ WithDLQForwarding (D-22) · concurrent Stop\nrouter + /metrics listener (telemetry.MetricsHandler)"]
-        reconciler["reconciler/main.go\nsingle binary, --job=<name> dispatch (audit_reconciler, BYPASSRLS)\nreconcile · redaction-retry · redaction-sweep · processed-events-prune\none run per job: reconciler_job_lease (000011)"]
+        reconciler["reconciler/main.go\nsingle binary, --job=<name> dispatch (audit_reconciler, BYPASSRLS)\nreconcile · redaction-retry · redaction-sweep · processed-events-prune\none run per job: reconciler_job_lease (000011)\nhardening: search_path, grants, case-insensitive redaction (000012)"]
         jobs["reconciler/jobs/\nReconcile · RedactionRetry · RedactionSweep · ProcessedEventsPrune\nContext = dependency bag (ports only)"]
     end
 
@@ -30,7 +30,7 @@ graph TD
     end
 
     subgraph adapters_out["Outbound Adapters  —  internal/adapter/outbound/"]
-        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000011"]
+        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000012"]
         s3["s3/\nStore — ReadArchive · PutExport · PresignExport\nPutArchive · ArchiveChecksum (SSE-KMS, Object Lock verify)"]
         glue["glue/\ndecode-only Codec (18-byte header, zlib, bomb-bounded)\nRegistryResolver (glue:GetSchemaVersion) · schema-validated\nEncode refuses (AL-INV-10)"]
         catalog["catalog/\nClient — GET /api/v1/internal/plans (CAT-I2)\niam-system headers · 1 MiB cap · ErrCatalogTimeout"]
@@ -571,7 +571,7 @@ erDiagram
     rls_violation_log ||..|| ops_export_watermark : "counted up to last_id"
 ```
 
-Migrations are `000001`–`000011` under `internal/adapter/outbound/postgres/migrations/`, run at `cmd/server` startup on `MIGRATION_DATABASE_URL`:
+Migrations are `000001`–`000012` under `internal/adapter/outbound/postgres/migrations/`, run at `cmd/server` startup on `MIGRATION_DATABASE_URL`:
 
 | Migration | Adds |
 |---|---|
@@ -586,12 +586,13 @@ Migrations are `000001`–`000011` under `internal/adapter/outbound/postgres/mig
 | `000009` | `audit_ops_stats()` |
 | `000010` | `audit_rls_violation_counts()` + watermark |
 | `000011` | `reconciler_job_lease`: one reconciler run per job at a time, manual Jobs included |
+| `000012` | `db_hardening`: `search_path` pins, additional grants, case-insensitive redaction match |
 
 ---
 
 ## Event consumption flow
 
-The service owns its 12 inbound queues (§7.1). It consumes them only through platform-events (gap 45), and it has no publish side at all.
+The service owns its 14 inbound queues (§7.1). It consumes them only through platform-events (gap 45), and it has no publish side at all.
 
 > Source: [`docs/architecture/mermaid/event-consumption-flow.mmd`](docs/architecture/mermaid/event-consumption-flow.mmd)
 
@@ -889,7 +890,7 @@ There is one Secret per composition root: the server secret never carries the re
 
 ### Migration safety
 
-`cmd/server` runs `000001`…`000011` at startup through `platform-pgcommon/pkg/migrate` on `MIGRATION_DATABASE_URL`. That DSN is direct, not via PgBouncer, because the runner's advisory lock is session-scoped. The migration table is pgcommon's default `pgcommon_migrations` (gap 13). **Release prerequisite (gap 34):** Terraform must grant `audit_migrator` membership in `audit_reconciler`, or `000007`'s `ALTER FUNCTION apply_redaction … OWNER TO audit_reconciler` fails at startup; see `docs/implementation/RELEASE_CHECKLIST.md`. The service had never been released when gap 46 was applied (no tags then, and it has never been deployed), which is why label-set changes on unchanged metric names were applied directly.
+`cmd/server` runs `000001`…`000012` at startup through `platform-pgcommon/pkg/migrate` on `MIGRATION_DATABASE_URL`. That DSN is direct, not via PgBouncer, because the runner's advisory lock is session-scoped. The migration table is pgcommon's default `pgcommon_migrations` (gap 13). **Release prerequisite (gap 34):** Terraform must grant `audit_migrator` membership in `audit_reconciler`, or `000007`'s `ALTER FUNCTION apply_redaction … OWNER TO audit_reconciler` fails at startup; see `docs/implementation/RELEASE_CHECKLIST.md`. The service had never been released when gap 46 was applied (no tags then, and it has never been deployed), which is why label-set changes on unchanged metric names were applied directly.
 
 ---
 
@@ -1053,10 +1054,11 @@ graph LR
 | [`.claude/operations.md`](.claude/operations.md) | Configuration, CronJobs, metrics and alerts, local dev, troubleshooting |
 | [`docs/architecture/README.md`](docs/architecture/README.md) | Standalone Mermaid diagram index (the 14 `.mmd` files embedded above) |
 | [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | Full LLD (rev 0.45): §16 open questions, §17 error taxonomy, §22 decision register, §25 name inventory |
-| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → enforcement → test map, decisions D-1..D-33, gaps 1–46 |
+| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → enforcement → test map, decisions D-1..D-34, gaps 1–46 |
+| [`docs/errors.md`](docs/errors.md) | RFC 9457 error code catalog: every errorCode, HTTP status, type URI and meaning |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented, generated metric inventory, migration, per-alert runbooks |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo (Terraform role grant, bucket, namespace, CronJob alerting) |
-| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-10 operational runbooks |
+| [`docs/runbook.md`](docs/runbook.md) | RB-1..RB-11 operational runbooks |
 | [`deploy/observability/`](deploy/observability/) | Metric registry + lint config, alerts, recording rules, SLOs, dashboard, prometheus-adapter rule |
 
 Render a diagram locally: open any `.mmd` file in a Mermaid-aware IDE (VS Code + Mermaid Preview, IntelliJ + Mermaid plugin) or paste it into [mermaid.live](https://mermaid.live).

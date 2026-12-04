@@ -93,8 +93,8 @@ func InboundQueues() []Queue {
 		{EnvVar: "ENTITLEMENT_AUDIT_QUEUE_URL", Name: "entitlement-audit-q", Topic: "entitlement.events", Consumer: "entitlement"},
 		{EnvVar: "WF_WORKFLOW_AUDIT_QUEUE_URL", Name: "wf-workflow-audit-q", Topic: "wf.workflow.events", Consumer: "wf_workflow"},
 		{EnvVar: "WF_TEMPLATE_AUDIT_QUEUE_URL", Name: "wf-template-audit-q", Topic: "wf.template.events", Consumer: "wf_template"},
-		{EnvVar: "LLM_GENERATION_AUDIT_QUEUE_URL", Name: "llm-generation-audit-q", Topic: "llm-generation-events", Consumer: "llm_generation"}, // D-33
-		{EnvVar: "LLM_INDEX_AUDIT_QUEUE_URL", Name: "llm-index-audit-q", Topic: "llm-index-events", Consumer: "llm_index"},                     // D-33
+		{EnvVar: "LLM_GENERATION_AUDIT_QUEUE_URL", Name: "llm-generation-audit-q", Topic: "llm-generation-events", Consumer: "llm_generation"}, // D-34
+		{EnvVar: "LLM_INDEX_AUDIT_QUEUE_URL", Name: "llm-index-audit-q", Topic: "llm-index-events", Consumer: "llm_index"},                     // D-34
 	}
 }
 

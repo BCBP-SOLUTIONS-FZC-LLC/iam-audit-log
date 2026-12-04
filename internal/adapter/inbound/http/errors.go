@@ -25,19 +25,19 @@ type ProblemResponse = problem.Problem
 // stable type URI ({DefaultTypeBase}/iam-audit-log/{name}), an HTTP status and
 // an upper-snake-case errorCode clients branch on.
 var (
-	typeInvalidRequest          = problem.MustType("iam-audit-log", "invalid-request", "Invalid Request", 400, "INVALID_REQUEST")
-	typeMissingIdentityHeaders  = problem.MustType("iam-audit-log", "missing-identity-headers", "Unauthorized", 401, "MISSING_IDENTITY_HEADERS")
-	typeInsufficientPermissions = problem.MustType("iam-audit-log", "insufficient-permissions", "Forbidden", 403, "INSUFFICIENT_PERMISSIONS")
-	typeForbiddenPeer           = problem.MustType("iam-audit-log", "forbidden-peer", "Forbidden", 403, "FORBIDDEN_PEER")
-	typeAuditEntryNotFound      = problem.MustType("iam-audit-log", "audit-entry-not-found", "Not Found", 404, "AUDIT_ENTRY_NOT_FOUND")
-	typeExportNotFound          = problem.MustType("iam-audit-log", "export-not-found", "Not Found", 404, "EXPORT_NOT_FOUND")
-	typeUnknownEntryType        = problem.MustType("iam-audit-log", "unknown-entry-type", "Unprocessable Entity", 422, "UNKNOWN_ENTRY_TYPE")
-	typeInvalidActor            = problem.MustType("iam-audit-log", "invalid-actor", "Unprocessable Entity", 422, "INVALID_ACTOR")
-	typeMetadataTooLarge        = problem.MustType("iam-audit-log", "metadata-too-large", "Unprocessable Entity", 422, "METADATA_TOO_LARGE")
-	typeBatchTooLarge           = problem.MustType("iam-audit-log", "batch-too-large", "Unprocessable Entity", 422, "BATCH_TOO_LARGE")
-	typeRangeTooLarge           = problem.MustType("iam-audit-log", "range-too-large", "Unprocessable Entity", 422, "RANGE_TOO_LARGE")
-	typeRateLimited             = problem.MustType("iam-audit-log", "rate-limited", "Too Many Requests", 429, "RATE_LIMITED")
-	typeDependencyUnavailable   = problem.MustType("iam-audit-log", "dependency-unavailable", "Service Unavailable", 503, "DEPENDENCY_UNAVAILABLE")
+	typeInvalidRequest          = problem.MustType("iam-audit-log", "invalid-request", "Invalid Request", 400, codeInvalidRequest)
+	typeMissingIdentityHeaders  = problem.MustType("iam-audit-log", "missing-identity-headers", "Unauthorized", 401, codeMissingIdentityHeaders)
+	typeInsufficientPermissions = problem.MustType("iam-audit-log", "insufficient-permissions", "Forbidden", 403, codeInsufficientPermissions)
+	typeForbiddenPeer           = problem.MustType("iam-audit-log", "forbidden-peer", "Forbidden", 403, codeForbiddenPeer)
+	typeAuditEntryNotFound      = problem.MustType("iam-audit-log", "audit-entry-not-found", "Not Found", 404, codeAuditEntryNotFound)
+	typeExportNotFound          = problem.MustType("iam-audit-log", "export-not-found", "Not Found", 404, codeExportNotFound)
+	typeUnknownEntryType        = problem.MustType("iam-audit-log", "unknown-entry-type", "Unprocessable Entity", 422, codeUnknownEntryType)
+	typeInvalidActor            = problem.MustType("iam-audit-log", "invalid-actor", "Unprocessable Entity", 422, codeInvalidActor)
+	typeMetadataTooLarge        = problem.MustType("iam-audit-log", "metadata-too-large", "Unprocessable Entity", 422, codeMetadataTooLarge)
+	typeBatchTooLarge           = problem.MustType("iam-audit-log", "batch-too-large", "Unprocessable Entity", 422, codeBatchTooLarge)
+	typeRangeTooLarge           = problem.MustType("iam-audit-log", "range-too-large", "Unprocessable Entity", 422, codeRangeTooLarge)
+	typeRateLimited             = problem.MustType("iam-audit-log", "rate-limited", "Too Many Requests", 429, codeRateLimited)
+	typeDependencyUnavailable   = problem.MustType("iam-audit-log", "dependency-unavailable", "Service Unavailable", 503, codeDependencyUnavailable)
 )
 
 // codeToType maps every LLD §17 ErrorCode to its registered problem.Type.
@@ -66,9 +66,6 @@ func wireCode(code domain.ErrorCode) string {
 	}
 	return codeInternalError
 }
-
-// codeInternalError is the errorCode of an unexpected per-entry failure.
-const codeInternalError = "INTERNAL_ERROR"
 
 // toProblem converts a *domain.Error to a *problem.Error using the §17 type
 // registry. Unmapped codes fall back to a 500 internal-error (cause never sent).

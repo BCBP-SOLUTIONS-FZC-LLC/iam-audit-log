@@ -2,7 +2,7 @@
 
 This is an internal IAM microservice for the XpertPMS platform: the platform's compliance system of record. This guide covers development setup, how to extend the service, test requirements, and the PR process for `iam-audit-log`.
 
-The LLD (`docs/lld/iam-lld-audit-log-service.md`) is the single source of truth. In the PR, cite the section or ID you implement (AL-INV-\*, AL-EVT-\*, AL-D\*, AL-1..AL-7, D-n). Do not diverge from the LLD in code; raise a spec gap in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) §C instead (decisions D-1..D-33, gaps 1–46).
+The LLD (`docs/lld/iam-lld-audit-log-service.md`) is the single source of truth. In the PR, cite the section or ID you implement (AL-INV-\*, AL-EVT-\*, AL-D\*, AL-1..AL-7, D-n). Do not diverge from the LLD in code; raise a spec gap in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) §C instead (decisions D-1..D-34, gaps 1–46).
 
 ## Prerequisites
 
@@ -57,7 +57,7 @@ internal/
     http/            ← Gin handlers, DTOs, middleware, NewRouter (the single route table)
     consumer/        ← platform-events consumer fleet: one consumer per *-audit-q
   adapter/outbound/
-    postgres/        ← Repositories, TxRunner, migrations 000001–000010 (embedded, pgcommon/migrate)
+    postgres/        ← Repositories, TxRunner, migrations 000001–000012 (embedded, pgcommon/migrate)
     s3/              ← Archive/export store: SSE-KMS, Object Lock, presign, verify
     glue/            ← Decode-only Glue codec (plugged into platform-events via WithConsumerCodec)
     catalog/         ← CAT-I2 plans client (GET /api/v1/internal/plans as iam-system)
