@@ -4,6 +4,10 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Documentation (2026-12-04: operator actors, LLD rev 0.47)
+
+- LLD §10.3 and a rev 0.47 row record how a platform operator appears in the audit trail (`{user, <platform-realm sub>}`, no new actor type), which operator actions are audited and visible to the tenant Owner in E7, and the open limits (no operator label in E7, operator IP/user agent visible to the tenant). No code, taxonomy or schema change.
+
 ### Added
 
 - **LLM audit queues (D-34, taxonomy 167):** two new SQS consumers — `llm-generation-audit-q` (topic `llm-generation-events`) and `llm-index-audit-q` (topic `llm-index-events`) — consuming events from the LLM Retrieval & Generation service (AI team 2026-12-01, HLD v1.60 §9.4). Eight new taxonomy entry types: `llm.generation.completed`, `llm.section.regenerated`, `llm.fact_conflict.resolved`, `llm.artefact.purged`, `llm.generation.failed`, `llm.generation.cancelled`, `llm.artefact.archived`, `llm.section.flagged`. AsyncAPI spec, Helm `serverEnv`, IRSA policy and `scripts/init-floci.sh` updated. The queue decision was originally numbered D-33 (a duplicate); renumbered to **D-34** to avoid collision with the existing `usage-audit-q` filter decision (also D-33). No schema, route, metric or mesh change.
