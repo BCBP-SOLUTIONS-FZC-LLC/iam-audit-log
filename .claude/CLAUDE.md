@@ -45,7 +45,7 @@ Platform-library confinement (each rule is a CI gate in `make ci`):
 
 Other gates: `.go-arch-lint.yml` (the core is vendor-free), `check-grants.sh`, `check-asyncapi-receive-only.sh`, `check-metric-naming.sh`, `metrics-registry-lint.sh`, `metricslint.sh` (`make metrics-lint`), and the contract tests in `test/unit` (Helm: per-root secrets, the mesh `AuthorizationPolicy` + NetworkPolicy caller allow-list; IAM least privilege; alert `runbook_url` anchors).
 
-Internal-route identity (D-23): `/api/v1/internal/*` trusts the `iam-system` role header (and `commercial-system` on AL-5/AL-6, D-25) only because the chart's Istio `AuthorizationPolicy` (`deploy/helm/templates/mesh.yaml`) admits only the listed caller principals. Never widen `networkPolicy.internalCallers` to the whole namespace or drop the policy; `APP_ENV=prod` refuses to render without it.
+Internal-route identity (D-23): `/api/v1/internal/*` trusts the `iam-system` role header (and `commercial-system` on AL-5/AL-6, D-25; `notification-system` on AL-5 only, for `config.tenant_setting.changed` only, else 403, rev 0.49) only because the chart's Istio `AuthorizationPolicy` (`deploy/helm/templates/mesh.yaml`) admits only the listed caller principals. Never widen `networkPolicy.internalCallers` to the whole namespace or drop the policy; `APP_ENV=prod` refuses to render without it.
 
 ## Common commands
 

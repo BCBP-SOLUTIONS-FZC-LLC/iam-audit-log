@@ -30,7 +30,8 @@ const maxIdempotencyKeyLen = 256
 // UUID …00a1 or the literal "iam-system" (both used by sibling callers);
 // either maps to uuid.Nil in the request context. The commercial-system
 // principal may present …00c1 or the literal "commercial-system"; either maps
-// to …00c1 (CD-19, D-25).
+// to …00c1 (CD-19, D-25). The notification-system principal may present …00e1
+// or the literal "notification-system"; either maps to …00e1 (C-IAM-12).
 //
 // Routes that bind a tenant other than the caller's x-tenant-id (AL-5's
 // body tenant_id, AL-7's explicit tenant_id) re-bind the GUC in the
@@ -48,6 +49,8 @@ func IdentityBridgeMiddleware() gin.HandlerFunc {
 			userID = uuid.Nil
 		case requestctx.RoleCommercialSystem:
 			userID = uuid.MustParse(domain.CommercialSystemActorID)
+		case requestctx.RoleNotificationSystem:
+			userID = uuid.MustParse(domain.NotificationSystemActorID)
 		default:
 			id, err := uuid.Parse(prc.UserID)
 			if err != nil {
@@ -92,6 +95,13 @@ func RequireSystemRole() gin.HandlerFunc {
 // commercial-system role (CD-19, D-25). Anything else is 403 forbidden_peer.
 func RequireDirectWriterRole() gin.HandlerFunc {
 	return requireRole(func(rc *requestctx.RequestContext) bool { return rc.IsDirectWriter() })
+}
+
+// RequireEntryWriterRole gates AL-5: RequireDirectWriterRole's roles plus
+// notification-system (C-IAM-12, rev 0.49). The notification-system caller is
+// further limited to config.tenant_setting.changed by IngestHandler.CreateEntry.
+func RequireEntryWriterRole() gin.HandlerFunc {
+	return requireRole(func(rc *requestctx.RequestContext) bool { return rc.IsEntryWriter() })
 }
 
 func requireRole(allowed func(*requestctx.RequestContext) bool) gin.HandlerFunc {
