@@ -805,7 +805,7 @@ There are no schema-registry workflows because this service registers no schemas
 | `app` | built from the local `Dockerfile` (needs the `GO_PRIVATE_TOKEN` env for the build secret) | `8080`, `9090` | This service, when run with `docker compose up` instead of `make run` |
 | `postgres` | `postgres:19-alpine` | `5548 → 5432` | The `audit` database (user and password `postgres`) |
 | `floci` | `floci/floci:2.6.0-compat` | `4573 → 4566` | SNS, SQS, S3 and Glue emulator, provisioned by `scripts/init-floci.sh` |
-| `floci-ui` | `floci/floci-ui:0.9.0` | `4673 → 4673` | Browser UI over the local floci: queues, DLQs, the archive bucket, Glue registries (dev only) |
+| `floci-ui` | `floci/floci-ui:0.10.0` | `4673 → 4673` | Browser UI over the local floci: queues, DLQs, the archive bucket, Glue registries (dev only) |
 
 `make docker-up` starts only `postgres`, `floci` and `floci-ui`, not `app`, so local development normally runs the service with `make run`. There is no PgBouncer, cache or floci UI container. Host ports are deliberately offset: `5544` and `4566`–`4572` are used by sibling stacks.
 
