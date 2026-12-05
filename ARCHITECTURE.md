@@ -257,7 +257,7 @@ sequenceDiagram
                                  AL-6 POST /audit-entries:batch    (RequireDirectWriterRole · LimitsHeader · OptionalIdempotencyKey · TenantRateLimiter → 429)
                                RequireSystemRole                 — 403 forbidden_peer unless iam-system
                                  AL-7 GET  /audit/events           (explicit tenant_id, no plan clamp; 422 range_too_large)
-      RequireDirectWriterRole answers 403 forbidden_peer unless the role is iam-system or commercial-system (D-25);
+      RequireDirectWriterRole answers 403 forbidden_peer unless the role is iam-system or commercial-system (D-25); AL-5 also admits notification-system for config.tenant_setting.changed only, any other type is 403 (rev 0.49);
       LimitsHeader sets X-Max-Metadata-Bytes (D-28).
 ```
 

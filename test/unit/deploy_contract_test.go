@@ -2,6 +2,7 @@ package unit_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/cmd/reconciler/jobs"
@@ -167,6 +168,27 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 		if strings.HasPrefix(p, "cluster.local/ns/commercial/") || strings.HasPrefix(p, "cluster.local/ns/billing/") {
 			t.Errorf("AL-7 reader %q: Commercial services have no cross-tenant read (D-31)", p)
 		}
+	}
+	// C-IAM-12 (rev 0.48): Notification writes config.tenant_setting.changed
+	// (AL-5) and has no AL-7 read, so it is a writer only, in both lists.
+	const notifPrincipal = "cluster.local/ns/notification/sa/notification-api"
+	if !slices.Contains(v.Mesh.AuthorizationPolicy.InternalCallerPrincipals, notifPrincipal) {
+		t.Errorf("internalCallerPrincipals must list %s (C-IAM-12)", notifPrincipal)
+	}
+	if slices.Contains(readers, notifPrincipal) {
+		t.Errorf("%s must not be an AL-7 reader", notifPrincipal)
+	}
+	foundNotif := false
+	for _, c := range v.NetworkPolicy.InternalCallers {
+		ns, _ := c["namespaceSelector"].(map[string]any)
+		ps, _ := c["podSelector"].(map[string]any)
+		if fmt.Sprint(ns["matchLabels"]) == "map[kubernetes.io/metadata.name:notification]" &&
+			fmt.Sprint(ps["matchLabels"]) == "map[app.kubernetes.io/name:notification-api]" {
+			foundNotif = true
+		}
+	}
+	if !foundNotif {
+		t.Error("networkPolicy.internalCallers must admit notification/notification-api (C-IAM-12)")
 	}
 	if !v.NetworkPolicy.Enabled || len(v.NetworkPolicy.InternalCallers) == 0 || v.NetworkPolicy.AllowNoInternalCallers {
 		t.Errorf("networkPolicy defaults = %+v: an explicit internal caller list is required", v.NetworkPolicy)

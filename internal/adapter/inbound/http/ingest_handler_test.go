@@ -281,3 +281,29 @@ func TestIngest_CommercialSystemRole_D25(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	assert.Contains(t, w.Body.String(), "FORBIDDEN_PEER")
 }
+
+// C-IAM-12 (rev 0.49): notification-system is admitted on AL-5 only, and only
+// for config.tenant_setting.changed; AL-6 refuses it. x-user-id may be the
+// literal or the …00e1 sentinel.
+func TestIngest_NotificationSystemRole(t *testing.T) {
+	f := &fakeWriter{created: true, batch: []service.BatchResult{}}
+	r := ingestRouter(f, nil)
+	const al5, al6 = "/api/v1/internal/audit-entries", "/api/v1/internal/audit-entries:batch"
+	for _, uid := range []string{domain.NotificationSystemActorID, "notification-system"} {
+		h := map[string]string{"x-user-id": uid, "x-tenant-roles": "notification-system", "Idempotency-Key": "k"}
+		assert.Equal(t, http.StatusCreated, post(t, r, al5, validBody, h).Code, uid)
+
+		other := strings.Replace(validBody, "config.tenant_setting.changed", "config.plan.updated", 1)
+		w := post(t, r, al5, other, h)
+		assert.Equal(t, http.StatusForbidden, w.Code, uid)
+		assert.Contains(t, w.Body.String(), "FORBIDDEN_PEER")
+
+		w = post(t, r, al6, `{"entries":[]}`, h)
+		assert.Equal(t, http.StatusForbidden, w.Code, uid)
+		assert.Contains(t, w.Body.String(), "FORBIDDEN_PEER")
+	}
+	// A caller that also holds iam-system keeps its full AL-5 reach.
+	h := map[string]string{"x-user-id": "iam-system", "x-tenant-roles": "iam-system,notification-system", "Idempotency-Key": "k"}
+	other := strings.Replace(validBody, "config.tenant_setting.changed", "config.plan.updated", 1)
+	assert.Equal(t, http.StatusCreated, post(t, r, al5, other, h).Code)
+}

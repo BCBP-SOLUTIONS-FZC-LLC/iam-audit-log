@@ -105,14 +105,16 @@ func NewRouter(cfg RouterConfig) *Router {
 		cfg.Audit(audit)
 	}
 	// /api/v1/internal/*: AL-5/AL-6 admit iam-system and commercial-system
-	// (D-25); AL-7 and every other internal route stay iam-system only.
+	// (D-25), AL-5 also notification-system for one entry type; AL-7 and every other internal route stay iam-system only.
 	internal := r.Group("/api/v1/internal", protected...)
 	if cfg.Ingest != nil {
-		write := func(hs ...gin.HandlerFunc) []gin.HandlerFunc {
-			return append([]gin.HandlerFunc{RequireDirectWriterRole(), cfg.Ingest.LimitsHeader()}, hs...)
+		write := func(role gin.HandlerFunc, hs ...gin.HandlerFunc) []gin.HandlerFunc {
+			return append([]gin.HandlerFunc{role, cfg.Ingest.LimitsHeader()}, hs...)
 		}
-		internal.POST("/audit-entries", write(RequireIdempotencyKey(), cfg.Ingest.CreateEntry)...) // AL-5
-		batch := write(OptionalIdempotencyKey())                                                   // D-26
+		// AL-5 also admits notification-system (config.tenant_setting.changed
+		// only, checked in CreateEntry); AL-6 does not (rev 0.49).
+		internal.POST("/audit-entries", write(RequireEntryWriterRole(), RequireIdempotencyKey(), cfg.Ingest.CreateEntry)...) // AL-5
+		batch := write(RequireDirectWriterRole(), OptionalIdempotencyKey())                                                  // D-26
 		if cfg.BatchLimiter != nil {
 			batch = append(batch, cfg.BatchLimiter.Middleware())
 		}
