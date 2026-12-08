@@ -690,7 +690,19 @@
       "producers": []
     },
     {
+      "entry_type": "tender.deliverable.changed",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "tender.departments.changed",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.details_changed",
       "tier": "security_3y",
       "direct_write": false,
       "producers": []
@@ -750,6 +762,12 @@
       "producers": []
     },
     {
+      "entry_type": "tender.erasure.requested",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "tender.gap.accepted",
       "tier": "compliance_7y",
       "direct_write": false,
@@ -799,6 +817,12 @@
     },
     {
       "entry_type": "tender.lost",
+      "tier": "security_3y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.outcome.recorded",
       "tier": "security_3y",
       "direct_write": false,
       "producers": []
@@ -864,6 +888,12 @@
       "producers": []
     },
     {
+      "entry_type": "tender.section.source_removed",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
       "entry_type": "tender.section.submitted",
       "tier": "security_3y",
       "direct_write": false,
@@ -871,6 +901,12 @@
     },
     {
       "entry_type": "tender.stage.start_failed",
+      "tier": "access_90d",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.stage.trigger_met",
       "tier": "access_90d",
       "direct_write": false,
       "producers": []
@@ -895,6 +931,12 @@
     },
     {
       "entry_type": "tender.tenant_export.downloaded",
+      "tier": "compliance_7y",
+      "direct_write": false,
+      "producers": []
+    },
+    {
+      "entry_type": "tender.tenant_export.ready",
       "tier": "compliance_7y",
       "direct_write": false,
       "producers": []
