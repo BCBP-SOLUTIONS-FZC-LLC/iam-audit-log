@@ -164,6 +164,16 @@ func TestInternalRoutes_RequireSystemRole(t *testing.T) {
 	})
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	assert.Equal(t, "FORBIDDEN_PEER", decode(t, w)["errorCode"])
+
+	// notification-system (C-IAM-12) is refused on every other internal route
+	// too; both x-user-id spellings.
+	for _, uid := range []string{"notification-system", "00000000-0000-0000-0000-0000000000e1"} {
+		w = do(t, r, http.MethodGet, "/api/v1/internal/probe", map[string]string{
+			"x-user-id": uid, "x-tenant-id": tenantA, "x-tenant-roles": "notification-system",
+		})
+		assert.Equal(t, http.StatusForbidden, w.Code, uid)
+		assert.Equal(t, "FORBIDDEN_PEER", decode(t, w)["errorCode"])
+	}
 }
 
 // LLD §5.4: Idempotency-Key is required on direct-write — rejected, never minted.

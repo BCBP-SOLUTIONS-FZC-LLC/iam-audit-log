@@ -67,7 +67,7 @@ services:
   floci-ui:
     # Browser UI for the local floci (SNS/SQS/S3/Glue): inspect queues, DLQs,
     # the archive bucket and the Glue registries. Dev only; not used by tests.
-    image: floci/floci-ui:0.9.0
+    image: floci/floci-ui:0.10.0
     depends_on:
       floci:
         condition: service_healthy

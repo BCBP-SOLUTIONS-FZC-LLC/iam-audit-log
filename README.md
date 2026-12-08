@@ -75,7 +75,7 @@ This is enforced structurally. `internal/core/service` depends only on `internal
 
 AL-1 query parameters are `from`, `to`, `entry_type` (repeatable), `actor_id`, `actor_type`, `target_type`, `target_id` (requires `target_type`), `source_service`, `retention_tier`, `limit` and `cursor`. A response carries `events`, `next_cursor`, `window_clamped` and `effective_from`. If a query reaches back past the plan window, the response is `200` with an empty or truncated page and `window_clamped: true`; it is not an error.
 
-### Internal routes (3): `/api/v1/internal/*`, mesh mTLS, NetworkPolicy, `iam-system` role (AL-5/AL-6 also `commercial-system`)
+### Internal routes (3): `/api/v1/internal/*`, mesh mTLS, NetworkPolicy, `iam-system` role (AL-5/AL-6 also `commercial-system`; AL-5 also `notification-system`, for `config.tenant_setting.changed` only)
 
 The caller's identity is checked by the mesh, not by a header. The chart's Istio `AuthorizationPolicy` (`deploy/helm/templates/mesh.yaml`) allows AL-5/AL-6 (`POST …/audit-entries[:batch]`) only from the listed writer principals (`mesh.authorizationPolicy.internalCallerPrincipals`), which exist only over mTLS, and the AL-7 cross-tenant read (`GET …/audit/events*`) only from the narrower `mesh.authorizationPolicy.provenanceReaderPrincipals` (never a Commercial service, D-31); the role header alone cannot grant a read. Rendering fails when the reader list is empty. The NetworkPolicy admits only the listed caller pods (`networkPolicy.internalCallers`), never the whole namespace. `APP_ENV=prod` refuses to render without the policy. In the service, the role check is defense in depth: AL-5/AL-6 admit `iam-system` or `commercial-system` (`RequireDirectWriterRole`), AL-7 only `iam-system` (`RequireSystemRole`); any other role gets `403 forbidden_peer`.
 
@@ -284,7 +284,7 @@ This path is for audit facts that have no bus event (AL-D1). The **caller invari
 | Platform cross-tenant jobs | `commercial.cross_tenant_job.ran` under the `platform_tenant` sentinel UUID (AL-D14) |
 | Every `platform-audit` adopter | `config.audit_delivery.requeued`, `.discarded`, `.resolved`, `.purged` (`compliance_7y`) |
 
-**Being allowed to call AL-5/AL-6 (D-23).** `/api/v1/internal/*` admits only listed callers: the producer's pods in `networkPolicy.internalCallers` and its SPIFFE principal (`cluster.local/ns/<ns>/sa/<serviceaccount>`) in `mesh.authorizationPolicy.internalCallerPrincipals`. The defaults cover Catalog Admin, Realm Provisioner, Org & Membership, Group Mapping and Tender ACL in the `iam` namespace, Commercial Entitlements and Usage & Metering (`cluster.local/ns/commercial/sa/commercial-usage-metering`) in the `commercial` namespace, and Commercial Billing in the `billing` namespace (`cluster.local/ns/billing/sa/commercial-billing`). A new producer (Signup, operator tooling) is added per environment, as a writer only: reading AL-7 needs its own entry in `provenanceReaderPrincipals`; until then its calls get `403 RBAC: access denied` from the sidecar and wait in its own retry queue (AUDIT-CALLER-1).
+**Being allowed to call AL-5/AL-6 (D-23).** `/api/v1/internal/*` admits only listed callers: the producer's pods in `networkPolicy.internalCallers` and its SPIFFE principal (`cluster.local/ns/<ns>/sa/<serviceaccount>`) in `mesh.authorizationPolicy.internalCallerPrincipals`. The defaults cover Catalog Admin, Realm Provisioner, Org & Membership, Group Mapping and Tender ACL in the `iam` namespace, Commercial Entitlements and Usage & Metering (`cluster.local/ns/commercial/sa/commercial-usage-metering`) in the `commercial` namespace, Commercial Billing in the `billing` namespace (`cluster.local/ns/billing/sa/commercial-billing`), and Notification in the `notification` namespace (`cluster.local/ns/notification/sa/notification-api`). A new producer (Signup, operator tooling) is added per environment, as a writer only: reading AL-7 needs its own entry in `provenanceReaderPrincipals`; until then its calls get `403 RBAC: access denied` from the sidecar and wait in its own retry queue (AUDIT-CALLER-1).
 
 ### 4. Catalog / Admin Config: CAT-I2 plan windows (this service calls out)
 
@@ -805,7 +805,7 @@ There are no schema-registry workflows because this service registers no schemas
 | `app` | built from the local `Dockerfile` (needs the `GO_PRIVATE_TOKEN` env for the build secret) | `8080`, `9090` | This service, when run with `docker compose up` instead of `make run` |
 | `postgres` | `postgres:19-alpine` | `5548 → 5432` | The `audit` database (user and password `postgres`) |
 | `floci` | `floci/floci:2.6.0-compat` | `4573 → 4566` | SNS, SQS, S3 and Glue emulator, provisioned by `scripts/init-floci.sh` |
-| `floci-ui` | `floci/floci-ui:0.9.0` | `4673 → 4673` | Browser UI over the local floci: queues, DLQs, the archive bucket, Glue registries (dev only) |
+| `floci-ui` | `floci/floci-ui:0.10.0` | `4673 → 4673` | Browser UI over the local floci: queues, DLQs, the archive bucket, Glue registries (dev only) |
 
 `make docker-up` starts only `postgres`, `floci` and `floci-ui`, not `app`, so local development normally runs the service with `make run`. There is no PgBouncer, cache or floci UI container. Host ports are deliberately offset: `5544` and `4566`–`4572` are used by sibling stacks.
 
@@ -873,6 +873,7 @@ Hot-path writes (AL-5/AL-6 and bus ingest) depend on **Postgres only**.
 | **Commercial Entitlements** (ns `commercial`, SPIFFE `cluster.local/ns/commercial/sa/commercial-entitlements`) | AL-5 | `config.entitlement_override.set/removed/expired`; `billing.token_addon.granted/adjusted/revoked/expired` (IAM-8/IAM-11, CD-55) |
 | **Commercial Billing** (ns `billing`, SPIFFE `cluster.local/ns/billing/sa/commercial-billing`) | AL-5 | `billing.adjustment.issued`, `billing.refund.issued`, the nine BL-OQ-10-family `billing.*` types (incl. `billing.invoice.suspension_disposition`, `billing.provider.certification_reviewed`), `billing.trial_addon_cap.changed` (B-O18, BL-OQ-31) |
 | **Commercial Usage & Metering** (ns `commercial`, SPIFFE `cluster.local/ns/commercial/sa/commercial-usage-metering`) | AL-5 | `commercial.cross_tenant_job.ran`; `commercial.usage.corrected` (UM-OQ-10) |
+| **Notification** (ns `notification`, SPIFFE `cluster.local/ns/notification/sa/notification-api`) | AL-5 | `config.tenant_setting.changed` only (tenant-admin notification settings; C-IAM-12). Role `notification-system`, `x-user-id` `notification-system` or `…00e1`; AL-5 only, refused on AL-6/AL-7 |
 | **Platform cross-tenant jobs** | AL-5 | `commercial.cross_tenant_job.ran` (platform_tenant sentinel) |
 | **Product UI (via gateway)** | AL-1..AL-4 | The tenant admin's "View audit log" and exports |
 | **Compliance / verification services** | AL-7 | Provenance reads beyond the plan window |

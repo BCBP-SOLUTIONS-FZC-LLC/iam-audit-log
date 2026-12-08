@@ -44,8 +44,12 @@ const (
 	// RoleCommercialSystem is the Commercial domain's service role (CD-19).
 	// It is admitted on the direct-write routes only (AL-5/AL-6, D-25).
 	RoleCommercialSystem = "commercial-system"
-	RoleTenantAdmin      = "tenant_admin"
-	RoleTenantOwner      = "tenant_owner"
+	// RoleNotificationSystem is the Notification service's role (C-IAM-12,
+	// rev 0.49). It is admitted on AL-5 only, and only for
+	// config.tenant_setting.changed (enforced in the ingest handler).
+	RoleNotificationSystem = "notification-system"
+	RoleTenantAdmin        = "tenant_admin"
+	RoleTenantOwner        = "tenant_owner"
 )
 
 // IsSystem reports whether the caller is a recognized mesh peer — the
@@ -62,6 +66,19 @@ func (rc *RequestContext) IsSystem() bool {
 // by the mesh AuthorizationPolicy's principal list (LLD §10.2).
 func (rc *RequestContext) IsDirectWriter() bool {
 	return rc.IsSystem() || rc.HasRole(RoleCommercialSystem)
+}
+
+// IsNotificationSystem reports whether the caller presents the Notification
+// role and neither of the broader writer roles. Such a caller may use AL-5
+// for config.tenant_setting.changed only (rev 0.49).
+func (rc *RequestContext) IsNotificationSystem() bool {
+	return rc.HasRole(RoleNotificationSystem) && !rc.IsDirectWriter()
+}
+
+// IsEntryWriter reports whether the caller may use AL-5 at all: a direct
+// writer (iam-system, commercial-system) or the Notification role.
+func (rc *RequestContext) IsEntryWriter() bool {
+	return rc.IsDirectWriter() || rc.HasRole(RoleNotificationSystem)
 }
 
 // IsAuditReader reports whether the caller may read the tenant's audit

@@ -12,7 +12,7 @@ Type URI base: `https://errors.company.com/iam-audit-log`
 | `INVALID_REQUEST` | 400 | `.../invalid-request` | Malformed JSON body, missing required field, parameter out of range, oversized body, missing or too-long `Idempotency-Key`. |
 | `MISSING_IDENTITY_HEADERS` | 401 | `.../missing-identity-headers` | Gateway identity headers (`x-tenant-id`, `x-user-id`, `x-tenant-roles`) are absent or not parseable as expected types (UUID, role list). |
 | `INSUFFICIENT_PERMISSIONS` | 403 | `.../insufficient-permissions` | Caller is authenticated but does not hold `tenant_admin` or `tenant_owner` on the query routes (AL-1..AL-4). |
-| `FORBIDDEN_PEER` | 403 | `.../forbidden-peer` | Mesh-only internal routes (`/api/v1/internal/*`) require the `iam-system` role (or `commercial-system` on AL-5/AL-6); any other peer is rejected. |
+| `FORBIDDEN_PEER` | 403 | `.../forbidden-peer` | Mesh-only internal routes (`/api/v1/internal/*`) require the `iam-system` role (or `commercial-system` on AL-5/AL-6; `notification-system` on AL-5 for `config.tenant_setting.changed` only); any other peer is rejected. |
 | `AUDIT_ENTRY_NOT_FOUND` | 404 | `.../audit-entry-not-found` | No audit entry with the requested id exists within the caller's tenant and plan window (AL-2). |
 | `EXPORT_NOT_FOUND` | 404 | `.../export-not-found` | No export job with the requested id exists within the caller's tenant (AL-4). |
 | `UNKNOWN_ENTRY_TYPE` | 422 | `.../unknown-entry-type` | The `entry_type` supplied on AL-5/AL-6 is not in the taxonomy, or the caller's `source_service` is not in the type's producer allow-list. |

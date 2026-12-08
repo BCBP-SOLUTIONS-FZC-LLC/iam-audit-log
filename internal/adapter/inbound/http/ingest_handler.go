@@ -11,6 +11,7 @@ import (
 
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/domain"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/service"
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/pkg/requestctx"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2/pkg/gincommon"
 )
 
@@ -94,6 +95,11 @@ func decodeJSON(c *gin.Context, dst any) bool {
 func (h *IngestHandler) CreateEntry(c *gin.Context) {
 	var req DirectWriteRequest
 	if !decodeJSON(c, &req) {
+		return
+	}
+	if rc, ok := requestctx.FromContext(c.Request.Context()); ok && rc.IsNotificationSystem() &&
+		req.EntryType != domain.NotificationSettingEntryType {
+		abort(c, domain.ErrForbiddenPeer, "notification-system may write only "+domain.NotificationSettingEntryType+" on this route")
 		return
 	}
 	cmd := req.command(c.GetHeader(IdempotencyKeyHeader), gincommon.TraceIDFromContext(c))

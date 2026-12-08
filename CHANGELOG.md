@@ -4,6 +4,14 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-12-05: `notification-system` role on AL-5, C-IAM-12; LLD rev 0.49)
+
+- **Role gate:** AL-5 now admits `x-tenant-roles: notification-system` (`RequireEntryWriterRole`), for `config.tenant_setting.changed` only; any other `entry_type` from that role is `403 forbidden_peer`. AL-6, AL-7 and every other internal route still refuse it. `x-user-id` may be the literal `notification-system` or `00000000-0000-0000-0000-0000000000e1` (both map to `…00e1`). A caller also holding `iam-system` or `commercial-system` keeps that role's reach. No taxonomy, schema or migration change. Unit tests added.
+
+### Added (2026-12-05: Notification admitted to AL-5, C-IAM-12; LLD rev 0.48)
+
+- **Mesh identity admitted:** Notification (`notification-api`, SPIFFE `cluster.local/ns/notification/sa/notification-api`) added to `mesh.authorizationPolicy.internalCallerPrincipals` and `networkPolicy.internalCallers` (namespace `notification`, pod label `app.kubernetes.io/name: notification-api`). It writes `config.tenant_setting.changed` (tenant-admin notification settings), already direct-write and not producer-restricted by `source_service`; the role gate is in the entry above. No AL-7 read, so not added to `provenanceReaderPrincipals`. No taxonomy, route, schema or migration change. LLD §10.2/§18.2 and README updated.
+
 ### Documentation (2026-12-04: operator actors, LLD rev 0.47)
 
 - LLD §10.3 and a rev 0.47 row record how a platform operator appears in the audit trail (`{user, <platform-realm sub>}`, no new actor type), which operator actions are audited and visible to the tenant Owner in E7, and the open limits (no operator label in E7, operator IP/user agent visible to the tenant). No code, taxonomy or schema change.

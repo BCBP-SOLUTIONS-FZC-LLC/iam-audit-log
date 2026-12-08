@@ -5,7 +5,7 @@
 // @description     Audit Log Service — the platform compliance system-of-record (LLD §1). Append-only, tenant-scoped audit trail.
 // @description
 // @description     **Public** `/api/v1/audit/*` (AL-1..AL-4): tenant_admin / tenant_owner only; RLS-scoped to x-tenant-id; plan-gated query window.
-// @description     **Internal** `/api/v1/internal/*` (AL-5..AL-7): mesh-only, iam-system peers (AL-5/AL-6 also commercial-system); AL-5 requires `Idempotency-Key`, optional on AL-6.
+// @description     **Internal** `/api/v1/internal/*` (AL-5..AL-7): mesh-only, iam-system peers (AL-5/AL-6 also commercial-system; AL-5 also notification-system for config.tenant_setting.changed only); AL-5 requires `Idempotency-Key`, optional on AL-6.
 //
 // @contact.name   BCBP Solutions
 // @contact.email  indhu@bcbpsolutions.com
@@ -18,7 +18,7 @@
 // @securityDefinitions.apikey TenantRoles
 // @in                         header
 // @name                       x-tenant-roles
-// @description                Gateway/mesh-injected roles: tenant_admin|tenant_owner (public) or iam-system (internal; AL-5/AL-6 also commercial-system).
+// @description                Gateway/mesh-injected roles: tenant_admin|tenant_owner (public) or iam-system (internal; AL-5/AL-6 also commercial-system; AL-5 also notification-system).
 //
 // @securityDefinitions.apikey TenantID
 // @in                         header
@@ -28,7 +28,7 @@
 // @securityDefinitions.apikey UserID
 // @in                         header
 // @name                       x-user-id
-// @description                Caller subject (or the iam-system sentinel …00a1 / commercial-system …00c1).
+// @description                Caller subject (or the iam-system sentinel …00a1 / commercial-system …00c1 / notification-system …00e1).
 //
 // @securityDefinitions.apikey IdempotencyKey
 // @in                         header
