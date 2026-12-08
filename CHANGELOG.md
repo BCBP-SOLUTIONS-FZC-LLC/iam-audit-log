@@ -4,6 +4,10 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-12-07: Tender entry types gap 5 + B3, §16.8; LLD rev 0.50–0.51)
+
+- **7 new bus-sourced entry types on `tender.events`** closing Tender Service open items gap 5 and B3 (§16.8). Rev 0.50 (+2, vocabulary 169): `tender.stage.trigger_met` (`access_90d`) — stage trigger condition satisfied; `tender.tenant_export.ready` (`compliance_7y`) — export package prepared and ready for download. Rev 0.51 (+5, vocabulary 174): `tender.erasure.requested` (`compliance_7y`) — GDPR erasure request (7-year retention so the request outlives the subject's deletion); `tender.outcome.recorded` and `tender.details_changed` (`security_3y`) — final outcome and core metadata changes; `tender.deliverable.changed` and `tender.section.source_removed` (`access_90d`) — operational edits. Without this change these events land as `tender.unknown` at `security_3y`; `tender.erasure.requested` would silently lose its 7-year compliance tier. No route, schema, migration, queue, metric or mesh change. Tender Service must not publish these types to a deployed environment until this version (or later) is running there.
+
 ### Added (2026-12-05: `notification-system` role on AL-5, C-IAM-12; LLD rev 0.49)
 
 - **Role gate:** AL-5 now admits `x-tenant-roles: notification-system` (`RequireEntryWriterRole`), for `config.tenant_setting.changed` only; any other `entry_type` from that role is `403 forbidden_peer`. AL-6, AL-7 and every other internal route still refuse it. `x-user-id` may be the literal `notification-system` or `00000000-0000-0000-0000-0000000000e1` (both map to `…00e1`). A caller also holding `iam-system` or `commercial-system` keeps that role's reach. No taxonomy, schema or migration change. Unit tests added.
