@@ -98,6 +98,7 @@ var lldTable = []struct {
 	{TopicTender, "TenderRecommendationReady", "tender.recommendation.ready", TierAccess90d},
 	{TopicTender, "TenderGrantRequired", "tender.grant.required", TierAccess90d},
 	{TopicTender, "TenderStageStartFailed", "tender.stage.start_failed", TierAccess90d},
+	{TopicTender, "TenderStageTriggerMet", "tender.stage.trigger_met", TierAccess90d},
 	{TopicTender, "TenderDocumentIndexed", "tender.document.indexed", TierAccess90d},
 	{TopicTender, "TenderKeyInformationExtracted", "tender.key_information.extracted", TierAccess90d},
 	{TopicTender, "TenderKeyInformationReExtracted", "tender.key_information.re_extracted", TierAccess90d},
@@ -105,7 +106,14 @@ var lldTable = []struct {
 	// IAM-D (Tender departure-lifecycle, LLD rev 0.43)
 	{TopicTender, "TenderTenantKeyDestroyed", "tender.tenant_key.destroyed", TierCompliance7y},
 	{TopicTender, "TenderTenantExportDownloaded", "tender.tenant_export.downloaded", TierCompliance7y},
+	{TopicTender, "TenderTenantExportReady", "tender.tenant_export.ready", TierCompliance7y},
 	{TopicTender, "TenderErasureApplied", "tender.erasure.applied", TierCompliance7y},
+	// B3 (§16.8, LLD rev 0.49)
+	{TopicTender, "TenderErasureRequested", "tender.erasure.requested", TierCompliance7y},
+	{TopicTender, "TenderOutcomeRecorded", "tender.outcome.recorded", TierSecurity3y},
+	{TopicTender, "TenderDetailsChanged", "tender.details_changed", TierSecurity3y},
+	{TopicTender, "TenderDeliverableChanged", "tender.deliverable.changed", TierAccess90d},
+	{TopicTender, "TenderSectionSourceRemoved", "tender.section.source_removed", TierAccess90d},
 	{TopicBilling, "TenantPlanChanged", "tenant.plan_changed", TierSecurity3y},
 	{TopicBilling, "TenantPaymentPastDue", "tenant.payment_past_due", TierSecurity3y},
 	{TopicBilling, "TenantSubscriptionCancelled", "tenant.subscription_cancelled", TierSecurity3y},
@@ -241,8 +249,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 167 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 167 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 174 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 174 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 

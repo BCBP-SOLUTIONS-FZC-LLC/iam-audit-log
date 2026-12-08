@@ -135,7 +135,9 @@ var entryTypes = map[string]taxonomyEntry{
 	// IAM-D (Tender, 2026-12-01; LLD rev 0.43): departed-tenant key destruction, export download and erasure records
 	"tender.tenant_key.destroyed":         {tier: TierCompliance7y},
 	"tender.tenant_export.downloaded":     {tier: TierCompliance7y},
+	"tender.tenant_export.ready":          {tier: TierCompliance7y},
 	"tender.erasure.applied":              {tier: TierCompliance7y},
+	"tender.erasure.requested":            {tier: TierCompliance7y}, // B3 (§16.8, rev 0.49): formal erasure request; 7y so the request itself survives the subject's deletion
 	"tender.deliverable.abandoned":        {tier: TierSecurity3y},
 	"tender.received":                     {tier: TierSecurity3y},
 	"tender.accepted":                     {tier: TierSecurity3y},
@@ -166,13 +168,18 @@ var entryTypes = map[string]taxonomyEntry{
 	"tender.gap.resolved":                 {tier: TierSecurity3y},
 	"tender.clarification.issued":         {tier: TierSecurity3y},
 	"tender.clarification.answered":       {tier: TierSecurity3y},
+	"tender.outcome.recorded":             {tier: TierSecurity3y}, // B3 (§16.8, rev 0.49): final tender outcome formally recorded
+	"tender.details_changed":              {tier: TierSecurity3y}, // B3 (§16.8, rev 0.49): core metadata change (title, value, deadlines)
 	"tender.recommendation.ready":         {tier: TierAccess90d},
 	"tender.grant.required":               {tier: TierAccess90d},
 	"tender.stage.start_failed":           {tier: TierAccess90d},
+	"tender.stage.trigger_met":            {tier: TierAccess90d},
 	"tender.document.indexed":             {tier: TierAccess90d},
 	"tender.key_information.extracted":    {tier: TierAccess90d},
 	"tender.key_information.re_extracted": {tier: TierAccess90d},
 	"tender.deadline.approaching":         {tier: TierAccess90d},
+	"tender.deliverable.changed":          {tier: TierAccess90d}, // B3 (§16.8, rev 0.49): deliverable content or deadline edited
+	"tender.section.source_removed":       {tier: TierAccess90d}, // B3 (§16.8, rev 0.49): source document detached from a section
 	// billing.events (tenant.reactivated is shared with iam.tenant.events)
 	"tenant.plan_changed":           {tier: TierSecurity3y},
 	"tenant.payment_past_due":       {tier: TierSecurity3y},
@@ -378,13 +385,20 @@ var busTypes = map[busKey]string{
 	{TopicTender, "TenderRecommendationReady"}:        "tender.recommendation.ready",
 	{TopicTender, "TenderGrantRequired"}:              "tender.grant.required",
 	{TopicTender, "TenderStageStartFailed"}:           "tender.stage.start_failed",
+	{TopicTender, "TenderStageTriggerMet"}:            "tender.stage.trigger_met",
 	{TopicTender, "TenderDocumentIndexed"}:            "tender.document.indexed",
 	{TopicTender, "TenderKeyInformationExtracted"}:    "tender.key_information.extracted",
 	{TopicTender, "TenderKeyInformationReExtracted"}:  "tender.key_information.re_extracted",
 	{TopicTender, "TenderDeadlineApproaching"}:        "tender.deadline.approaching",
 	{TopicTender, "TenderTenantKeyDestroyed"}:         "tender.tenant_key.destroyed",
 	{TopicTender, "TenderTenantExportDownloaded"}:     "tender.tenant_export.downloaded",
+	{TopicTender, "TenderTenantExportReady"}:          "tender.tenant_export.ready",
 	{TopicTender, "TenderErasureApplied"}:             "tender.erasure.applied",
+	{TopicTender, "TenderErasureRequested"}:           "tender.erasure.requested",
+	{TopicTender, "TenderOutcomeRecorded"}:            "tender.outcome.recorded",
+	{TopicTender, "TenderDetailsChanged"}:             "tender.details_changed",
+	{TopicTender, "TenderDeliverableChanged"}:         "tender.deliverable.changed",
+	{TopicTender, "TenderSectionSourceRemoved"}:       "tender.section.source_removed",
 
 	{TopicBilling, "TenantPlanChanged"}:           "tenant.plan_changed",
 	{TopicBilling, "TenantPaymentPastDue"}:        "tenant.payment_past_due",
