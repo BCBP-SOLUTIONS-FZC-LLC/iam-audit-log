@@ -322,6 +322,14 @@
       "producers": []
     },
     {
+      "entry_type": "email.suppression_removed",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "notification-api"
+      ]
+    },
+    {
       "entry_type": "entitlement.tenant_changed",
       "tier": "security_3y",
       "direct_write": false,

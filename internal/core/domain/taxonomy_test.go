@@ -191,6 +191,7 @@ var lldDirectWrite = map[string]RetentionTier{
 	"config.audit_delivery.resolved":                TierCompliance7y,
 	"config.audit_delivery.purged":                  TierCompliance7y,
 	"config.group_mapping.purged":                   TierSecurity3y,
+	"email.suppression_removed":                     TierSecurity3y,
 }
 
 func TestTaxonomy_EveryLLDBusRowMaps_ALD3(t *testing.T) {
@@ -249,8 +250,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 174 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 174 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 175 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 175 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 
@@ -335,7 +336,7 @@ func TestTaxonomy_TermsAcceptedProducerRestricted(t *testing.T) {
 	if DirectWriteProducerAllowed(et, "iam-org-membership") {
 		t.Error("DirectWriteProducers must return a copy")
 	}
-	restricted := map[string]bool{et: true, "config.group_mapping.purged": true}
+	restricted := map[string]bool{et: true, "config.group_mapping.purged": true, "email.suppression_removed": true}
 	for e := range EntryTypes() {
 		if !restricted[e] && DirectWriteProducers(e) != nil {
 			t.Errorf("%s unexpectedly producer-restricted", e)
@@ -360,6 +361,26 @@ func TestTaxonomy_GroupMappingPurgedProducerRestricted(t *testing.T) {
 		t.Error("iam-group-mapping must be allowed")
 	}
 	for _, src := range []string{"iam-org-membership", "group-mapping", "", "iam-realm-provisioner"} {
+		if DirectWriteProducerAllowed(et, src) {
+			t.Errorf("%q must not be allowed to write %s", src, et)
+		}
+	}
+}
+
+// rev 0.52 (NA-OQ-3): email.suppression_removed is a security_3y direct-write
+// type only notification-api may write.
+func TestTaxonomy_SuppressionRemovedProducerRestricted(t *testing.T) {
+	const et = "email.suppression_removed"
+	if tier, ok := TierFor(et); !ok || tier != TierSecurity3y || !IsDirectWriteEntryType(et) {
+		t.Fatalf("%s: tier=%s known=%v direct=%v", et, tier, ok, IsDirectWriteEntryType(et))
+	}
+	if got := DirectWriteProducers(et); len(got) != 1 || got[0] != "notification-api" {
+		t.Errorf("producers = %v, want [notification-api]", got)
+	}
+	if !DirectWriteProducerAllowed(et, "notification-api") {
+		t.Error("notification-api must be allowed")
+	}
+	for _, src := range []string{"iam-org-membership", "notification-system", "", "NOTIFICATION-API"} {
 		if DirectWriteProducerAllowed(et, src) {
 			t.Errorf("%q must not be allowed to write %s", src, et)
 		}
