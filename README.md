@@ -3,7 +3,7 @@
 The Audit Log Service is the **compliance system of record** for the Tender Management SaaS platform. It keeps one append-only, tenant-scoped store that answers *"who did what, to what, when, and from where"* for every IAM and domain service. It is a **pure sink**: it consumes every audit-bearing SNS topic through 14 SQS queues and accepts a small set of non-bus "direct audit writes" over the mesh. It publishes nothing and has no outbox (AL-INV-10). Tenant admins read their trail through a plan-window-clamped query and export API. Compliance callers read it through a mesh-only provenance endpoint.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`
-**Module:** Go 1.27.4 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
+**Module:** Go 1.27.5 · private module · deployed as two binaries from one image (`cmd/server`, `cmd/reconciler`)
 **Design:** Refines the IAM HLD (§5.7 charter, §6.6 plan-gated query window, §9.1/§9.4 topology and event catalogue, §13 retention/GDPR). The LLD is `docs/lld/iam-lld-audit-log-service.md`; it is at **rev 0.47** (as-built through Phase 8, the platform-library / observability-standard alignment, production-readiness hardening, Commercial Phase 1 taxonomy additions IAM-7/IAM-8/IAM-11, the platform-audit open items D-25..D-28, the Tender, Entitlements, Usage & Metering and LLM audit queue taxonomy and admissions, and the `usage-audit-q` filter, D-33/D-34). Where the LLD and HLD disagree, the HLD is authoritative. Build decisions (D-1..D-34) and the spec-gap register (gaps 1–46) are in [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md). Phases 0–8 are implemented.
 
 **Status:** **v0.7.0** released 2026-12-04 (MINOR: security and production hardening, Go 1.27.4 and latest dependencies, PostgreSQL 19 for dev/tests, merged coverage 98.1% with a 98% gate). `v0.6.0` (2026-12-03) added the Entitlements and Usage & Metering audit types (MINOR: Entitlements and Usage & Metering audit types, `usage-audit-q` filter D-33, `tenant_entitlements_changed` wire mapping, taxonomy 156). `v0.5.0` (2026-11-29) added 47 `tender.events` entry types (Tender TND-Q7, taxonomy 152). `v0.4.0` (2026-11-29) added `billing.trial_addon_cap.changed` (Billing B-O18, taxonomy 105). `v0.3.0` (2026-11-28) added Billing operator types `billing.invoice.suspension_disposition` and `billing.provider.certification_reviewed`, `billing.token_addon.refunded` (taxonomy 104) and attributed automated Commercial bus events to `{service_account, …00c1}` (D-30); `v0.2.0` (2026-11-18) added `config.plan.trial_profile.updated` and the Catalog CAT-I2 port fix; `v0.1.1` (2026-11-16) was the first published release; `v0.1.0` is a tag with no published release. Signed image and chart; not yet deployed: the release deploy gate is opt-in, D-29. Shared libraries: platform-gincommon/v2 v2.7.0, platform-events/v2 v2.3.0, platform-pgcommon/v2 v2.0.2; merged test coverage **98.1%** (gate 98%); deployment prerequisites outside this repo (Terraform roles, Istio, the KMS key ARN, the Object Lock bucket) are tracked in [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md).
@@ -338,7 +338,7 @@ The alerting gauges do not come from these jobs. They are archive stall and lag,
 
 ### Prerequisites
 
-- Go 1.27.4+
+- Go 1.27.5+
 - Docker (Postgres 19 plus floci and the floci UI, via `make docker-up`)
 - `GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*` (and `GONOSUMDB`) with access to the private `platform-*` modules
 - The `aws` CLI is optional. The examples below run it inside the floci container instead.
@@ -720,7 +720,7 @@ The Helm `PrometheusRule` (30 alerts) is **generated** from the three rule files
 
 The `Dockerfile` has two stages:
 
-- **Builder:** `golang:1.27.4-trixie`, pinned by SHA digest (run `make pin-base-images` after updating the FROM line). The private-module token is passed as a BuildKit secret and never lands in a layer.
+- **Builder:** `golang:1.27.5-trixie`, pinned by SHA digest (run `make pin-base-images` after updating the FROM line). The private-module token is passed as a BuildKit secret and never lands in a layer.
 - **Runtime:** `gcr.io/distroless/static-debian13:nonroot`, also digest-pinned, with no shell and running as non-root. Only the two binaries are copied in.
 
 The image has `EXPOSE 8080 9090`.
