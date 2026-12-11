@@ -4,6 +4,14 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added (2026-12-11: `email.suppression_removed` for Notification O-3 DELETE; NA-OQ-3, LLD rev 0.52)
+
+- **New direct-write entry type `email.suppression_removed`** (`security_3y`, AL-5, producer-restricted to `notification-api`). Resolves NA-OQ-3: notification-api writes this type on every successful operator suppression removal (`DELETE /api/v1/operator/email-suppressions`, O-3), best-effort after the DB removal commits. The `notification-system` role gate on AL-5 is widened from `config.tenant_setting.changed` only to also permit `email.suppression_removed`; any other `entry_type` from that role remains `403 forbidden_peer`. New sentinel `EmailSuppressionRemovedEntryType` in `domain/sentinels.go`. Vocabulary 174 → 175. `api/taxonomy.json` regenerated. No Helm, NetworkPolicy, schema, migration, queue or metric change — `notification-api`'s SPIFFE principal is already admitted (rev 0.48/0.49). LLD rev 0.52.
+
+### Added (2026-12-11: tender-worker admitted to AL-7 provenance read; Tender B3, §20.6)
+
+- **`tender-app/tender-worker` admitted to AL-7:** added to `networkPolicy.internalCallers` (namespace `tender-app`, pod label `app.kubernetes.io/name: tender-worker`), `mesh.authorizationPolicy.internalCallerPrincipals`, and `mesh.authorizationPolicy.provenanceReaderPrincipals`. The Tender restore job can now call `GET /api/v1/internal/audit/events*` through the Istio `AuthorizationPolicy` (Tender Service open item B3, §20.6). No taxonomy, route, schema or migration change.
+
 ### Added (2026-12-07: Tender entry types gap 5 + B3, §16.8; LLD rev 0.50–0.51)
 
 - **7 new bus-sourced entry types on `tender.events`** closing Tender Service open items gap 5 and B3 (§16.8). Rev 0.50 (+2, vocabulary 169): `tender.stage.trigger_met` (`access_90d`) — stage trigger condition satisfied; `tender.tenant_export.ready` (`compliance_7y`) — export package prepared and ready for download. Rev 0.51 (+5, vocabulary 174): `tender.erasure.requested` (`compliance_7y`) — GDPR erasure request (7-year retention so the request outlives the subject's deletion); `tender.outcome.recorded` and `tender.details_changed` (`security_3y`) — final outcome and core metadata changes; `tender.deliverable.changed` and `tender.section.source_removed` (`access_90d`) — operational edits. Without this change these events land as `tender.unknown` at `security_3y`; `tender.erasure.requested` would silently lose its 7-year compliance tier. No route, schema, migration, queue, metric or mesh change. Tender Service must not publish these types to a deployed environment until this version (or later) is running there.
