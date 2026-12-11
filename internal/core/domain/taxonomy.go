@@ -64,6 +64,11 @@ var termsAcceptedProducers = []string{"iam-realm-provisioner"}
 // on TenantMembershipsPurged, so no other service may claim to have done it.
 var groupMappingPurgedProducers = []string{"iam-group-mapping"}
 
+// suppressionRemovedProducers may write email.suppression_removed (LLD §7.1,
+// rev 0.52, NA-OQ-3): only notification-api drives the O-3 DELETE path, so
+// no other service may claim to have removed an email suppression.
+var suppressionRemovedProducers = []string{"notification-api"}
+
 // entryTypes is the frozen §7.1 / §25 vocabulary (AL-D2 tier rule:
 // approval/auth-failure/credential/privilege → 7 y; configuration/
 // lifecycle/delegation/invitations/profile/workflow-assignment → 3 y;
@@ -216,12 +221,14 @@ var entryTypes = map[string]taxonomyEntry{
 	"workflow.template.published": {tier: TierSecurity3y},
 	// direct-write (AL-D1; the only types AL-5/AL-6 accept — D-6)
 	"config.tenant_setting.changed": {tier: TierSecurity3y, directWrite: true},
-	"config.idp.changed":            {tier: TierSecurity3y, directWrite: true},
-	"tenant.owner_signed_up":        {tier: TierSecurity3y, directWrite: true},
-	"security.cross_tenant_access":  {tier: TierCompliance7y, directWrite: true},
-	"config.department.created":     {tier: TierSecurity3y, directWrite: true},
-	"config.department.updated":     {tier: TierSecurity3y, directWrite: true},
-	"config.plan.updated":           {tier: TierSecurity3y, directWrite: true},
+	// Notification O-3 DELETE (NA-OQ-3, rev 0.52): producer-restricted to notification-api.
+	"email.suppression_removed":    {tier: TierSecurity3y, directWrite: true, producers: suppressionRemovedProducers},
+	"config.idp.changed":           {tier: TierSecurity3y, directWrite: true},
+	"tenant.owner_signed_up":       {tier: TierSecurity3y, directWrite: true},
+	"security.cross_tenant_access": {tier: TierCompliance7y, directWrite: true},
+	"config.department.created":    {tier: TierSecurity3y, directWrite: true},
+	"config.department.updated":    {tier: TierSecurity3y, directWrite: true},
+	"config.plan.updated":          {tier: TierSecurity3y, directWrite: true},
 	// Catalog CAT-5a (CD-51): a plan's trial-profile limits changed (rev 0.36).
 	"config.plan.trial_profile.updated":             {tier: TierSecurity3y, directWrite: true},
 	"config.group_mapping.department_roles.changed": {tier: TierSecurity3y, directWrite: true},

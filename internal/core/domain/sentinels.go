@@ -19,9 +19,15 @@ const (
 	// (C-IAM-12); x-user-id may carry it or the literal "notification-system".
 	NotificationSystemActorID = "00000000-0000-0000-0000-0000000000e1"
 
-	// NotificationSettingEntryType is the only entry type the
-	// notification-system role may write, and only on AL-5 (rev 0.49).
+	// NotificationSettingEntryType is the entry type for tenant notification
+	// settings changes. notification-system role may write this on AL-5
+	// (rev 0.49, C-IAM-12).
 	NotificationSettingEntryType = "config.tenant_setting.changed"
+
+	// EmailSuppressionRemovedEntryType is the entry type for email suppression
+	// removals (O-3 DELETE, NA-OQ-3). notification-system role may write this
+	// on AL-5 (rev 0.52); producer-restricted to notification-api.
+	EmailSuppressionRemovedEntryType = "email.suppression_removed"
 
 	// PlatformTenantID is the reserved platform_tenant tenant_id for
 	// direct-write entries describing a platform-wide change (AL-D14). It is

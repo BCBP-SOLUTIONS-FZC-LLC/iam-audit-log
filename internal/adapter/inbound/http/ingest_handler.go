@@ -98,8 +98,9 @@ func (h *IngestHandler) CreateEntry(c *gin.Context) {
 		return
 	}
 	if rc, ok := requestctx.FromContext(c.Request.Context()); ok && rc.IsNotificationSystem() &&
-		req.EntryType != domain.NotificationSettingEntryType {
-		abort(c, domain.ErrForbiddenPeer, "notification-system may write only "+domain.NotificationSettingEntryType+" on this route")
+		req.EntryType != domain.NotificationSettingEntryType &&
+		req.EntryType != domain.EmailSuppressionRemovedEntryType {
+		abort(c, domain.ErrForbiddenPeer, "notification-system may not write "+req.EntryType+" on this route")
 		return
 	}
 	cmd := req.command(c.GetHeader(IdempotencyKeyHeader), gincommon.TraceIDFromContext(c))
