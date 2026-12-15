@@ -39,6 +39,7 @@
     <cve>CVE-2020-13306</cve><cve>CVE-2020-13304</cve><cve>CVE-2020-13302</cve>
     <cve>CVE-2020-13296</cve><cve>CVE-2020-13274</cve><cve>CVE-2020-11505</cve>
     <cve>CVE-2020-10954</cve><cve>CVE-2020-10087</cve><cve>CVE-2020-7968</cve>
+    <cve>CVE-2021-39908</cve>
     <cve>CVE-2019-9485</cve><cve>CVE-2019-9222</cve><cve>CVE-2019-9218</cve>
     <cve>CVE-2019-9217</cve><cve>CVE-2019-9223</cve><cve>CVE-2019-9220</cve>
     <cve>CVE-2019-6797</cve><cve>CVE-2019-6240</cve><cve>CVE-2019-5486</cve>
@@ -119,15 +120,15 @@
     <cve>CVE-2026-1524</cve><cve>CVE-2026-1497</cve><cve>CVE-2021-34371</cve>
   </suppress>
 
-  <!-- ── envoyproxy/go-control-plane (and /ratelimit) ─────────────────────
+  <!-- ── envoyproxy/go-control-plane (and /ratelimit and /envoy) ──────────
        Graph-only; pulled by golangci-lint. CVEs are for the Envoy proxy
        itself; go-control-plane is the Go xDS management-plane library.
        Not compiled into iam-audit-log. Same finding as platform-gincommon. -->
   <suppress until="2027-03-15Z">
-    <notes>Graph-only (golangci-lint); CVEs are for Envoy proxy, matched by name against the go-control-plane xDS library. Not compiled into iam-audit-log. Same finding and reason as platform-gincommon suppression file. Checked 2026-12-15. Owner: IAM Team.</notes>
-    <packageUrl regex="true">^pkg:golang/github\.com/envoyproxy/go\-control\-plane(/ratelimit)?@.*$</packageUrl>
+    <notes>Graph-only (golangci-lint); CVEs are for Envoy proxy, matched by name against the go-control-plane xDS library and /envoy and /ratelimit submodules. Not compiled into iam-audit-log. Same finding and reason as platform-gincommon suppression file. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/envoyproxy/go\-control\-plane(/ratelimit|/envoy)?@.*$</packageUrl>
     <cve>CVE-2026-30242</cve><cve>CVE-2026-30244</cve><cve>CVE-2026-39374</cve>
-    <cve>CVE-2026-27706</cve><cve>CVE-2026-46558</cve>
+    <cve>CVE-2026-27706</cve><cve>CVE-2026-46558</cve><cve>CVE-2026-111497</cve>
   </suppress>
 
   <!-- ── coder/websocket ──────────────────────────────────────────────────
@@ -362,6 +363,39 @@
     <notes>Graph-only (golangci-lint); CVE-2021-3121 is for gogo/protobuf, matched by CPE name against matttproud/golang_protobuf_extensions. Different Go package. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
     <packageUrl regex="true">^pkg:golang/github\.com/matttproud/golang_protobuf_extensions@.*$</packageUrl>
     <cve>CVE-2021-3121</cve>
+  </suppress>
+
+  <!-- ── goccy/go-yaml ──────────────────────────────────────────────────────
+       Compiled into binary via gin-gonic/gin/binding. CVE-2022-3064 is for
+       gopkg.in/yaml.v2 — a completely independent library. goccy/go-yaml is
+       its own pure-Go YAML implementation; it does not wrap yaml.v2.
+       OSV and govulncheck show 0 findings for goccy/go-yaml. -->
+  <suppress until="2027-03-15Z">
+    <notes>Compiled into binary via gin/binding, but CVE-2022-3064 is for gopkg.in/yaml.v2 (a different library). goccy/go-yaml is an independent Go YAML implementation with no dependency on yaml.v2. CPE false positive by name. OSV and govulncheck report 0 findings for goccy/go-yaml at v1.19.2. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/goccy/go\-yaml@.*$</packageUrl>
+    <cve>CVE-2022-3064</cve>
+  </suppress>
+
+  <!-- ── pb33f/go-yaml ──────────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint (swagger linter dep). CVE-2022-3064
+       is for gopkg.in/yaml.v2; pb33f/go-yaml is an independent YAML library.
+       Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint swagger linter dep); CVE-2022-3064 is for gopkg.in/yaml.v2, not pb33f/go-yaml. Different library matched by name. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/pb33f/go\-yaml@.*$</packageUrl>
+    <cve>CVE-2022-3064</cve>
+  </suppress>
+
+  <!-- ── sigs.k8s.io/yaml ───────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2022-3064 is for
+       gopkg.in/yaml.v2 which sigs.k8s.io/yaml wraps — but iam-audit-log does
+       not use sigs.k8s.io/yaml in its binary (only in the graph via
+       golangci-lint), and sigs.k8s.io/yaml v1.3.0 uses yaml.v2 >= 2.4.0
+       (the fixed version). Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); sigs.k8s.io/yaml v1.3.0 wraps gopkg.in/yaml.v2 >= v2.4.0 (fixed version for CVE-2022-3064). Not compiled into cmd/server or cmd/reconciler. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/sigs\.k8s\.io/yaml@.*$</packageUrl>
+    <cve>CVE-2022-3064</cve>
   </suppress>
 
 </suppressions>
