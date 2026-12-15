@@ -39,7 +39,7 @@
     <cve>CVE-2020-13306</cve><cve>CVE-2020-13304</cve><cve>CVE-2020-13302</cve>
     <cve>CVE-2020-13296</cve><cve>CVE-2020-13274</cve><cve>CVE-2020-11505</cve>
     <cve>CVE-2020-10954</cve><cve>CVE-2020-10087</cve><cve>CVE-2020-7968</cve>
-    <cve>CVE-2021-39908</cve>
+    <cve>CVE-2021-39908</cve><cve>CVE-2021-39913</cve>
     <cve>CVE-2019-9485</cve><cve>CVE-2019-9222</cve><cve>CVE-2019-9218</cve>
     <cve>CVE-2019-9217</cve><cve>CVE-2019-9223</cve><cve>CVE-2019-9220</cve>
     <cve>CVE-2019-6797</cve><cve>CVE-2019-6240</cve><cve>CVE-2019-5486</cve>
@@ -363,6 +363,17 @@
     <notes>Graph-only (golangci-lint); CVE-2021-3121 is for gogo/protobuf, matched by CPE name against matttproud/golang_protobuf_extensions. Different Go package. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
     <packageUrl regex="true">^pkg:golang/github\.com/matttproud/golang_protobuf_extensions@.*$</packageUrl>
     <cve>CVE-2021-3121</cve>
+  </suppress>
+
+  <!-- ── azure-sdk-for-go/sdk/storage/azblob ──────────────────────────────
+       Graph-only; pulled by golangci-lint or test tools. CVE-2021-20291 is
+       about circular symlinks in containers/storage (a different Go package);
+       the scanner matches by CPE name against the Azure Blob Storage SDK.
+       Not compiled into cmd/server or cmd/reconciler. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only; CVE-2021-20291 is a DoS via circular symlinks in containers/storage (a different library); matched by CPE name against azure-sdk-for-go. Not compiled into iam-audit-log binary. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/azure/azure\-sdk\-for\-go/sdk/storage/azblob@.*$</packageUrl>
+    <cve>CVE-2021-20291</cve>
   </suppress>
 
   <!-- ── goccy/go-yaml ──────────────────────────────────────────────────────
