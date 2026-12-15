@@ -69,6 +69,11 @@ var groupMappingPurgedProducers = []string{"iam-group-mapping"}
 // no other service may claim to have removed an email suppression.
 var suppressionRemovedProducers = []string{"notification-api"}
 
+// integrationProducers may write config.integration.* entry types (LLD §7.1,
+// rev 0.53, NA-OQ-4): only notification-api manages third-party integration
+// lifecycle (Slack, Teams install/uninstall).
+var integrationProducers = []string{"notification-api"}
+
 // entryTypes is the frozen §7.1 / §25 vocabulary (AL-D2 tier rule:
 // approval/auth-failure/credential/privilege → 7 y; configuration/
 // lifecycle/delegation/invitations/profile/workflow-assignment → 3 y;
@@ -222,13 +227,20 @@ var entryTypes = map[string]taxonomyEntry{
 	// direct-write (AL-D1; the only types AL-5/AL-6 accept — D-6)
 	"config.tenant_setting.changed": {tier: TierSecurity3y, directWrite: true},
 	// Notification O-3 DELETE (NA-OQ-3, rev 0.52): producer-restricted to notification-api.
-	"email.suppression_removed":    {tier: TierSecurity3y, directWrite: true, producers: suppressionRemovedProducers},
-	"config.idp.changed":           {tier: TierSecurity3y, directWrite: true},
-	"tenant.owner_signed_up":       {tier: TierSecurity3y, directWrite: true},
-	"security.cross_tenant_access": {tier: TierCompliance7y, directWrite: true},
-	"config.department.created":    {tier: TierSecurity3y, directWrite: true},
-	"config.department.updated":    {tier: TierSecurity3y, directWrite: true},
-	"config.plan.updated":          {tier: TierSecurity3y, directWrite: true},
+	"email.suppression_removed": {tier: TierSecurity3y, directWrite: true, producers: suppressionRemovedProducers},
+	// Notification integration lifecycle (NA-OQ-4, rev 0.53): third-party integrations (Slack, Teams)
+	// installed or uninstalled by a tenant admin. compliance_7y — these are configuration change
+	// records with legal/audit significance. Producer-restricted to notification-api.
+	"config.integration.slack.installed":   {tier: TierCompliance7y, directWrite: true, producers: integrationProducers},
+	"config.integration.slack.uninstalled": {tier: TierCompliance7y, directWrite: true, producers: integrationProducers},
+	"config.integration.teams.installed":   {tier: TierCompliance7y, directWrite: true, producers: integrationProducers},
+	"config.integration.teams.uninstalled": {tier: TierCompliance7y, directWrite: true, producers: integrationProducers},
+	"config.idp.changed":                   {tier: TierSecurity3y, directWrite: true},
+	"tenant.owner_signed_up":               {tier: TierSecurity3y, directWrite: true},
+	"security.cross_tenant_access":         {tier: TierCompliance7y, directWrite: true},
+	"config.department.created":            {tier: TierSecurity3y, directWrite: true},
+	"config.department.updated":            {tier: TierSecurity3y, directWrite: true},
+	"config.plan.updated":                  {tier: TierSecurity3y, directWrite: true},
 	// Catalog CAT-5a (CD-51): a plan's trial-profile limits changed (rev 0.36).
 	"config.plan.trial_profile.updated":             {tier: TierSecurity3y, directWrite: true},
 	"config.group_mapping.department_roles.changed": {tier: TierSecurity3y, directWrite: true},

@@ -192,6 +192,10 @@ var lldDirectWrite = map[string]RetentionTier{
 	"config.audit_delivery.purged":                  TierCompliance7y,
 	"config.group_mapping.purged":                   TierSecurity3y,
 	"email.suppression_removed":                     TierSecurity3y,
+	"config.integration.slack.installed":            TierCompliance7y,
+	"config.integration.slack.uninstalled":          TierCompliance7y,
+	"config.integration.teams.installed":            TierCompliance7y,
+	"config.integration.teams.uninstalled":          TierCompliance7y,
 }
 
 func TestTaxonomy_EveryLLDBusRowMaps_ALD3(t *testing.T) {
@@ -250,8 +254,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 175 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 175 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 179 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 179 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 
@@ -336,7 +340,15 @@ func TestTaxonomy_TermsAcceptedProducerRestricted(t *testing.T) {
 	if DirectWriteProducerAllowed(et, "iam-org-membership") {
 		t.Error("DirectWriteProducers must return a copy")
 	}
-	restricted := map[string]bool{et: true, "config.group_mapping.purged": true, "email.suppression_removed": true}
+	restricted := map[string]bool{
+		et:                                     true,
+		"config.group_mapping.purged":          true,
+		"email.suppression_removed":            true,
+		"config.integration.slack.installed":   true,
+		"config.integration.slack.uninstalled": true,
+		"config.integration.teams.installed":   true,
+		"config.integration.teams.uninstalled": true,
+	}
 	for e := range EntryTypes() {
 		if !restricted[e] && DirectWriteProducers(e) != nil {
 			t.Errorf("%s unexpectedly producer-restricted", e)
