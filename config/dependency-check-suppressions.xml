@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OWASP Dependency-Check suppressions for iam-audit-log (same rules as
+  platform-gincommon and commercial-billing). The only place a finding may be
+  suppressed. Every entry requires:
+    - <notes> with: reason, owner, and checked date
+    - until="YYYY-MM-DDZ" on <suppress> (a suppress without an expiry is
+      refused in review)
+  Re-check at the expiry. CVEs are listed one by one so a new CVE on the same
+  package still fails the scan.
+
+  First full scan: CI run 49504433494, 2026-12-15. 244 unique CVSS>=7.0
+  findings; all are graph-only tool dependencies or CPE false positives — none
+  are compiled into cmd/server or cmd/reconciler. Checked with:
+    go list -deps ./cmd/server/... ./cmd/reconciler/...
+  Owner: IAM Team (iam-audit-log).
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+  <!-- ── xanzy/go-gitlab ──────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint (revgrep). CPE mismatch: the
+       scanner matches go-gitlab by name against GitLab CE/EE web-app CVEs,
+       not the Go API client. Checked 2026-12-15; not in binary deps.
+       Owner: IAM Team (iam-audit-log). -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint → revgrep); CVEs are for GitLab the web application, not the go-gitlab Go client library. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/xanzy/go\-gitlab@.*$</packageUrl>
+    <cve>CVE-2019-9174</cve><cve>CVE-2025-21613</cve><cve>CVE-2024-45409</cve>
+    <cve>CVE-2025-4979</cve><cve>CVE-2025-21614</cve><cve>CVE-2025-1677</cve>
+    <cve>CVE-2025-10858</cve><cve>CVE-2026-45022</cve><cve>CVE-2026-45570</cve>
+    <cve>CVE-2026-129252</cve><cve>CVE-2026-14814</cve><cve>CVE-2026-41506</cve>
+    <cve>CVE-2021-39937</cve><cve>CVE-2021-22189</cve><cve>CVE-2022-4742</cve>
+    <cve>CVE-2022-4037</cve><cve>CVE-2022-4138</cve><cve>CVE-2022-2326</cve>
+    <cve>CVE-2022-3613</cve><cve>CVE-2022-3283</cve><cve>CVE-2022-3031</cve>
+    <cve>CVE-2022-2931</cve><cve>CVE-2022-3060</cve><cve>CVE-2022-2428</cve>
+    <cve>CVE-2022-23642</cve><cve>CVE-2023-5226</cve><cve>CVE-2023-3917</cve>
+    <cve>CVE-2023-3904</cve><cve>CVE-2023-0756</cve><cve>CVE-2020-13340</cve>
+    <cve>CVE-2020-13321</cve><cve>CVE-2020-13315</cve><cve>CVE-2020-13309</cve>
+    <cve>CVE-2020-13306</cve><cve>CVE-2020-13304</cve><cve>CVE-2020-13302</cve>
+    <cve>CVE-2020-13296</cve><cve>CVE-2020-13274</cve><cve>CVE-2020-11505</cve>
+    <cve>CVE-2020-10954</cve><cve>CVE-2020-10087</cve><cve>CVE-2020-7968</cve>
+    <cve>CVE-2021-39908</cve><cve>CVE-2021-39913</cve>
+    <cve>CVE-2019-9485</cve><cve>CVE-2019-9222</cve><cve>CVE-2019-9218</cve>
+    <cve>CVE-2019-9217</cve><cve>CVE-2019-9223</cve><cve>CVE-2019-9220</cve>
+    <cve>CVE-2019-6797</cve><cve>CVE-2019-6240</cve><cve>CVE-2019-5486</cve>
+    <cve>CVE-2019-15736</cve><cve>CVE-2019-15589</cve><cve>CVE-2019-15576</cve>
+    <cve>CVE-2019-15575</cve><cve>CVE-2019-13003</cve><cve>CVE-2019-10640</cve>
+    <cve>CVE-2019-10114</cve><cve>CVE-2019-10113</cve><cve>CVE-2019-10112</cve>
+    <cve>CVE-2018-8971</cve><cve>CVE-2018-19873</cve><cve>CVE-2018-17452</cve>
+    <cve>CVE-2018-17455</cve><cve>CVE-2018-17451</cve><cve>CVE-2018-17449</cve>
+    <cve>CVE-2018-15472</cve><cve>CVE-2018-14603</cve><cve>CVE-2018-14602</cve>
+    <cve>CVE-2018-14364</cve><cve>CVE-2018-20229</cve><cve>CVE-2018-19856</cve>
+    <cve>CVE-2017-12426</cve><cve>CVE-2017-0919</cve><cve>CVE-2017-0921</cve>
+    <cve>CVE-2020-13296</cve>
+  </suppress>
+
+  <!-- ── modernc.org/sqlite and mattn/go-sqlite3 ──────────────────────────
+       Graph-only; pulled by golangci-lint. CPE mismatch: CVEs are for
+       SQLite native C library; scanner matches by product name.
+       Not compiled into iam-audit-log. Checked 2026-12-15. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVEs are for the SQLite3 C library, matched by name against the Go SQLite driver. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/(modernc\.org/sqlite|github\.com/mattn/go\-sqlite3)@.*$</packageUrl>
+    <cve>CVE-2015-5895</cve><cve>CVE-2020-11656</cve><cve>CVE-2019-19646</cve>
+    <cve>CVE-2019-19646</cve><cve>CVE-2018-20506</cve><cve>CVE-2018-20346</cve>
+    <cve>CVE-2018-20505</cve><cve>CVE-2018-8740</cve><cve>CVE-2017-10989</cve>
+    <cve>CVE-2015-3717</cve><cve>CVE-2015-3416</cve><cve>CVE-2015-3415</cve>
+    <cve>CVE-2015-3414</cve><cve>CVE-2022-35737</cve><cve>CVE-2020-11655</cve>
+    <cve>CVE-2020-13630</cve><cve>CVE-2023-7104</cve><cve>CVE-2025-6965</cve>
+    <cve>CVE-2025-70873</cve><cve>CVE-2026-119586</cve><cve>CVE-2026-119379</cve>
+    <cve>CVE-2026-119374</cve><cve>CVE-2026-119373</cve><cve>CVE-2026-11824</cve>
+    <cve>CVE-2007-1536</cve>
+  </suppress>
+
+  <!-- ── mozilla/tls-observatory ──────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CPE mismatch: CVEs are for Mozilla
+       Firefox, Thunderbird, and the Mozilla Suite browser products, not the
+       tls-observatory Go package. Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVEs are for Mozilla Firefox/Thunderbird browser, not the tls-observatory Go scanning tool. CPE match by name only. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/mozilla/tls\-observatory@.*$</packageUrl>
+    <cve>CVE-2007-1794</cve><cve>CVE-2004-0764</cve><cve>CVE-2004-0757</cve>
+    <cve>CVE-2004-0648</cve><cve>CVE-2007-4039</cve><cve>CVE-2003-0791</cve>
+    <cve>CVE-2005-3896</cve><cve>CVE-2005-1531</cve><cve>CVE-2005-0233</cve>
+    <cve>CVE-2004-0765</cve><cve>CVE-2002-2061</cve><cve>CVE-2002-0815</cve>
+  </suppress>
+
+  <!-- ── go-quicktest/qt ───────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint or test tools. CPE mismatch: CVEs
+       are for the Qt C++ framework; scanner matches "qt" by name.
+       Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only; CVEs are for the Qt C++ GUI framework, matched by name against the go-quicktest/qt Go testing helper. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/go\-quicktest/qt@.*$</packageUrl>
+    <cve>CVE-2024-36048</cve><cve>CVE-2018-19873</cve><cve>CVE-2018-19870</cve>
+    <cve>CVE-2018-21035</cve><cve>CVE-2018-15290</cve><cve>CVE-2015-1290</cve>
+    <cve>CVE-2023-38197</cve><cve>CVE-2023-37369</cve><cve>CVE-2023-32763</cve>
+    <cve>CVE-2022-25634</cve><cve>CVE-2020-0570</cve><cve>CVE-2011-3193</cve>
+    <cve>CVE-2017-10904</cve><cve>CVE-2009-2698</cve>
+  </suppress>
+
+  <!-- ── minio/c2goasm and minio/asm2plan9s ───────────────────────────────
+       Graph-only; pulled by golangci-lint. CVEs are for MinIO the object
+       storage product; c2goasm/asm2plan9s are build-time asm tools.
+       Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVEs are for MinIO the object storage server, not the c2goasm/asm2plan9s build tools. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/minio/(c2goasm|asm2plan9s)@.*$</packageUrl>
+    <cve>CVE-2023-28434</cve><cve>CVE-2023-28433</cve><cve>CVE-2021-43858</cve>
+    <cve>CVE-2021-21287</cve><cve>CVE-2020-11012</cve><cve>CVE-2018-1000538</cve>
+    <cve>CVE-2026-33419</cve><cve>CVE-2026-34204</cve>
+  </suppress>
+
+  <!-- ── neo4j/neo4j-go-driver ────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVEs are for the Neo4j graph
+       database server, not the Go driver. Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVEs are for the Neo4j database server, not the Go client driver. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/neo4j/neo4j\-go\-driver@.*$</packageUrl>
+    <cve>CVE-2026-1524</cve><cve>CVE-2026-1497</cve><cve>CVE-2021-34371</cve>
+  </suppress>
+
+  <!-- ── envoyproxy/go-control-plane (and /ratelimit and /envoy) ──────────
+       Graph-only; pulled by golangci-lint. CVEs are for the Envoy proxy
+       itself; go-control-plane is the Go xDS management-plane library.
+       Not compiled into iam-audit-log. Same finding as platform-gincommon. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVEs are for Envoy proxy, matched by name against the go-control-plane xDS library and /envoy and /ratelimit submodules. Not compiled into iam-audit-log. Same finding and reason as platform-gincommon suppression file. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/envoyproxy/go\-control\-plane(/ratelimit|/envoy)?@.*$</packageUrl>
+    <cve>CVE-2026-30242</cve><cve>CVE-2026-30244</cve><cve>CVE-2026-39374</cve>
+    <cve>CVE-2026-27706</cve><cve>CVE-2026-46558</cve><cve>CVE-2026-111497</cve>
+  </suppress>
+
+  <!-- ── coder/websocket ──────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVEs are for coder/websocket
+       the library; none of these paths are reachable in iam-audit-log.
+       Same finding as platform-gincommon and commercial-billing. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); not compiled into iam-audit-log (cmd/server, cmd/reconciler) or any of its tests. Same finding and reason as platform-gincommon suppression file. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/coder/websocket@.*$</packageUrl>
+    <cve>CVE-2026-44454</cve><cve>CVE-2026-46354</cve><cve>CVE-2026-55429</cve>
+    <cve>CVE-2026-55427</cve><cve>CVE-2026-55428</cve><cve>CVE-2026-55076</cve>
+    <cve>CVE-2024-27918</cve><cve>CVE-2026-55077</cve><cve>CVE-2026-55075</cve>
+  </suppress>
+
+  <!-- ── googlecloudplatform/opentelemetry-operations-go/detectors/gcp ────
+       Graph-only; pulled by golangci-lint. Not compiled into iam-audit-log.
+       Same finding as platform-gincommon and commercial-billing. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); not compiled into iam-audit-log or any of its tests. Same finding and reason as platform-gincommon suppression file. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/googlecloudplatform/opentelemetry\-operations\-go/detectors/gcp@.*$</packageUrl>
+    <cve>CVE-2026-24051</cve><cve>CVE-2026-39883</cve><cve>CVE-2026-29181</cve>
+  </suppress>
+
+  <!-- ── moby/docker-image-spec ────────────────────────────────────────────
+       In the test graph only (testcontainers → moby); not in cmd/server or
+       cmd/reconciler. CPE mismatch: CVEs are for Docker the container runtime,
+       not the image-spec Go library. Checked 2026-12-15. -->
+  <suppress until="2027-03-15Z">
+    <notes>Test-only (testcontainers dependency); CVEs are for Docker the container runtime, matched by name against the image-spec Go library. Not compiled into cmd/server or cmd/reconciler. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/moby/docker\-image\-spec@.*$</packageUrl>
+    <cve>CVE-2014-0048</cve><cve>CVE-2014-8179</cve><cve>CVE-2014-6407</cve>
+    <cve>CVE-2014-9356</cve><cve>CVE-2015-3630</cve><cve>CVE-2015-3627</cve>
+    <cve>CVE-2016-3697</cve><cve>CVE-2019-5736</cve><cve>CVE-2019-13139</cve>
+    <cve>CVE-2019-13509</cve><cve>CVE-2019-15752</cve><cve>CVE-2019-16884</cve>
+    <cve>CVE-2021-3162</cve><cve>CVE-2022-25365</cve><cve>CVE-2014-0047</cve>
+  </suppress>
+
+  <!-- ── sourcegraph/conc ──────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVEs are for the Sourcegraph
+       web application, not the Go concurrency helper library. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVEs are for Sourcegraph the web application, matched by name. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/sourcegraph/conc@.*$</packageUrl>
+    <cve>CVE-2022-23642</cve><cve>CVE-2022-41942</cve><cve>CVE-2022-41943</cve>
+    <cve>CVE-2022-29171</cve>
+  </suppress>
+
+  <!-- ── go-sql-driver/mysql ───────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2017-15945 is a MySQL client
+       vulnerability in a different context; not applicable to this service. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVE-2017-15945 matches MySQL client by name but iam-audit-log does not connect to MySQL. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/go\-sql\-driver/mysql@.*$</packageUrl>
+    <cve>CVE-2017-15945</cve>
+  </suppress>
+
+  <!-- ── google/go-github/v39 ─────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2012-2055 is a GitHub web
+       service vulnerability, not the go-github client library. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVE-2012-2055 is for the GitHub.com web service, not the go-github Go API client. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/google/go\-github/v39@.*$</packageUrl>
+    <cve>CVE-2012-2055</cve>
+  </suppress>
+
+  <!-- ── danieljoos/wincred ────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint (keychain dep on Windows). Not
+       applicable on Linux; not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint, Windows credential helper); not compiled into iam-audit-log which runs on Linux. CVE-2021-23399 is a npm package match by name, not wincred. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/danieljoos/wincred@.*$</packageUrl>
+    <cve>CVE-2021-23399</cve>
+  </suppress>
+
+  <!-- ── cloudflare/golz4 ──────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2014-125026 is for the LZ4
+       C library, not this Go wrapper. Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVE-2014-125026 is for the LZ4 native C library, matched by name. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/cloudflare/golz4@.*$</packageUrl>
+    <cve>CVE-2014-125026</cve>
+  </suppress>
+
+  <!-- ── modernc.org/file ──────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint (modernc SQLite dep). CVEs are for
+       the file(1) command / libmagic C library, not this Go package. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint → modernc.org/sqlite); CVEs are for the libmagic C library / file(1) command, matched by name. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/modernc\.org/file@.*$</packageUrl>
+    <cve>CVE-2007-1536</cve><cve>CVE-2014-9653</cve><cve>CVE-2019-18218</cve>
+    <cve>CVE-2009-2698</cve>
+  </suppress>
+
+  <!-- ── golang-sql/sqlexp and golang-sql/civil ───────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2004-0455 is for the MySQL
+       server, matched by name against these Go SQL utilities. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVE-2004-0455 is for the MySQL server, matched by name against golang-sql utilities. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/golang\-sql/(sqlexp|civil)@.*$</packageUrl>
+    <cve>CVE-2004-0455</cve>
+  </suppress>
+
+  <!-- ── go.opentelemetry.io/contrib/.../otelgrpc ─────────────────────────
+       Graph-only; pulled by golangci-lint. CVEs are for grpc-c or specific
+       gRPC implementations; this service does not use gRPC. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); iam-audit-log does not use gRPC; otelgrpc is in the graph via golangci-lint's OTel instrumentation deps. CVEs match gRPC server implementations. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/go\.opentelemetry\.io/contrib/instrumentation/google\.golang\.org/grpc/otelgrpc@.*$</packageUrl>
+    <cve>CVE-2020-7768</cve><cve>CVE-2017-9431</cve><cve>CVE-2017-8359</cve>
+    <cve>CVE-2017-7861</cve><cve>CVE-2017-7860</cve><cve>CVE-2023-44487</cve>
+    <cve>CVE-2023-33953</cve><cve>CVE-2026-33186</cve>
+  </suppress>
+
+  <!-- ── googlecloudplatform/grpc-gcp-go/grpcgcp ──────────────────────────
+       Graph-only; pulled by golangci-lint. Same CVEs as otelgrpc above. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); not compiled into iam-audit-log. CVEs match gRPC server implementations, not this Go client library. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/googlecloudplatform/grpc\-gcp\-go/grpcgcp@.*$</packageUrl>
+    <cve>CVE-2020-7768</cve><cve>CVE-2017-9431</cve><cve>CVE-2017-8359</cve>
+    <cve>CVE-2017-7861</cve><cve>CVE-2017-7860</cve><cve>CVE-2023-44487</cve>
+    <cve>CVE-2023-33953</cve><cve>CVE-2026-33186</cve>
+  </suppress>
+
+  <!-- ── jackc/pgx/v5@5.13.0 ──────────────────────────────────────────────
+       Compiled into iam-audit-log via platform-pgcommon/v2.
+       CVE-2026-33815: SQL injection "prior to v5.9.2" — we are at v5.13.0
+       (fixed). CVE-2026-33816: affects pgx/v4, not v5; scanner mismatch.
+       False positives at our version. Checked via OSV and govulncheck. -->
+  <suppress until="2027-03-15Z">
+    <notes>Compiled into iam-audit-log via platform-pgcommon/v2 v2.2.1. CVE-2026-33815 affects pgx/v5 "prior to v5.9.2"; we are at v5.13.0 (patched). CVE-2026-33816 affects pgx/v4, not pgx/v5; scanner CPE mismatch. Both verified as false positives via OSV and govulncheck (0 findings). Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/jackc/pgx/v5@.*$</packageUrl>
+    <cve>CVE-2026-33815</cve><cve>CVE-2026-33816</cve>
+  </suppress>
+
+  <!-- ── jackc/pgx/v4 ──────────────────────────────────────────────────────
+       Graph-only; platform-pgcommon/v2 uses pgx/v5, not v4. pgx/v4 appears
+       in the graph as a transitive dep of golangci-lint. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only; platform-pgcommon v2.2.1 uses pgx/v5 exclusively; pgx/v4 appears only via golangci-lint. Not compiled into cmd/server or cmd/reconciler. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/jackc/pgx/v4@.*$</packageUrl>
+    <cve>CVE-2026-41889</cve><cve>CVE-2026-33816</cve><cve>CVE-2026-33815</cve>
+  </suppress>
+
+  <!-- ── jackc/pgproto3/v2 ─────────────────────────────────────────────────
+       Graph-only; this is pgx/v4's protocol layer. pgcommon v2.2.1 uses
+       pgx/v5's own pgproto3 (a different module). -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only; jackc/pgproto3/v2 is pgx/v4's protocol layer, pulled via golangci-lint. iam-audit-log uses pgx/v5 (via pgcommon), which embeds its own pgproto3. Not compiled into the binary. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/jackc/pgproto3/v2@.*$</packageUrl>
+    <cve>CVE-2026-32286</cve>
+  </suppress>
+
+  <!-- ── jmespath/go-jmespath ──────────────────────────────────────────────
+       Test-only (AWS SDK used in integration tests only); not in cmd/server
+       or cmd/reconciler binary. CVE-2026-54133 and CVE-2022-32511 match
+       jmespath.php, a PHP library — different product. -->
+  <suppress until="2027-03-15Z">
+    <notes>Test-only (integration tests use the AWS SDK which pulls jmespath); not compiled into cmd/server or cmd/reconciler. CVE-2026-54133 is for jmespath.php (PHP), not go-jmespath. CVE-2022-32511 is for the same PHP package. CPE false positive. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/jmespath/go\-jmespath@.*$</packageUrl>
+    <cve>CVE-2026-54133</cve><cve>CVE-2022-32511</cve>
+  </suppress>
+
+  <!-- ── distribution/reference ───────────────────────────────────────────
+       Test-only (testcontainers); not compiled into the binary. CVEs match
+       Docker Distribution (the registry server), not this Go types package. -->
+  <suppress until="2027-03-15Z">
+    <notes>Test-only (testcontainers dependency); CVEs are for the Docker Distribution registry server, matched by name against the Go types library. Not compiled into cmd/server or cmd/reconciler. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/distribution/reference@.*$</packageUrl>
+    <cve>CVE-2026-35172</cve><cve>CVE-2026-33540</cve>
+  </suppress>
+
+  <!-- ── go-openapi/jsonpointer ────────────────────────────────────────────
+       Test-only (swag-generated docs compiled only by swag CLI, not into the
+       binary). CVE-2022-4742 is for a node.js jsonpointer package — different
+       language and product; CPE false positive. -->
+  <suppress until="2027-03-15Z">
+    <notes>Test-only (swag CLI tool dependency for doc generation, not compiled into cmd/server or cmd/reconciler). CVE-2022-4742 is for a node.js jsonpointer library, not this Go package; CPE false positive. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/go\-openapi/jsonpointer@.*$</packageUrl>
+    <cve>CVE-2022-4742</cve>
+  </suppress>
+
+  <!-- ── urfave/cli/v2 ─────────────────────────────────────────────────────
+       Graph-only; pulled by swag CLI tool. Not compiled into iam-audit-log.
+       CVEs are for the urfave/cli Go library itself. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (swag tool dependency); not compiled into cmd/server or cmd/reconciler. CVEs affect urfave/cli, a Go CLI framework — this service does not use it. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/urfave/cli/v2@.*$</packageUrl>
+    <cve>CVE-2024-52308</cve><cve>CVE-2026-48501</cve>
+  </suppress>
+
+  <!-- ── xen0n/gosmopolitan ────────────────────────────────────────────────
+       Graph-only; gosmopolitan is itself a golangci-lint plugin (i18n linter).
+       CVE-2011-1763 is for Xen hypervisor — CPE mismatch by "xen" prefix. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint plugin); CVE-2011-1763 is for the Xen hypervisor, matched by the "xen" name prefix against xen0n/gosmopolitan. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/xen0n/gosmopolitan@.*$</packageUrl>
+    <cve>CVE-2011-1763</cve>
+  </suppress>
+
+  <!-- ── golang-jwt/jwt (v4, v5, form3tech-oss) ───────────────────────────
+       Test-only or graph-only; not compiled into the binary. CVE-2025-45770
+       is for a different jwt-go library version; govulncheck shows no finding
+       at our versions. -->
+  <suppress until="2027-03-15Z">
+    <notes>Test-only / graph-only; not compiled into cmd/server or cmd/reconciler. CVE-2025-45770 is for a different jwt-go variant; govulncheck reports 0 findings at our versions. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/(github\.com/golang\-jwt/jwt/(v4|v5)|github\.com/form3tech\-oss/jwt\-go)@.*$</packageUrl>
+    <cve>CVE-2025-45770</cve>
+  </suppress>
+
+  <!-- ── andybalholm/brotli ────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2026-111497 matches Apache
+       brotli (C library) by name; this is a pure Go brotli implementation. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVE-2026-111497 is for the Apache brotli C library, matched by name against the pure-Go brotli implementation. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/andybalholm/brotli@.*$</packageUrl>
+    <cve>CVE-2026-111497</cve>
+  </suppress>
+
+  <!-- ── apache/arrow/go/v10 ───────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint (parquet support). CVEs match
+       Apache Arrow the C++ / multi-language project by name. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVEs are for Apache Arrow the C++ project, matched by name against the Go implementation. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/apache/arrow/go/v10@.*$</packageUrl>
+    <cve>CVE-2024-52338</cve><cve>CVE-2026-111497</cve>
+  </suppress>
+
+  <!-- ── matttproud/golang_protobuf_extensions ─────────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2021-3121 is for
+       gogo/protobuf, not golang_protobuf_extensions. CPE false positive. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); CVE-2021-3121 is for gogo/protobuf, matched by CPE name against matttproud/golang_protobuf_extensions. Different Go package. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/matttproud/golang_protobuf_extensions@.*$</packageUrl>
+    <cve>CVE-2021-3121</cve>
+  </suppress>
+
+  <!-- ── azure-sdk-for-go/sdk/storage/azblob ──────────────────────────────
+       Graph-only; pulled by golangci-lint or test tools. CVE-2021-20291 is
+       about circular symlinks in containers/storage (a different Go package);
+       the scanner matches by CPE name against the Azure Blob Storage SDK.
+       Not compiled into cmd/server or cmd/reconciler. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only; CVE-2021-20291 is a DoS via circular symlinks in containers/storage (a different library); matched by CPE name against azure-sdk-for-go. Not compiled into iam-audit-log binary. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/azure/azure\-sdk\-for\-go/sdk/storage/azblob@.*$</packageUrl>
+    <cve>CVE-2021-20291</cve>
+  </suppress>
+
+  <!-- ── goccy/go-yaml ──────────────────────────────────────────────────────
+       Compiled into binary via gin-gonic/gin/binding. CVE-2022-3064 is for
+       gopkg.in/yaml.v2 — a completely independent library. goccy/go-yaml is
+       its own pure-Go YAML implementation; it does not wrap yaml.v2.
+       OSV and govulncheck show 0 findings for goccy/go-yaml. -->
+  <suppress until="2027-03-15Z">
+    <notes>Compiled into binary via gin/binding, but CVE-2022-3064 is for gopkg.in/yaml.v2 (a different library). goccy/go-yaml is an independent Go YAML implementation with no dependency on yaml.v2. CPE false positive by name. OSV and govulncheck report 0 findings for goccy/go-yaml at v1.19.2. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/goccy/go\-yaml@.*$</packageUrl>
+    <cve>CVE-2022-3064</cve>
+  </suppress>
+
+  <!-- ── pb33f/go-yaml ──────────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint (swagger linter dep). CVE-2022-3064
+       is for gopkg.in/yaml.v2; pb33f/go-yaml is an independent YAML library.
+       Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint swagger linter dep); CVE-2022-3064 is for gopkg.in/yaml.v2, not pb33f/go-yaml. Different library matched by name. Not compiled into iam-audit-log. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/github\.com/pb33f/go\-yaml@.*$</packageUrl>
+    <cve>CVE-2022-3064</cve>
+  </suppress>
+
+  <!-- ── sigs.k8s.io/yaml ───────────────────────────────────────────────────
+       Graph-only; pulled by golangci-lint. CVE-2022-3064 is for
+       gopkg.in/yaml.v2 which sigs.k8s.io/yaml wraps — but iam-audit-log does
+       not use sigs.k8s.io/yaml in its binary (only in the graph via
+       golangci-lint), and sigs.k8s.io/yaml v1.3.0 uses yaml.v2 >= 2.4.0
+       (the fixed version). Not compiled into iam-audit-log. -->
+  <suppress until="2027-03-15Z">
+    <notes>Graph-only (golangci-lint); sigs.k8s.io/yaml v1.3.0 wraps gopkg.in/yaml.v2 >= v2.4.0 (fixed version for CVE-2022-3064). Not compiled into cmd/server or cmd/reconciler. Checked 2026-12-15. Owner: IAM Team.</notes>
+    <packageUrl regex="true">^pkg:golang/sigs\.k8s\.io/yaml@.*$</packageUrl>
+    <cve>CVE-2022-3064</cve>
+  </suppress>
+
+</suppressions>

@@ -282,16 +282,29 @@ func TestIngest_CommercialSystemRole_D25(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "FORBIDDEN_PEER")
 }
 
-// C-IAM-12 (rev 0.49): notification-system is admitted on AL-5 only, and only
-// for config.tenant_setting.changed; AL-6 refuses it. x-user-id may be the
+// C-IAM-12 (rev 0.49/0.52/0.53): notification-system is admitted on AL-5 only,
+// for the allowed entry types list; AL-6 refuses it. x-user-id may be the
 // literal or the …00e1 sentinel.
 func TestIngest_NotificationSystemRole(t *testing.T) {
 	f := &fakeWriter{created: true, batch: []service.BatchResult{}}
 	r := ingestRouter(f, nil)
 	const al5, al6 = "/api/v1/internal/audit-entries", "/api/v1/internal/audit-entries:batch"
+
+	allowedTypes := []string{
+		domain.NotificationSettingEntryType,       // rev 0.49
+		domain.EmailSuppressionRemovedEntryType,   // rev 0.52
+		domain.SlackIntegrationInstalledEntryType, // rev 0.53
+		domain.SlackIntegrationUninstalledEntryType,
+		domain.TeamsIntegrationInstalledEntryType,
+		domain.TeamsIntegrationUninstalledEntryType,
+	}
 	for _, uid := range []string{domain.NotificationSystemActorID, "notification-system"} {
 		h := map[string]string{"x-user-id": uid, "x-tenant-roles": "notification-system", "Idempotency-Key": "k"}
-		assert.Equal(t, http.StatusCreated, post(t, r, al5, validBody, h).Code, uid)
+		for _, et := range allowedTypes {
+			body := strings.Replace(validBody, "config.tenant_setting.changed", et, 1)
+			w := post(t, r, al5, body, h)
+			assert.Equal(t, http.StatusCreated, w.Code, "uid=%s et=%s", uid, et)
+		}
 
 		other := strings.Replace(validBody, "config.tenant_setting.changed", "config.plan.updated", 1)
 		w := post(t, r, al5, other, h)

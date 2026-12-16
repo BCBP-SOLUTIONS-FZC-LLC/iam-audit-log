@@ -256,6 +256,38 @@
       "producers": []
     },
     {
+      "entry_type": "config.integration.slack.installed",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "notification-api"
+      ]
+    },
+    {
+      "entry_type": "config.integration.slack.uninstalled",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "notification-api"
+      ]
+    },
+    {
+      "entry_type": "config.integration.teams.installed",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "notification-api"
+      ]
+    },
+    {
+      "entry_type": "config.integration.teams.uninstalled",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "notification-api"
+      ]
+    },
+    {
       "entry_type": "config.plan.trial_profile.updated",
       "tier": "security_3y",
       "direct_write": true,

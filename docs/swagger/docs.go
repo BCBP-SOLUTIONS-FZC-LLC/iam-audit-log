@@ -1141,7 +1141,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
 	Title:            "IAM Audit Log API",
-	Description:      "Audit Log Service — the platform compliance system-of-record (LLD §1). Append-only, tenant-scoped audit trail.\n\n**Public** `/api/v1/audit/*` (AL-1..AL-4): tenant_admin / tenant_owner only; RLS-scoped to x-tenant-id; plan-gated query window.\n**Internal** `/api/v1/internal/*` (AL-5..AL-7): mesh-only, iam-system peers (AL-5/AL-6 also commercial-system; AL-5 also notification-system for config.tenant_setting.changed only); AL-5 requires `Idempotency-Key`, optional on AL-6.",
+	Description:      "Audit Log Service — the platform compliance system-of-record (LLD §1). Append-only, tenant-scoped audit trail.\n\n**Public** `/api/v1/audit/*` (AL-1..AL-4): tenant_admin / tenant_owner only; RLS-scoped to x-tenant-id; plan-gated query window.\n**Internal** `/api/v1/internal/*` (AL-5..AL-7): mesh-only, iam-system peers (AL-5/AL-6 also commercial-system; AL-5 also notification-system for notification integration entry types — config.tenant_setting.changed, email.suppression_removed, config.integration.{slack,teams}.{installed,uninstalled}); AL-5 requires `Idempotency-Key`, optional on AL-6.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

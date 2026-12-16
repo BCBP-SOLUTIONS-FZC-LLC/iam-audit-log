@@ -29,8 +29,30 @@ const (
 	// on AL-5 (rev 0.52); producer-restricted to notification-api.
 	EmailSuppressionRemovedEntryType = "email.suppression_removed"
 
+	// Integration lifecycle entry types (NA-OQ-4; rev 0.53). Producer-restricted
+	// to notification-api; notification-system role required on AL-5.
+	SlackIntegrationInstalledEntryType   = "config.integration.slack.installed"
+	SlackIntegrationUninstalledEntryType = "config.integration.slack.uninstalled"
+	TeamsIntegrationInstalledEntryType   = "config.integration.teams.installed"
+	TeamsIntegrationUninstalledEntryType = "config.integration.teams.uninstalled"
+
 	// PlatformTenantID is the reserved platform_tenant tenant_id for
 	// direct-write entries describing a platform-wide change (AL-D14). It is
 	// an ordinary UUID to RLS; no real tenant is ever assigned it.
 	PlatformTenantID = "00000000-0000-0000-0000-0000000000b1"
 )
+
+// IsNotificationSystemEntryType reports whether et is one of the entry types
+// the notification-system role may write on AL-5 (rev 0.49/0.52/0.53).
+func IsNotificationSystemEntryType(et string) bool {
+	switch et {
+	case NotificationSettingEntryType,
+		EmailSuppressionRemovedEntryType,
+		SlackIntegrationInstalledEntryType,
+		SlackIntegrationUninstalledEntryType,
+		TeamsIntegrationInstalledEntryType,
+		TeamsIntegrationUninstalledEntryType:
+		return true
+	}
+	return false
+}

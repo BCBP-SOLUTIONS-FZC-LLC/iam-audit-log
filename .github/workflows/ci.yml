@@ -63,6 +63,14 @@ jobs:
     uses: ./.github/workflows/validate-quality.yml
     secrets: inherit
 
+  # ── runs in parallel with validate-test + validate-quality + build-image ─
+  # OWASP Dependency-Check (second-opinion, CVSS >= 7.0 blocks). Requires
+  # NVD_API_KEY secret. Govulncheck + Trivy remain the primary gates.
+  validate-dependencies:
+    name: Validate / Dependencies
+    uses: ./.github/workflows/validate-dependencies.yml
+    secrets: inherit
+
   # ── runs in parallel with validate-test + validate-quality ───────────────
   # Lints the Dockerfile as its first steps — a hadolint failure exits before
   # the expensive build ever starts, no separate job/job-minute needed.
@@ -266,7 +274,7 @@ jobs:
   pr-summary:
     name: PR summary
     runs-on: ubuntu-latest
-    needs: [validate-test, validate-quality, build-image, trivy, smoke]
+    needs: [validate-test, validate-quality, validate-dependencies, build-image, trivy, smoke]
     if: github.event_name == 'pull_request'
     timeout-minutes: 5
     permissions:
@@ -294,7 +302,7 @@ jobs:
   push:
     name: Push image → GHCR
     runs-on: ubuntu-latest
-    needs: [validate-test, trivy, smoke, validate-quality]
+    needs: [validate-test, trivy, smoke, validate-quality, validate-dependencies]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     # amd64-only publish with provenance/SBOM attestations can exceed 10 minutes.
     timeout-minutes: 25

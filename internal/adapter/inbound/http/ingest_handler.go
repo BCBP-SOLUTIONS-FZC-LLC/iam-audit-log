@@ -98,8 +98,7 @@ func (h *IngestHandler) CreateEntry(c *gin.Context) {
 		return
 	}
 	if rc, ok := requestctx.FromContext(c.Request.Context()); ok && rc.IsNotificationSystem() &&
-		req.EntryType != domain.NotificationSettingEntryType &&
-		req.EntryType != domain.EmailSuppressionRemovedEntryType {
+		!domain.IsNotificationSystemEntryType(req.EntryType) {
 		abort(c, domain.ErrForbiddenPeer, "notification-system may not write "+req.EntryType+" on this route")
 		return
 	}
