@@ -170,6 +170,174 @@
       "producers": []
     },
     {
+      "entry_type": "company_records.client.archived",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.client.contact_erased",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.client.created",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.client.restored",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.client.updated",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.library.promoted",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.library.retired",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.library.returned",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.library.versioned",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.privacy.contact_access",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.privacy.contact_erasure",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.tenant.records_deleted",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.trade.created",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.trade.renamed",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.trade.retired",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.trade.returned",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.vendor.archived",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.vendor.contact_erased",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.vendor.created",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.vendor.restored",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
+      "entry_type": "company_records.vendor.updated",
+      "tier": "security_3y",
+      "direct_write": true,
+      "producers": [
+        "company-records"
+      ]
+    },
+    {
       "entry_type": "config.audit_delivery.discarded",
       "tier": "compliance_7y",
       "direct_write": true,

@@ -196,6 +196,28 @@ var lldDirectWrite = map[string]RetentionTier{
 	"config.integration.slack.uninstalled":          TierCompliance7y,
 	"config.integration.teams.installed":            TierCompliance7y,
 	"config.integration.teams.uninstalled":          TierCompliance7y,
+	// Company Records Service (rev 0.54, D-35)
+	"company_records.trade.created":           TierSecurity3y,
+	"company_records.trade.renamed":           TierSecurity3y,
+	"company_records.trade.retired":           TierSecurity3y,
+	"company_records.trade.returned":          TierSecurity3y,
+	"company_records.client.created":          TierSecurity3y,
+	"company_records.client.updated":          TierSecurity3y,
+	"company_records.client.archived":         TierSecurity3y,
+	"company_records.client.restored":         TierSecurity3y,
+	"company_records.client.contact_erased":   TierCompliance7y,
+	"company_records.vendor.created":          TierSecurity3y,
+	"company_records.vendor.updated":          TierSecurity3y,
+	"company_records.vendor.archived":         TierSecurity3y,
+	"company_records.vendor.restored":         TierSecurity3y,
+	"company_records.vendor.contact_erased":   TierCompliance7y,
+	"company_records.library.versioned":       TierSecurity3y,
+	"company_records.library.retired":         TierSecurity3y,
+	"company_records.library.returned":        TierSecurity3y,
+	"company_records.library.promoted":        TierSecurity3y,
+	"company_records.privacy.contact_erasure": TierCompliance7y,
+	"company_records.privacy.contact_access":  TierSecurity3y,
+	"company_records.tenant.records_deleted":  TierCompliance7y,
 }
 
 func TestTaxonomy_EveryLLDBusRowMaps_ALD3(t *testing.T) {
@@ -254,8 +276,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 179 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 179 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 200 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 200 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 
@@ -348,6 +370,28 @@ func TestTaxonomy_TermsAcceptedProducerRestricted(t *testing.T) {
 		"config.integration.slack.uninstalled": true,
 		"config.integration.teams.installed":   true,
 		"config.integration.teams.uninstalled": true,
+		// Company Records Service (rev 0.54, D-35): all 21 types are producer-restricted to company-records.
+		"company_records.trade.created":           true,
+		"company_records.trade.renamed":           true,
+		"company_records.trade.retired":           true,
+		"company_records.trade.returned":          true,
+		"company_records.client.created":          true,
+		"company_records.client.updated":          true,
+		"company_records.client.archived":         true,
+		"company_records.client.restored":         true,
+		"company_records.client.contact_erased":   true,
+		"company_records.vendor.created":          true,
+		"company_records.vendor.updated":          true,
+		"company_records.vendor.archived":         true,
+		"company_records.vendor.restored":         true,
+		"company_records.vendor.contact_erased":   true,
+		"company_records.library.versioned":       true,
+		"company_records.library.retired":         true,
+		"company_records.library.returned":        true,
+		"company_records.library.promoted":        true,
+		"company_records.privacy.contact_erasure": true,
+		"company_records.privacy.contact_access":  true,
+		"company_records.tenant.records_deleted":  true,
 	}
 	for e := range EntryTypes() {
 		if !restricted[e] && DirectWriteProducers(e) != nil {

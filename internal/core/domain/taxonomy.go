@@ -74,6 +74,11 @@ var suppressionRemovedProducers = []string{"notification-api"}
 // lifecycle (Slack, Teams install/uninstall).
 var integrationProducers = []string{"notification-api"}
 
+// companyRecordsProducers may write company_records.* entry types (LLD §7.1,
+// rev 0.54, Tender team 2026-12-17): only company-records manages the Company
+// Records domain, so no other service may claim to have produced these entries.
+var companyRecordsProducers = []string{"company-records"}
+
 // entryTypes is the frozen §7.1 / §25 vocabulary (AL-D2 tier rule:
 // approval/auth-failure/credential/privilege → 7 y; configuration/
 // lifecycle/delegation/invitations/profile/workflow-assignment → 3 y;
@@ -300,6 +305,31 @@ var entryTypes = map[string]taxonomyEntry{
 	"config.audit_delivery.discarded": {tier: TierCompliance7y, directWrite: true},
 	"config.audit_delivery.resolved":  {tier: TierCompliance7y, directWrite: true},
 	"config.audit_delivery.purged":    {tier: TierCompliance7y, directWrite: true},
+	// Company Records Service (Tender subsystem, ns tender-app, sa company-records; rev 0.54, D-35).
+	// All direct-write, producer-restricted to company-records.
+	// contact_erased / privacy.contact_erasure / tenant.records_deleted are compliance_7y so they
+	// survive the subject's own redaction sweep (AL-INV-7; same logic as tender.erasure.applied).
+	"company_records.trade.created":           {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.trade.renamed":           {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.trade.retired":           {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.trade.returned":          {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.client.created":          {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.client.updated":          {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.client.archived":         {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.client.restored":         {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.client.contact_erased":   {tier: TierCompliance7y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.vendor.created":          {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.vendor.updated":          {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.vendor.archived":         {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.vendor.restored":         {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.vendor.contact_erased":   {tier: TierCompliance7y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.library.versioned":       {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.library.retired":         {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.library.returned":        {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.library.promoted":        {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.privacy.contact_erasure": {tier: TierCompliance7y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.privacy.contact_access":  {tier: TierSecurity3y, directWrite: true, producers: companyRecordsProducers},
+	"company_records.tenant.records_deleted":  {tier: TierCompliance7y, directWrite: true, producers: companyRecordsProducers},
 }
 
 type busKey struct{ topic, sourceType string }
