@@ -245,7 +245,11 @@ var entryTypes = map[string]taxonomyEntry{
 	"security.cross_tenant_access":         {tier: TierCompliance7y, directWrite: true},
 	"config.department.created":            {tier: TierSecurity3y, directWrite: true},
 	"config.department.updated":            {tier: TierSecurity3y, directWrite: true},
-	"config.plan.updated":                  {tier: TierSecurity3y, directWrite: true},
+	// Catalog role lifecycle (ADR-0009 Option C, CAT-R1/CAT-R3, rev 0.XX).
+	"config.role.created": {tier: TierSecurity3y, directWrite: true},
+	"config.role.updated": {tier: TierSecurity3y, directWrite: true},
+	"config.role.retired": {tier: TierSecurity3y, directWrite: true},
+	"config.plan.updated": {tier: TierSecurity3y, directWrite: true},
 	// Catalog CAT-5a (CD-51): a plan's trial-profile limits changed (rev 0.36).
 	"config.plan.trial_profile.updated":             {tier: TierSecurity3y, directWrite: true},
 	"config.group_mapping.department_roles.changed": {tier: TierSecurity3y, directWrite: true},
