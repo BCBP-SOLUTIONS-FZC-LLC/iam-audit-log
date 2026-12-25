@@ -23,6 +23,10 @@ updates:
       - github-bcbp
     schedule:
       interval: weekly
+    # One PR for the whole ecosystem.
+    groups:
+      go:
+        patterns: ["*"]
     open-pull-requests-limit: 5
     labels: [dependencies, go]
 
@@ -30,6 +34,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One PR for the whole ecosystem.
+    groups:
+      docker:
+        patterns: ["*"]
     open-pull-requests-limit: 3
     labels: [dependencies, docker]
 
@@ -37,5 +45,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One PR for the whole ecosystem.
+    groups:
+      github-actions:
+        patterns: ["*"]
     open-pull-requests-limit: 5
     labels: [dependencies, github-actions]
