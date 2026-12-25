@@ -30,6 +30,8 @@ COPY go.mod go.sum ./
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# Module path patterns, not secrets (DL3064 matches on "PRIVATE").
+# hadolint ignore=DL3064
 ENV GOPRIVATE="github.com/BCBP-SOLUTIONS-FZC-LLC/*"
 ENV GONOSUMDB="github.com/BCBP-SOLUTIONS-FZC-LLC/*"
 
@@ -77,6 +79,7 @@ COPY --from=builder /out/iam-audit-log-reconciler /iam-audit-log-reconciler
 # line once it does.
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
-USER nonroot:nonroot
+# distroless "nonroot", by id so the host can resolve it (DL3066).
+USER 65532:65532
 EXPOSE 8080 9090
 ENTRYPOINT ["/iam-audit-log-server"]

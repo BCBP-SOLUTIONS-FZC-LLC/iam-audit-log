@@ -434,7 +434,7 @@ func TestDockerfile_Contract(t *testing.T) {
 	for _, want := range []string{
 		"-o /out/iam-audit-log-server ./cmd/server",
 		"-o /out/iam-audit-log-reconciler ./cmd/reconciler",
-		"USER nonroot:nonroot",
+		"USER 65532:65532",
 		`ENTRYPOINT ["/iam-audit-log-server"]`,
 	} {
 		if !strings.Contains(df, want) {
