@@ -117,6 +117,7 @@ func libraryMetrics() map[string]bool {
 	out := map[string]bool{
 		"up":                     true,
 		"kube_job_status_failed": true, // kube-state-metrics
+		"kube_cronjob_status_last_successful_time": true,
 	}
 	for _, e := range metrics.LibraryRegistry {
 		out[e.Name] = true

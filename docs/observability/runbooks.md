@@ -163,6 +163,14 @@ Producer clock skew inflates the lag as well, and so does a burst replay of old 
 
 Full procedure: [RB-3](../runbook.md#rb-3--rows-in-audit_events_default).
 
+### IAMAuditLogArchiveTierFailed
+
+**Meaning.** `iam_audit_log_archive_failed_partitions > 0`: a `(partition, tier)` is left in status `failed`. The partition is kept (AL-INV-9) and retried on the next reconcile run.
+
+**Triage.** Read `error` in `audit_event_archive_state` for the failed rows, then the reconcile job's logs. `finish archive …: tier is no longer archiving` means a redaction landed during the upload; the next run re-archives it.
+
+**Mitigate.** Fix the S3 or KMS cause and re-run the reconcile job. [RB-2](../runbook.md#rb-2--archival-stalled).
+
 ### IAMAuditLogArchiveStalled
 
 **Meaning.** `iam_audit_log_archive_stalled_partitions > 0` for 30 minutes. A partition is past archival eligibility plus `OPS_ARCHIVE_STALL_GRACE` and still attached. AL-INV-9 holds it until every retained tier is verified, and the hot table grows until this clears.
@@ -191,6 +199,14 @@ Full procedure: [RB-3](../runbook.md#rb-3--rows-in-audit_events_default).
 - `apply_redaction()` not owned by `audit_reconciler` (RELEASE_CHECKLIST, gap 34).
 
 `iam_audit_log_redaction_tasks_total{status="missed"}` is **not** an alert: archived `security_3y` rows are retained under Object Lock (AL-Q15, option A). Full procedure: [RB-7](../runbook.md#rb-7--redaction-task-stuck-pending).
+
+### IAMAuditLogRedactionUnschedulable
+
+**Meaning.** `iam_audit_log_redaction_unschedulable_total` increased: a `UserDeleted` carried no usable `user_id`, so no erasure was scheduled. This is a **compliance incident**.
+
+**Triage.** Find the `GDPR erasure not scheduled` log line and take its `source_event_id`.
+
+**Mitigate.** Get the subject from the producer and have it republish a correct `UserDeleted`. [RB-7](../runbook.md#rb-7--redaction-task-stuck-pending).
 
 ## Security
 
@@ -263,6 +279,14 @@ The reconciler is not scraped. The job's exit code is the signal.
 - `processed-events-prune`: the ledger prune failed. Dedup still holds through `uq_audit_events_source_id`.
 
 **Mitigate.** Re-run the job. [RB-9](../runbook.md#rb-9--reconciler-cronjob-failed--service-down).
+
+### IAMAuditLogCronJobNotSucceeding
+
+**Meaning.** A reconciler CronJob has had no successful run for more than 2 days.
+
+**Triage.** `kubectl -n iam get cronjob` (is it suspended?), then `kubectl -n iam get jobs` and the last job's events and logs.
+
+**Mitigate.** Resume or fix it and run it once by hand. [RB-9](../runbook.md#rb-9--reconciler-cronjob-failed--service-down).
 
 ## SLO burn rates
 

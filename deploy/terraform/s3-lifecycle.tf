@@ -11,7 +11,14 @@
 #   Verify: aws s3api get-object-lock-configuration --bucket iam-audit-archive
 #   Expected: Mode absent (no default) or Mode = COMPLIANCE with Days = 0.
 #
-# RELEASE_CHECKLIST item 4: exports/ expiration rule (this file).
+# WARNING: aws_s3_bucket_lifecycle_configuration REPLACES the bucket's WHOLE
+# lifecycle configuration. Any rule added elsewhere (console, another
+# workspace, a storage-class transition) is removed by this apply. Check first:
+#   aws s3api get-bucket-lifecycle-configuration --bucket iam-audit-archive
+# and move every existing rule into this resource (terraform import it if the
+# platform workspace already manages one). Only one workspace may own it.
+#
+# RELEASE_CHECKLIST: exports/ and per-tier archive expiry (this file).
 #   Export objects must expire after EXPORT_SIGNED_URL_TTL (default 7 days).
 #   Without this rule, export objects accumulate and consume storage indefinitely.
 
@@ -36,13 +43,23 @@ variable "export_expiration_days" {
   default     = 7
 }
 
-# exports/ prefix: objects expire after export_expiration_days.
-# Object Lock is NOT applied to the exports/ prefix; archive objects under
-# {compliance_7y,security_3y,access_90d}/ get per-object COMPLIANCE retention
-# from the archiver itself (PutObjectRetention).
+locals {
+  # LLD §8.6 / §15.2: security and compliance rows expire in S3, per tier
+  # prefix (access_90d is never archived). Days count from object creation,
+  # which is at least AUDIT_HOT_WINDOW_DAYS after the newest row in the object,
+  # while Object Lock retain-until counts from that row's occurred_at, so
+  # expiry is always later than the retention. Never lower these.
+  archive_tier_expiration_days = {
+    "security_3y"   = 1096 # 3 years including a leap day
+    "compliance_7y" = 2557 # 7 years including two leap days
+  }
+}
+
 resource "aws_s3_bucket_lifecycle_configuration" "audit_archive" {
   bucket = var.audit_archive_bucket
 
+  # exports/ carry no Object Lock. The bucket is versioned, so expiry only adds
+  # a delete marker: the noncurrent rule is what removes the data.
   rule {
     id     = "expire-export-objects"
     status = "Enabled"
@@ -54,10 +71,68 @@ resource "aws_s3_bucket_lifecycle_configuration" "audit_archive" {
     expiration {
       days = var.export_expiration_days
     }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 1
+    }
   }
 
-  # Optionally add per-tier archive expiration rules when retention periods
-  # are reached, but Object Lock COMPLIANCE will block deletion until the
-  # per-object retain-until date passes. Keep this rule absent or as a
-  # safety net only; the archiver's drop gate (AL-INV-9) is authoritative.
+  rule {
+    id     = "remove-export-delete-markers"
+    status = "Enabled"
+
+    filter {
+      prefix = "exports/"
+    }
+
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+
+  # Archive objects. S3 never removes a version that is still under Object Lock,
+  # whatever these rules say.
+  dynamic "rule" {
+    for_each = local.archive_tier_expiration_days
+    content {
+      id     = "expire-archive-${rule.key}"
+      status = "Enabled"
+
+      filter {
+        prefix = "${rule.key}/"
+      }
+
+      expiration {
+        days = rule.value
+      }
+
+      noncurrent_version_expiration {
+        noncurrent_days = 30
+      }
+
+      abort_incomplete_multipart_upload {
+        days_after_initiation = 7
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = local.archive_tier_expiration_days
+    content {
+      id     = "remove-delete-markers-${rule.key}"
+      status = "Enabled"
+
+      filter {
+        prefix = "${rule.key}/"
+      }
+
+      expiration {
+        expired_object_delete_marker = true
+      }
+    }
+  }
 }

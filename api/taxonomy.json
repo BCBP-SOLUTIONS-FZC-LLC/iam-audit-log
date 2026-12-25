@@ -368,6 +368,54 @@
       "producers": []
     },
     {
+      "entry_type": "iam.token.exception_deny_cleared",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "platform-token-issuer"
+      ]
+    },
+    {
+      "entry_type": "iam.token.exception_deny_set",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "platform-token-issuer"
+      ]
+    },
+    {
+      "entry_type": "iam.token.exception_granted",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "platform-token-issuer"
+      ]
+    },
+    {
+      "entry_type": "iam.token.exception_revoked",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "platform-token-issuer"
+      ]
+    },
+    {
+      "entry_type": "iam.token.issued",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "platform-token-issuer"
+      ]
+    },
+    {
+      "entry_type": "iam.token.refused",
+      "tier": "compliance_7y",
+      "direct_write": true,
+      "producers": [
+        "platform-token-issuer"
+      ]
+    },
+    {
       "entry_type": "invitation.created",
       "tier": "security_3y",
       "direct_write": true,

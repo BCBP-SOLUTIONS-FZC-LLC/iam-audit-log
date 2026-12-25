@@ -43,6 +43,7 @@ erDiagram
         timestamptz signed_url_expires_at
         bigint row_count
         timestamptz updated_at "lease heartbeat"
+        int attempts "lapsed-lease counter (000013)"
     }
     audit_redaction_tasks {
         uuid id PK
@@ -93,7 +94,7 @@ erDiagram
     reconciler_job_lease {
         text job PK "reconcile · redaction-retry · ..."
         text holder "pod/uuid of the run"
-        timestamptz expires_at "RECONCILER_TIMEOUT + 5m"
+        timestamptz expires_at "job deadline + 1m"
     }
 
     audit_events ||..o{ audit_event_archive_state : "monthly partition archived as"

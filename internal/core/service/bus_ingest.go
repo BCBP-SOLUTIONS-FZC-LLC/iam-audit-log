@@ -112,6 +112,9 @@ func (s *IngestService) appendBus(ctx context.Context, entry domain.AuditEntry, 
 		return s.store.Append(ctx, entry, consumer)
 	}
 	if subject == "" {
+		if s.bus.RedactionMetrics != nil {
+			s.bus.RedactionMetrics.Unschedulable()
+		}
 		if s.log != nil {
 			s.log.Error("UserDeleted names no usable user_id — no redaction task created (GDPR erasure not scheduled)", map[string]any{
 				"source_event_id": entry.SourceEventID, "tenant_id": entry.TenantID,
@@ -176,8 +179,23 @@ func (s *IngestService) projectPlan(ctx context.Context, entry domain.AuditEntry
 			days = d
 		}
 	}
-	if _, err := s.bus.Plans.ProjectPlan(ctx, entry.TenantID, p.Plan, days, ev.Time.UTC()); err != nil {
+	// A far-future event time would outrank every later plan change; the
+	// entry already carries the clamped instant.
+	at := ev.Time.UTC()
+	if _, clamped := entryMarkers(entry)[domain.MarkerOccurredAtFuture]; clamped {
+		at = entry.OccurredAt
+	}
+	if _, err := s.bus.Plans.ProjectPlan(ctx, entry.TenantID, p.Plan, days, at); err != nil {
 		return fmt.Errorf("project tenant plan window: %w", err)
 	}
 	return nil
+}
+
+// entryMarkers decodes the entry's metadata object (nil when it has none).
+func entryMarkers(e domain.AuditEntry) map[string]any {
+	var m map[string]any
+	if json.Unmarshal(e.Metadata, &m) != nil {
+		return nil
+	}
+	return m
 }

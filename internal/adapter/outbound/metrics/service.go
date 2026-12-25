@@ -55,6 +55,7 @@ type Ops struct{}
 func (Ops) SetOpsStats(s coredomain.OpsStats) {
 	DefaultPartitionRows.Set(float64(s.DefaultPartitionRows))
 	ArchiveStalled.Set(float64(s.StalledPartitions))
+	ArchiveFailedPartitions.Set(float64(s.ArchiveFailedPartitions))
 	ArchiveLag.Set(s.ArchiveLagSeconds)
 	PendingRedactions.Set(float64(s.PendingRedactions))
 }

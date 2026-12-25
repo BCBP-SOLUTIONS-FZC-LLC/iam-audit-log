@@ -1,6 +1,9 @@
 package domain
 
-import "regexp"
+import (
+	"regexp"
+	"slices"
+)
 
 // RetentionTier is how long a row is stored (LLD §4.1, §15.2). Assigned once
 // at write time from the entry_type → tier map and never shortened
@@ -73,6 +76,19 @@ var suppressionRemovedProducers = []string{"notification-api"}
 // rev 0.53, NA-OQ-4): only notification-api manages third-party integration
 // lifecycle (Slack, Teams install/uninstall).
 var integrationProducers = []string{"notification-api"}
+
+// tokenIssuerProducers may write the iam.token.* types (LLD §7.1, rev 0.54,
+// D-35): only the platform token issuer (its serving and relay accounts, one
+// source_service) issues tokens or changes a token exception.
+var tokenIssuerProducers = []string{"platform-token-issuer"}
+
+// confinedProducers are the source_service values that may write only the
+// types naming them in producers: every other type, unrestricted ones
+// included, is refused from them (D-35). source_service is self-declared, so
+// this bounds a correctly configured or misconfigured producer, not one that
+// lies about its name; the caller's identity is checked by the mesh policy,
+// which cannot see the body.
+var confinedProducers = []string{"platform-token-issuer"}
 
 // entryTypes is the frozen §7.1 / §25 vocabulary (AL-D2 tier rule:
 // approval/auth-failure/credential/privilege → 7 y; configuration/
@@ -300,6 +316,16 @@ var entryTypes = map[string]taxonomyEntry{
 	"config.audit_delivery.discarded": {tier: TierCompliance7y, directWrite: true},
 	"config.audit_delivery.resolved":  {tier: TierCompliance7y, directWrite: true},
 	"config.audit_delivery.purged":    {tier: TierCompliance7y, directWrite: true},
+	// Platform token issuer (rev 0.54, D-35): credential issuance, refused
+	// authorization and privilege-exception changes, so compliance_7y
+	// (AL-D2). Entries with no tenant carry the platform_tenant sentinel.
+	// Producer-restricted.
+	"iam.token.issued":                 {tier: TierCompliance7y, directWrite: true, producers: tokenIssuerProducers},
+	"iam.token.refused":                {tier: TierCompliance7y, directWrite: true, producers: tokenIssuerProducers},
+	"iam.token.exception_granted":      {tier: TierCompliance7y, directWrite: true, producers: tokenIssuerProducers},
+	"iam.token.exception_revoked":      {tier: TierCompliance7y, directWrite: true, producers: tokenIssuerProducers},
+	"iam.token.exception_deny_set":     {tier: TierCompliance7y, directWrite: true, producers: tokenIssuerProducers},
+	"iam.token.exception_deny_cleared": {tier: TierCompliance7y, directWrite: true, producers: tokenIssuerProducers},
 }
 
 type busKey struct{ topic, sourceType string }
@@ -500,18 +526,14 @@ func DirectWriteProducers(entryType string) []string {
 }
 
 // DirectWriteProducerAllowed reports whether sourceService may write
-// entryType through AL-5/AL-6: always, unless the type names producers.
+// entryType through AL-5/AL-6: a type that names producers accepts only
+// those, and a confined producer may write nothing else.
 func DirectWriteProducerAllowed(entryType, sourceService string) bool {
 	p := entryTypes[entryType].producers
 	if len(p) == 0 {
-		return true
+		return !slices.Contains(confinedProducers, sourceService)
 	}
-	for _, s := range p {
-		if s == sourceService {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p, sourceService)
 }
 
 // payloadRefinements override a bus row's entry_type by one payload field,

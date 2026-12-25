@@ -295,8 +295,9 @@ func run() int {
 
 	// ── 4. Router ─────────────────────────────────────────────────────────
 	router := httpadapter.NewRouter(httpadapter.RouterConfig{
-		GinConfig: ginCfg,
-		Ingest:    httpadapter.NewIngestHandler(ingest).WithMaxMetadataBytes(cfg.MaxMetadataBytes),
+		GinConfig:      ginCfg,
+		CallerBindings: callerBindings(cfg.CallerBindings),
+		Ingest:         httpadapter.NewIngestHandler(ingest).WithMaxMetadataBytes(cfg.MaxMetadataBytes),
 		Query: httpadapter.NewQueryHandler(query, exports,
 			httpadapter.NewTenantRateLimiterPerMinute(cfg.ExportRateLimitPerMin, cfg.ExportRateLimitBurst)),
 		BatchLimiter: httpadapter.NewTenantRateLimiter(cfg.IngestBatchRateLimitRPS, cfg.IngestBatchRateLimitBurst),
@@ -336,21 +337,25 @@ func run() int {
 	metricsServer := &http.Server{Addr: ":" + cfg.MetricsPort, Handler: metricsMux, ReadHeaderTimeout: 5 * time.Second,
 		ErrorLog: telemetry.HTTPErrorLog(log, "metrics")}
 
-	quit := make(chan os.Signal, 1)
+	quit := make(chan os.Signal, 3)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 
 	log.Info("service starting", map[string]any{
 		"service": cfg.ServiceName, "version": cfg.BuildVersion, "env": cfg.AppEnv, "addr": srv.Addr,
 	})
+	var listenFailed atomic.Bool
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("server error", map[string]any{"error": err.Error()})
+			listenFailed.Store(true)
 			quit <- syscall.SIGTERM
 		}
 	}()
 	go func() {
 		if err := metricsServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("metrics server error", map[string]any{"error": err.Error()})
+			listenFailed.Store(true)
+			quit <- syscall.SIGTERM
 		}
 	}()
 
@@ -416,7 +421,18 @@ func run() int {
 	if err := pool.DrainAndClose(poolCtx); err != nil {
 		log.Error("pool drain error", map[string]any{"error": err.Error()})
 	}
+	if listenFailed.Load() {
+		return 1 // a listener that never served is not a clean stop
+	}
 	return 0
+}
+
+func callerBindings(in map[string]config.CallerBinding) map[string]domain.CallerBinding {
+	out := make(map[string]domain.CallerBinding, len(in))
+	for principal, b := range in {
+		out[principal] = domain.CallerBinding(b)
+	}
+	return out
 }
 
 // buildFleet wires one platform-events consumer per configured queue (gap

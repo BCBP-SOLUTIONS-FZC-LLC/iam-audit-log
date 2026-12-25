@@ -12,6 +12,7 @@ func TestLoadServer_DocsTokenRequiredInProd(t *testing.T) {
 	t.Setenv("MIGRATION_DATABASE_URL", "postgres://mig")
 	t.Setenv("AUDIT_ARCHIVE_OBJECT_LOCK_MODE", "COMPLIANCE")
 	t.Setenv("APP_ENV", "prod")
+	t.Setenv("PGSSLMODE", "verify-full")
 	for _, q := range InboundQueues() {
 		t.Setenv(q.EnvVar, "http://sqs/000/"+q.Name)
 	}
@@ -80,5 +81,62 @@ func TestLoadServer_DLQURLDerivationValidated(t *testing.T) {
 	t.Setenv("AUTH_AUDIT_DLQ_URL", "not a url")
 	if _, err := LoadServer("v"); err == nil {
 		t.Error("invalid override must fail")
+	}
+}
+
+func TestVerifiedTLS(t *testing.T) {
+	t.Setenv("PGSSLMODE", "")
+	for dsn, ok := range map[string]bool{
+		"":                                    true, // reported as missing elsewhere
+		"postgres://h/db?sslmode=verify-full": true,
+		"host=h sslmode=verify-ca dbname=d":   true,
+		"postgres://h/db?sslmode=require":     false,
+		"postgres://h/db?sslmode=disable":     false,
+		"host=h dbname=d":                     false,
+		"postgresql://h/db":                   false,
+	} {
+		if got := len(verifiedTLS("X", dsn)) == 0; got != ok {
+			t.Errorf("%q: accepted = %v, want %v", dsn, got, ok)
+		}
+	}
+}
+
+func TestLoadServer_CallerBindingsAndDevOnlySettings(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("DATABASE_URL", "postgres://app")
+	t.Setenv("INTERNAL_CALLER_BINDINGS", `{"p":{"roles":["iam-system"],"sources":["s"]}}`)
+	c, err := LoadServer("v")
+	if err != nil || len(c.CallerBindings) != 1 {
+		t.Fatalf("bindings = %v err = %v", c.CallerBindings, err)
+	}
+	for _, bad := range []string{`{`, `{}`, `{"p":{"roles":[],"sources":[]}}`} {
+		t.Setenv("INTERNAL_CALLER_BINDINGS", bad)
+		if _, err := LoadServer("v"); err == nil || !strings.Contains(err.Error(), "INTERNAL_CALLER_BINDINGS") {
+			t.Errorf("%s: err = %v", bad, err)
+		}
+	}
+	t.Setenv("INTERNAL_CALLER_BINDINGS", "")
+	t.Setenv("APP_ENV", "staging")
+	t.Setenv("AWS_ENDPOINT_URL", "http://floci")
+	t.Setenv("AUDIT_HOT_WINDOW_DAYS", "4000")
+	_, err = LoadServer("v")
+	for _, want := range []string{"AWS_ENDPOINT_URL", "AUDIT_HOT_WINDOW_DAYS"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %s: %v", want, err)
+		}
+	}
+}
+
+func TestLoadReconciler_ProdRequiresVerifiedTLS(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("PGSSLMODE", "")
+	t.Setenv("APP_ENV", "prod")
+	t.Setenv("RECONCILER_DATABASE_URL", "postgres://r/db?sslmode=require")
+	if _, err := LoadReconciler("v", "reconcile"); err == nil || !strings.Contains(err.Error(), "verify-full") {
+		t.Errorf("err = %v", err)
+	}
+	t.Setenv("RECONCILER_DATABASE_URL", "postgres://r/db?sslmode=verify-full")
+	if _, err := LoadReconciler("v", "reconcile"); err != nil {
+		t.Errorf("verify-full: %v", err)
 	}
 }

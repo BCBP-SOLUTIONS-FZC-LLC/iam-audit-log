@@ -160,8 +160,18 @@ func (r *AuditRepository) persist(ctx context.Context, tx pgx.Tx, e domain.Audit
 		return domain.NewError(domain.ErrInvalidRequest,
 			"idempotency key was already used for a different entry")
 	}
+	if err != nil {
+		return err
+	}
+	// A direct-write key reused for a different entry must not be answered as
+	// a replay: that would drop the second event silently. Bus replays are not
+	// compared, since a taxonomy change may reclassify a redelivery.
+	if consumer == domain.ConsumerDirectWrite && !domain.SameDirectWrite(found, e) {
+		return domain.NewError(domain.ErrInvalidRequest,
+			"idempotency key was already used for a different entry")
+	}
 	*stored = found
-	return err
+	return nil
 }
 
 // erasedSubjectSQL finds a finished redaction for any of the entry's

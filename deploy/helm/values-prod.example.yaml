@@ -1,0 +1,51 @@
+# Example environment overrides for production. Copy it, replace every value and
+# point vars.DEPLOY_VALUES_FILE at the copy. Account id, CIDRs, hostnames and
+# labels below are placeholders. No secrets here: the two Secrets are created
+# beforehand (RELEASE_CHECKLIST).
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/iam-audit-log
+
+secrets:
+  server:
+    existingSecret: iam-audit-log-server-secrets
+  reconciler:
+    existingSecret: iam-audit-log-reconciler-secrets
+
+serverEnv:
+  AUTH_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/auth-audit-q"
+  USER_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/user-audit-q"
+  MEMBERSHIP_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/membership-audit-q"
+  TENANT_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/tenant-audit-q"
+  DELEGATION_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/delegation-audit-q"
+  SERVICEACCOUNT_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/serviceaccount-audit-q"
+  TENDER_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/tender-audit-q"
+  BILLING_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/billing-audit-q"
+  USAGE_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/usage-audit-q"
+  ENTITLEMENT_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/entitlement-audit-q"
+  WF_WORKFLOW_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/wf-workflow-audit-q"
+  WF_TEMPLATE_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/wf-template-audit-q"
+  LLM_GENERATION_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/llm-generation-audit-q"
+  LLM_INDEX_AUDIT_QUEUE_URL: "https://sqs.ap-south-1.amazonaws.com/111122223333/llm-index-audit-q"
+
+# Database CA for sslmode=verify-full (sslrootcert=/etc/pg-ca/ca.pem in each DSN).
+extraVolumes:
+  - name: db-ca
+    configMap:
+      name: rds-ca-bundle
+extraVolumeMounts:
+  - name: db-ca
+    mountPath: /etc/pg-ca
+    readOnly: true
+
+networkPolicy:
+  ingressControllerPodSelector:
+    gateway.envoyproxy.io/owning-gateway-name: platform-gateway
+  egress:
+    aws: { cidrs: ["10.0.10.0/24"] }        # VPC endpoints
+    postgres: { cidrs: ["10.0.20.0/24"] }   # database / PgBouncer
+    otel:
+      peers:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability

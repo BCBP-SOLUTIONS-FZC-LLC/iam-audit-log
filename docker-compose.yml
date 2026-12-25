@@ -12,6 +12,27 @@ services:
     environment:
       APP_ENV: dev
       OBSERVABILITY_DOMAIN: iam
+      # .env addresses localhost for `make run`; inside the compose network
+      # these override it (environment wins over env_file).
+      APP_PORT: "8080"
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/audit?sslmode=disable
+      MIGRATION_DATABASE_URL: postgres://postgres:postgres@postgres:5432/audit?sslmode=disable
+      AWS_ENDPOINT_URL: http://floci:4566
+      CATALOG_BASE_URL: http://catalog-admin:8081
+      AUTH_AUDIT_QUEUE_URL: http://floci:4566/000000000000/auth-audit-q
+      USER_AUDIT_QUEUE_URL: http://floci:4566/000000000000/user-audit-q
+      MEMBERSHIP_AUDIT_QUEUE_URL: http://floci:4566/000000000000/membership-audit-q
+      TENANT_AUDIT_QUEUE_URL: http://floci:4566/000000000000/tenant-audit-q
+      DELEGATION_AUDIT_QUEUE_URL: http://floci:4566/000000000000/delegation-audit-q
+      SERVICEACCOUNT_AUDIT_QUEUE_URL: http://floci:4566/000000000000/serviceaccount-audit-q
+      TENDER_AUDIT_QUEUE_URL: http://floci:4566/000000000000/tender-audit-q
+      BILLING_AUDIT_QUEUE_URL: http://floci:4566/000000000000/billing-audit-q
+      USAGE_AUDIT_QUEUE_URL: http://floci:4566/000000000000/usage-audit-q
+      ENTITLEMENT_AUDIT_QUEUE_URL: http://floci:4566/000000000000/entitlement-audit-q
+      WF_WORKFLOW_AUDIT_QUEUE_URL: http://floci:4566/000000000000/wf-workflow-audit-q
+      WF_TEMPLATE_AUDIT_QUEUE_URL: http://floci:4566/000000000000/wf-template-audit-q
+      LLM_GENERATION_AUDIT_QUEUE_URL: http://floci:4566/000000000000/llm-generation-audit-q
+      LLM_INDEX_AUDIT_QUEUE_URL: http://floci:4566/000000000000/llm-index-audit-q
     env_file:
       - .env
     depends_on:
@@ -19,6 +40,8 @@ services:
         condition: service_healthy
       floci:
         condition: service_healthy
+      catalog-admin:
+        condition: service_started
 
   postgres:
     # PostgreSQL 19 for local dev and tests. Confirm the platform RDS major version supports 19 before deploying (LLD §3 stack).
@@ -80,6 +103,75 @@ services:
       AWS_REGION: ap-south-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
+
+  # ── Dependency services (real images) ──────────────────────────────────────
+  # Catalog Admin is the one service this one calls (the CAT-I2 plans poll,
+  # AL-D15). The image is what was last pushed to :main and is private:
+  # `docker login ghcr.io` first; `docker compose pull catalog-admin` refreshes.
+  # Start it alone for `make run` with `docker compose up -d catalog-admin`
+  # (.env's CATALOG_BASE_URL=http://localhost:8081 reaches it).
+
+  catalog-db-init:
+    # Creates Catalog Admin's database; safe to re-run on an existing volume.
+    image: postgres:19-alpine
+    environment:
+      PGPASSWORD: postgres
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        psql -h postgres -U postgres -d audit -tAc "SELECT 1 FROM pg_database WHERE datname = 'catalog_admin'"
+        | grep -q 1 || createdb -h postgres -U postgres catalog_admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  valkey:
+    image: valkey/valkey:9.2.1-alpine
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  catalog-admin:
+    image: ghcr.io/bcbp-solutions-fzc-llc/iam-catalog-admin:${CATALOG_TAG:-main}
+    platform: linux/amd64
+    ports:
+      - "8081:8081"
+    environment:
+      APP_ENV: dev
+      APP_NAME: iam-catalog-admin
+      OBSERVABILITY_DOMAIN: iam
+      APP_PORT: "8081"
+      METRICS_PORT: "9091"
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/catalog_admin?sslmode=disable
+      MIGRATION_DATABASE_URL: postgres://postgres:postgres@postgres:5432/catalog_admin?sslmode=disable
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_USER: postgres
+      PG_PASSWORD: postgres
+      PG_DBNAME: catalog_admin
+      PG_SSLMODE: disable
+      PG_MAX_CONNS: "10"
+      PG_BOUNCER_MODE: "false"
+      VALKEY_URL: valkey:6379
+      CATALOG_TTL_SECONDS: "60"
+      CATALOG_SNS_TOPIC_ARN: arn:aws:sns:ap-south-1:000000000000:iam-catalog-events
+      AWS_REGION: ap-south-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_ENDPOINT_URL: http://floci:4566
+      RUN_MIGRATIONS: "true"
+      LOG_LEVEL: info
+      OTEL_TRACES_EXPORTER: none
+    depends_on:
+      catalog-db-init:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      floci:
+        condition: service_healthy
 
 volumes:
   pgdata:

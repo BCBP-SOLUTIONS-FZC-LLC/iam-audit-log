@@ -1,7 +1,7 @@
 # Default values for iam-audit-log (LLD §12, §13).
 #
 # Topology: a "server" Deployment (3 replicas, HLD §5.7) runs the query +
-# ingest API AND the 12-queue SQS consumer fleet as audit_app; reconciler
+# ingest API AND the 14-queue SQS consumer fleet as audit_app; reconciler
 # CronJobs run from the SAME image as audit_reconciler. Deploy in the `iam`
 # namespace with release name `iam-audit-log`, so the mesh address is
 # http://iam-audit-log.iam.svc.cluster.local:8080 (AL-Q17) and the pod
@@ -13,6 +13,9 @@ image:
   repository: ghcr.io/bcbp-solutions-fzc-llc/iam-audit-log
   pullPolicy: IfNotPresent
   tag: ""  # overridden by CI; falls back to Chart.appVersion
+  # sha256:... of the published image. When set, pods run repository@digest and
+  # the tag is ignored (the release deploy gate sets it).
+  digest: ""
 
 imagePullSecrets: []
 nameOverride: ""
@@ -47,9 +50,28 @@ resources:
   requests:
     cpu: 250m
     memory: 256Mi
+    ephemeral-storage: 256Mi
   limits:
     cpu: "1"
     memory: 512Mi
+    ephemeral-storage: 3Gi   # above tmpVolume.sizeLimit (the emptyDir counts)
+
+# Server /tmp: export (AL-3) and spool files are written here before upload.
+tmpVolume:
+  sizeLimit: 2Gi
+
+# Extra volumes / mounts for the server AND every CronJob, e.g. the database CA
+# for sslmode=verify-full (APP_ENV=prod requires verify-full or verify-ca; put
+# sslmode and sslrootcert=<mountPath>/<key> in each DSN):
+#   extraVolumes:
+#     - name: db-ca
+#       configMap: { name: rds-ca-bundle }
+#   extraVolumeMounts:
+#     - name: db-ca
+#       mountPath: /etc/pg-ca
+#       readOnly: true
+extraVolumes: []
+extraVolumeMounts: []
 
 # Non-secret env shared by the server and every CronJob (LLD §12).
 env:
@@ -100,6 +122,11 @@ serverEnv:
   GLUE_REGISTRY_REGION: "ap-south-1"
   SQS_MAX_RECEIVE_COUNT: "5"
   SQS_VISIBILITY_TIMEOUT: "30s"
+  # A failed delivery is hidden for base*2^(n-1), capped at the maximum (read by
+  # platform-events config.LoadSQS): 5 receives then span about 15 minutes of a
+  # dependency outage instead of 5 x the visibility timeout.
+  SQS_RETRY_BACKOFF: "60s"
+  SQS_MAX_RETRY_BACKOFF: "15m"
   SQS_CONCURRENCY: "4"                  # per-queue handler concurrency (read by platform-events config.LoadSQS, gap 45)
   SQS_HANDLER_TIMEOUT: "20s"            # caps one delivery's decode + ingest, below SQS_VISIBILITY_TIMEOUT
   SQS_DRAIN_TIMEOUT: "15s"              # in-flight handlers finish on SIGTERM, within terminationGracePeriodSeconds
@@ -246,6 +273,10 @@ networkPolicy:
   # IAM callers and cross-namespace Commercial callers (Entitlements, Billing).
   ingressControllerNamespaceSelector:
     kubernetes.io/metadata.name: gateway
+  # The gateway's proxy pods. APP_ENV=prod refuses to render unless this is set
+  # or mesh.authorizationPolicy.gatewayPrincipals is: otherwise any pod in the
+  # gateway namespace could reach the header-trusting tenant API. E.g.
+  #   gateway.envoyproxy.io/owning-gateway-name: platform-gateway
   ingressControllerPodSelector: {}
   metricsIngress:
     enabled: true
@@ -305,6 +336,18 @@ networkPolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: tender-worker            # AL-7 provenance read — restore job (B3; §20.6)
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: platform-token-issuer
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: platform-token-issuer        # iam.token.issued / refused (AL-5/AL-6; D-35, rev 0.54)
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: platform-token-issuer
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: platform-token-issuer-relay  # iam.token.exception_* (AL-5; D-35, rev 0.54)
   allowNoInternalCallers: false
   # Egress for the CAT-I2 plans poll: Catalog Admin's pods only, on its
   # container port (APP_PORT 8081, iam-catalog-admin chart). Keep it equal to
@@ -340,8 +383,9 @@ mesh:
   authorizationPolicy:
     enabled: true
     # SPIFFE ids (cluster.local/ns/<ns>/sa/<serviceaccount>) of the AL-5/AL-6
-    # writers (POST /api/v1/internal/audit-entries[:batch] only); keep in step
-    # with networkPolicy.internalCallers.
+    # writers (POST /api/v1/internal/audit-entries[:batch] only). Every writer
+    # also needs its pods in networkPolicy.internalCallers, which lists the
+    # AL-7 readers too.
     internalCallerPrincipals:
       - cluster.local/ns/iam/sa/iam-catalog-admin
       - cluster.local/ns/iam/sa/iam-realm-provisioner
@@ -352,13 +396,16 @@ mesh:
       - cluster.local/ns/commercial/sa/commercial-usage-metering  # commercial.* jobs and corrections (UM-OQ-10, rev 0.42)
       - cluster.local/ns/billing/sa/commercial-billing          # billing.* operator actions (BL-OQ-10, rev 0.34)
       - cluster.local/ns/notification/sa/notification-api       # config.tenant_setting.changed + email.suppression_removed + config.integration.* (C-IAM-12, rev 0.48/0.52/0.53; role notification-system: AL-5 only, rev 0.49)
-      - cluster.local/ns/tender-app/sa/tender-worker            # AL-7 provenance read only — restore job (B3; §20.6)
+      - cluster.local/ns/platform-token-issuer/sa/platform-token-issuer        # iam.token.* only (D-35); never an AL-7 reader
+      - cluster.local/ns/platform-token-issuer/sa/platform-token-issuer-relay  # iam.token.exception_* (D-35); never an AL-7 reader
     # AL-7 provenance read (GET /api/v1/internal/audit/events*): a cross-tenant
-    # read, so a strict SUBSET of the writers above (LLD AL-7: compliance and
-    # verification callers, role iam-system only). D-31: Billing, Entitlements
+    # read, admitted independently of the writers above (LLD AL-7: compliance
+    # and verification callers, role iam-system only); a reader that writes
+    # nothing (tender-worker) is listed here only. D-31: Billing, Entitlements
     # and Usage & Metering have no cross-tenant read, so no Commercial principal
     # may be listed. No dedicated compliance service exists yet; the default is
-    # the IAM-namespace services that present the iam-system role. Narrow it to
+    # the IAM-namespace services that present the iam-system role, plus the
+    # tender-worker restore job. Narrow it to
     # the compliance service's principal when that service is built. Rendering
     # fails when empty (an empty list would otherwise deny every reader).
     provenanceReaderPrincipals:
@@ -373,6 +420,21 @@ mesh:
     # allowed only from sources with no mesh principal (the non-injected
     # gateway), so no in-mesh workload can reach it with forged headers.
     gatewayPrincipals: []
+    # What each writer may claim (INTERNAL_CALLER_BINDINGS): a role or
+    # source_service outside its entry is 403, so neither is self-declared.
+    # One entry per internalCallerPrincipals item; APP_ENV=prod requires it.
+    callerBindings:
+      cluster.local/ns/iam/sa/iam-catalog-admin: {roles: [iam-system], sources: [iam-catalog-admin]}
+      cluster.local/ns/iam/sa/iam-realm-provisioner: {roles: [iam-system], sources: [iam-realm-provisioner]}
+      cluster.local/ns/iam/sa/iam-org-membership: {roles: [iam-system], sources: [iam-org-membership]}
+      cluster.local/ns/iam/sa/iam-group-mapping: {roles: [iam-system], sources: [iam-group-mapping]}
+      cluster.local/ns/iam/sa/iam-tender-acl: {roles: [iam-system], sources: [iam-tender-acl]}
+      cluster.local/ns/commercial/sa/commercial-entitlements: {roles: [commercial-system], sources: [commercial-entitlements]}
+      cluster.local/ns/commercial/sa/commercial-usage-metering: {roles: [commercial-system], sources: [commercial-usage-metering]}
+      cluster.local/ns/billing/sa/commercial-billing: {roles: [commercial-system], sources: [commercial-billing]}
+      cluster.local/ns/notification/sa/notification-api: {roles: [notification-system], sources: [notification-api]}
+      cluster.local/ns/platform-token-issuer/sa/platform-token-issuer: {roles: [iam-system], sources: [platform-token-issuer]}
+      cluster.local/ns/platform-token-issuer/sa/platform-token-issuer-relay: {roles: [iam-system], sources: [platform-token-issuer]}
     additionalRules: []
   peerAuthentication:
     enabled: true
@@ -441,8 +503,9 @@ cronjobs:
     failedJobsHistoryLimit: 3
     activeDeadlineSeconds: 2100      # > RECONCILER_TIMEOUT (30m)
     resources:
-      requests: { cpu: 100m, memory: 256Mi }
-      limits: { cpu: "1", memory: 1Gi }
+      requests: { cpu: 100m, memory: 256Mi, ephemeral-storage: 256Mi }
+      limits: { cpu: "1", memory: 1Gi, ephemeral-storage: 2Gi }
+    tmpSizeLimit: 1Gi                # one archive part at a time (ARCHIVE_PART_MAX_ROWS)
   redactionRetry:
     enabled: true
     jobName: redaction-retry
@@ -452,8 +515,9 @@ cronjobs:
     failedJobsHistoryLimit: 3
     activeDeadlineSeconds: 600       # > the job's 9m deadline (jobs.JobDeadline); lease TTL 10m < the 15m schedule
     resources:
-      requests: { cpu: 50m, memory: 64Mi }
-      limits: { cpu: 500m, memory: 256Mi }
+      requests: { cpu: 50m, memory: 64Mi, ephemeral-storage: 64Mi }
+      limits: { cpu: 500m, memory: 256Mi, ephemeral-storage: 512Mi }
+    tmpSizeLimit: 256Mi
   redactionSweep:
     enabled: true
     jobName: redaction-sweep
@@ -463,8 +527,9 @@ cronjobs:
     failedJobsHistoryLimit: 3
     activeDeadlineSeconds: 1800
     resources:
-      requests: { cpu: 50m, memory: 64Mi }
-      limits: { cpu: 500m, memory: 256Mi }
+      requests: { cpu: 50m, memory: 64Mi, ephemeral-storage: 64Mi }
+      limits: { cpu: 500m, memory: 256Mi, ephemeral-storage: 512Mi }
+    tmpSizeLimit: 256Mi
   processedEventsPrune:
     enabled: true
     jobName: processed-events-prune
@@ -474,5 +539,6 @@ cronjobs:
     failedJobsHistoryLimit: 3
     activeDeadlineSeconds: 2100
     resources:
-      requests: { cpu: 50m, memory: 64Mi }
-      limits: { cpu: 500m, memory: 256Mi }
+      requests: { cpu: 50m, memory: 64Mi, ephemeral-storage: 64Mi }
+      limits: { cpu: 500m, memory: 256Mi, ephemeral-storage: 512Mi }
+    tmpSizeLimit: 256Mi

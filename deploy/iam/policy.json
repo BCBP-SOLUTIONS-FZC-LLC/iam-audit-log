@@ -32,13 +32,43 @@
       "Sid": "ReadDLQDepthForAlerting",
       "Effect": "Allow",
       "Action": ["sqs:GetQueueAttributes"],
-      "Resource": ["arn:aws:sqs:ap-south-1:ACCOUNT_ID:*-audit-q-dlq"]
+      "Resource": [
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:auth-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:user-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:membership-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:tenant-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:delegation-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:serviceaccount-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:tender-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:billing-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:usage-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:entitlement-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:wf-workflow-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:wf-template-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:llm-generation-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:llm-index-audit-q-dlq"
+      ]
     },
     {
       "Sid": "ForwardPoisonToOwnDLQ",
       "Effect": "Allow",
       "Action": ["sqs:SendMessage", "sqs:GetQueueUrl"],
-      "Resource": ["arn:aws:sqs:ap-south-1:ACCOUNT_ID:*-audit-q-dlq"]
+      "Resource": [
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:auth-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:user-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:membership-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:tenant-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:delegation-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:serviceaccount-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:tender-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:billing-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:usage-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:entitlement-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:wf-workflow-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:wf-template-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:llm-generation-audit-q-dlq",
+        "arn:aws:sqs:ap-south-1:ACCOUNT_ID:llm-index-audit-q-dlq"
+      ]
     },
     {
       "Sid": "GlueSchemaRegistryReadOnly",

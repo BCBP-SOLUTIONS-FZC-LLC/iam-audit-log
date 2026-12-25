@@ -96,7 +96,7 @@ func (s *ArchiveService) Run(ctx context.Context) (sum ArchiveSummary, err error
 			sum.Skipped++
 			continue
 		}
-		switch s.partition(ctx, p, month) {
+		switch s.budgeted(ctx, p, month) {
 		case domain.DropDropped:
 			sum.Dropped++
 		case domain.DropRedactionPending:
@@ -108,6 +108,17 @@ func (s *ArchiveService) Run(ctx context.Context) (sum ArchiveSummary, err error
 		}
 	}
 	return sum, nil
+}
+
+// budgeted runs partition with at most half of the run's remaining time, so
+// one oversized month cannot use up the run and block the months after it.
+func (s *ArchiveService) budgeted(ctx context.Context, p string, month time.Time) string {
+	if dl, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Until(dl)/2)
+		defer cancel()
+	}
+	return s.partition(ctx, p, month)
 }
 
 // partition archives, verifies and drops one month, returning the final

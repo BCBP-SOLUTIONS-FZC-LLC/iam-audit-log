@@ -160,8 +160,8 @@ func TestServer_PortInUseShutsDownCleanly(t *testing.T) {
 	go func() { done <- run() }()
 	select {
 	case code := <-done:
-		if code != 0 {
-			t.Fatalf("exit %d, want 0 (orderly shutdown)", code)
+		if code != 1 {
+			t.Fatalf("exit %d, want 1 (orderly shutdown, reported as a failure)", code)
 		}
 	case <-time.After(60 * time.Second):
 		t.Fatal("server did not shut down after listener failure")
@@ -295,5 +295,27 @@ func TestServer_BootsAsAuditAppRole(t *testing.T) {
 	}
 	if code := <-done; code != 0 {
 		t.Fatalf("exit %d, want 0", code)
+	}
+}
+
+// A metrics listener that cannot bind stops the server too, instead of
+// leaving it running unmonitored.
+func TestServer_MetricsPortInUseExits1(t *testing.T) {
+	setDevEnv(t, fixtures.StartPostgres(t))
+	busy, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	t.Setenv("METRICS_PORT", fmt.Sprint(busy.Addr().(*net.TCPAddr).Port))
+	done := make(chan int, 1)
+	go func() { done <- run() }()
+	select {
+	case code := <-done:
+		if code != 1 {
+			t.Fatalf("exit %d, want 1", code)
+		}
+	case <-time.After(60 * time.Second):
+		t.Fatal("server did not shut down after the metrics listener failed")
 	}
 }

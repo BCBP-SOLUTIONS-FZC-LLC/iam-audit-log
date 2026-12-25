@@ -2,7 +2,7 @@
 
 This document describes the internal structure, dependency rules, and runtime data flows of `iam-audit-log`.
 
-`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.27.5) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.53**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 14 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 14-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
+`iam-audit-log` is a **private Go service** (`github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log`, Go 1.27.5) deployed as a containerised microservice (3 replicas by default; HPA 3–6, CPU 70% / memory 80%, off by default in `deploy/helm/values.yaml`). It refines the IAM HLD (`iam-hld-tender-saas-v1.41.md`, header version 1.47) through the LLD at `docs/lld/iam-lld-audit-log-service.md` (**rev 0.55**; where LLD and HLD disagree, HLD is authoritative, and every deviation this build took is recorded in `docs/implementation/BUILD_PLAN.md` §C as a decision `D-n` or `gap n`). It is the platform's **compliance system of record**: a single append-only, tenant-scoped store answering *who did what, to what, when and from where* across every IAM and domain service. It is a **pure sink**: it consumes 14 SNS→SQS queues and a mesh-only direct-write API, and **publishes nothing** (AL-INV-10). It ships as **two binaries from one image**: `cmd/server` (the query/export and ingest HTTP API, the 14-queue platform-events consumer fleet, and four background workers: the CAT-I2 plan poller, the export worker, the ops-gauge monitor and the consumer fleet itself) and `cmd/reconciler` (a single binary dispatched by `--job=<name>`, covering 4 CronJobs: `reconcile`, `redaction-retry`, `redaction-sweep`, `processed-events-prune`).
 
 All eight build phases (LLD §19) are implemented. Phases 0–8 are committed as `13c96bd`, `9d62133`, `612ccd6`, `c96ad3c` and `b64f932`. The platform-library confinement and the Enterprise Platform Observability Standard alignment (gaps 43–46) sit on top of them; see `CHANGELOG.md` and `git log`.
 
@@ -25,12 +25,12 @@ graph TD
     end
 
     subgraph adapters_in["Inbound Adapters  —  internal/adapter/inbound/"]
-        http_h["http/\nNewRouter (single route table, shared with e2e)\nIngestHandler — AL-5/AL-6 (Idempotency-Key on AL-5, 207 batch, X-Max-Metadata-Bytes)\nQueryHandler — AL-1..AL-4, AL-7\nIdentityBridge · RequireAuditReader · RequireDirectWriterRole · RequireSystemRole\nTenantRateLimiter (AL-6, AL-3) · AsyncAPI docs"]
+        http_h["http/\nNewRouter (single route table, shared with e2e)\nIngestHandler — AL-5/AL-6 (Idempotency-Key on AL-5, 207 batch, X-Max-Metadata-Bytes)\nQueryHandler — AL-1..AL-4, AL-7\nIdentityBridge · RequireAuditReader · RequireEntryWriterRole (AL-5) · RequireDirectWriterRole (AL-6) · EnforceCallerBinding · RequireSystemRole\nTenantRateLimiter (AL-6, AL-3) · AsyncAPI docs"]
         consumer["consumer/\nFleet — one platform-events consumer per *-audit-q\nHandler → IngestService.IngestBus (Envelope.ID = dedup key)\ninstrument — Tier-1 message metrics (bounded event_type, reason)\nDeadLetterObserveAt = SQS_MAX_RECEIVE_COUNT − 1"]
     end
 
     subgraph adapters_out["Outbound Adapters  —  internal/adapter/outbound/"]
-        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000012"]
+        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000013"]
         s3["s3/\nStore — ReadArchive · PutExport · PresignExport\nPutArchive · ArchiveChecksum (SSE-KMS, Object Lock verify)"]
         glue["glue/\ndecode-only Codec (18-byte header, zlib, bomb-bounded)\nRegistryResolver (glue:GetSchemaVersion) · schema-validated\nEncode refuses (AL-INV-10)"]
         catalog["catalog/\nClient — GET /api/v1/internal/plans (CAT-I2)\niam-system headers · 1 MiB cap · ErrCatalogTimeout"]
@@ -190,7 +190,7 @@ graph LR
 
 ## Request flow
 
-Every HTTP request passes through the full middleware stack before reaching a handler. The public query API sits behind gateway-injected identity headers (`x-user-id` / `x-tenant-id` / `x-tenant-roles`); the service never parses a JWT. `/api/v1/internal/*` additionally requires the `iam-system` role (AL-5/AL-6 also accept `commercial-system`, D-25) and is reachable only over the mesh (the gateway does not route it; `TestHelm_IngressExposesOnlyPublicAuditAPI`).
+Every HTTP request passes through the full middleware stack before reaching a handler. The public query API sits behind gateway-injected identity headers (`x-user-id` / `x-tenant-id` / `x-tenant-roles`); the service never parses a JWT. `/api/v1/internal/*` additionally requires the `iam-system` role (AL-5/AL-6 also accept `commercial-system`, D-25, AL-5 also `notification-system`; each AL-5/AL-6 principal is held to its binding, D-36) and is reachable only over the mesh (the gateway does not route it; `TestHelm_IngressExposesOnlyPublicAuditAPI`).
 
 > Source: [`docs/architecture/mermaid/request-flow.mmd`](docs/architecture/mermaid/request-flow.mmd)
 
@@ -253,8 +253,8 @@ sequenceDiagram
                                RequireAuditReader                — 403 insufficient_permissions (tenant_admin | tenant_owner)
                                  AL-1 GET /events · AL-2 GET /events/:id · AL-3 POST /exports (rate-limited in handler) · AL-4 GET /exports/:id
       [/api/v1/internal group] gincommon.ProtectedMiddlewares · IdentityBridge · RequireJSONContentType
-                                 AL-5 POST /audit-entries          (RequireDirectWriterRole · LimitsHeader · RequireIdempotencyKey)
-                                 AL-6 POST /audit-entries:batch    (RequireDirectWriterRole · LimitsHeader · OptionalIdempotencyKey · TenantRateLimiter → 429)
+                                 AL-5 POST /audit-entries          (RequireEntryWriterRole · EnforceCallerBinding · LimitsHeader · RequireIdempotencyKey)
+                                 AL-6 POST /audit-entries:batch    (RequireDirectWriterRole · EnforceCallerBinding · LimitsHeader · OptionalIdempotencyKey · TenantRateLimiter → 429)
                                RequireSystemRole                 — 403 forbidden_peer unless iam-system
                                  AL-7 GET  /audit/events           (explicit tenant_id, no plan clamp; 422 range_too_large)
       RequireDirectWriterRole answers 403 forbidden_peer unless the role is iam-system or commercial-system (D-25); AL-5 also admits notification-system for the allowed types (domain.IsNotificationSystemEntryType — config.tenant_setting.changed, email.suppression_removed, and four config.integration.* types), any other type is 403 (rev 0.49/0.52/0.53);
@@ -386,7 +386,7 @@ stateDiagram-v2
 
 **D-20 (seal).** `audit_archive_objects.sealed` is set at drop, when the object's rows exist only in S3. Sealed objects are never rewritten; a re-archive rewrites only unsealed parts as new object versions, and a re-opened month appends parts after its sealed ones. Archived reads, AL-2 and redaction's `missed` check all route on `sealed`, which refines D-12's "partition existence" boundary so that a re-opened month never hides its S3-only rows.
 
-**Stale-PII guard.** `apply_redaction()` and `sweep_redactions()` call `invalidate_security_archive()` for every partition whose rows they rewrote. An object uploaded before a redaction can therefore never be sealed.
+**Stale-PII guard.** `apply_redaction()` and `sweep_redactions()` call `invalidate_security_archive()` for every partition whose rows they rewrote. An object uploaded before a redaction can therefore never be sealed. Both sides serialise on the `audit_archive_snapshot` advisory lock, and `FinishArchive` requires status `archiving` (000013).
 
 **Object keys (D-10).** `{tier}/{tenant}/{yyyy}/{mm}/audit_events_{yyyy}_{mm}-part-NNNN.jsonl.gz`. Object Lock retain-until is `max_occurred_at` plus the tier's compiled duration. The reconciler reads partitions **through the parent**, bounded to the month, because grants on `audit_events` do not extend to naming a partition (gap 39).
 
@@ -510,6 +510,7 @@ erDiagram
         timestamptz signed_url_expires_at
         bigint row_count
         timestamptz updated_at "lease heartbeat"
+        int attempts "lapsed-lease counter (000013)"
     }
     audit_redaction_tasks {
         uuid id PK
@@ -560,7 +561,7 @@ erDiagram
     reconciler_job_lease {
         text job PK "reconcile · redaction-retry · ..."
         text holder "pod/uuid of the run"
-        timestamptz expires_at "RECONCILER_TIMEOUT + 5m"
+        timestamptz expires_at "job deadline + 1m"
     }
 
     audit_events ||..o{ audit_event_archive_state : "monthly partition archived as"
@@ -571,7 +572,7 @@ erDiagram
     rls_violation_log ||..|| ops_export_watermark : "counted up to last_id"
 ```
 
-Migrations are `000001`–`000012` under `internal/adapter/outbound/postgres/migrations/`, run at `cmd/server` startup on `MIGRATION_DATABASE_URL`:
+Migrations are `000001`–`000013` under `internal/adapter/outbound/postgres/migrations/`, run at `cmd/server` startup on `MIGRATION_DATABASE_URL`:
 
 | Migration | Adds |
 |---|---|
@@ -587,6 +588,7 @@ Migrations are `000001`–`000012` under `internal/adapter/outbound/postgres/mig
 | `000010` | `audit_rls_violation_counts()` + watermark |
 | `000011` | `reconciler_job_lease`: one reconciler run per job at a time, manual Jobs included |
 | `000012` | `db_hardening`: `search_path` pins, additional grants, case-insensitive redaction match |
+| `000013` | `production_readiness`: archive/redaction advisory lock, export-job `attempts`, `audit_archive_failed_partitions()` |
 
 ---
 
@@ -709,7 +711,7 @@ graph LR
     c1 -.-> tiers
 ```
 
-- **Tiers.** Tier 1 `platform_*` comes from the libraries; the service builds the five it records into from the central registry (`gincommon.NewShared*Vec`, `metrics/registry.go` `PlatformRegistry`), and platform-events adopts them. Tier 2 is `iam_rls_violations_total`, built from its registry entry (status proposed) and fed exactly once fleet-wide through `audit_rls_violation_counts()`. Tier 3 is the 18 `iam_audit_log_*` collectors, built with gincommon's validating constructors in `buildCollectors`. gincommon injects `domain=iam`, `service=iam-audit-log` and `environment` on every series, the reconciler's included. The generated inventory is [`docs/observability/metric-registry.md`](docs/observability/metric-registry.md).
+- **Tiers.** Tier 1 `platform_*` comes from the libraries; the service builds the five it records into from the central registry (`gincommon.NewShared*Vec`, `metrics/registry.go` `PlatformRegistry`), and platform-events adopts them. Tier 2 is `iam_rls_violations_total`, built from its registry entry (status proposed) and fed exactly once fleet-wide through `audit_rls_violation_counts()`. Tier 3 is the 20 `iam_audit_log_*` collectors, built with gincommon's validating constructors in `buildCollectors`. gincommon injects `domain=iam`, `service=iam-audit-log` and `environment` on every series, the reconciler's included. The generated inventory is [`docs/observability/metric-registry.md`](docs/observability/metric-registry.md).
 - **Inventory and compatibility.** `deploy/observability/metric-registry.yaml` holds the service inventory, label vocabulary and cardinality; `make metrics-lint` runs platform-gincommon's `metricslint` on a real scrape and checks `docs/observability/metric-registry.md` for drift. The pre-standard names were removed outright (nothing was deployed; [`docs/observability/migration.md`](docs/observability/migration.md)), and no rule, SLO, dashboard or HPA may reference a removed or unregistered name. Rules on proposed metrics carry `metric_status: proposed`, and every alert's `runbook_url` is an absolute link to a real heading.
 - **D-21 gauges.** `cmd/server` is always scraped, so it publishes the gauges alerting needs: archive stalled and lag, DEFAULT rows, stuck redactions, and queue and DLQ depth. The reconciler CronJob has no scrape endpoint; its own counters stay internal, and a blocked or stalled run exits non-zero (RB-9).
 - **Logs.** IDs only, never `metadata` or payload (`TestLogHygiene_NoPayloadFields`). Schema-validation errors carry paths and keywords, never values.
@@ -780,7 +782,7 @@ The data is append-only, so there is no optimistic locking (`record_version`). C
 - **CONS-4.** Each row is read from exactly one place: RDS while unsealed, S3 once sealed (D-12/D-20). There are never duplicates across hot and archived reads.
 
 **Failure invariants:**
-- **FAIL-1.** A handler error redelivers the message. The dead-letter observer fires at the threshold, SQS moves the message to `<queue>-dlq`, and any DLQ depth > 0 pages (RB-1). An audit event is never silently dropped, except the library's malformed-envelope path (D-3).
+- **FAIL-1.** A handler error redelivers the message. The dead-letter observer fires at the threshold, SQS moves the message to `<queue>-dlq`, and any DLQ depth > 0 pages (RB-1). An audit event is never silently dropped: a malformed envelope is forwarded to the queue's DLQ (D-22).
 - **FAIL-2.** A Catalog outage keeps serving the last good plan map (stale-if-error, AL-D15). A cold replica uses the stored tenant row, never shrinking an Enterprise window to the default (D-13).
 - **FAIL-3 (AL-INV-9).** An S3, KMS or verify failure marks the tier `failed` and **keeps** the partition; nothing is sealed. The next run rewrites the unsealed parts.
 - **FAIL-4.** All four CronJobs are safe to re-run. The archive state machine, `sealed`, the finished-task check and watermarks make them idempotent.
@@ -817,8 +819,8 @@ The data is append-only, so there is no optimistic locking (`record_version`). C
 ```mermaid
 flowchart LR
     subgraph producers["Producers"]
-        SNS["SNS topics\n(iam.*, tender, billing, usage, wf.*)"]
-        DW["Direct-write callers\n(Catalog, RP, O&M, Group Mapping, Tender ACL,\nEntitlements, Billing)"]
+        SNS["SNS topics\n(iam.*, tender, billing, usage, entitlement, wf.*, llm-*)"]
+        DW["Direct-write callers\n(Catalog, RP, O&M, Group Mapping, Tender ACL,\nEntitlements, Billing,\nUsage & Metering, Notification, Token Issuer)"]
         GW["Gateway\n(tenant admins)"]
     end
 
@@ -873,11 +875,11 @@ flowchart LR
 | `iam-audit-log-server` | `/iam-audit-log-server` | HTTP API (`cmd/server`), the image's `ENTRYPOINT`, exposing `8080` (API) and `9090` (metrics). It runs migrations at startup and hosts the 14-queue consumer fleet, the CAT-I2 poller, the export worker and the OpsMonitor |
 | `iam-audit-log-reconciler` | `/iam-audit-log-reconciler` | One-shot reconciler (`cmd/reconciler`), dispatched via `--job=<name>` by the 4 CronJobs |
 
-The `Dockerfile` has two stages: a `golang:1.27.4-trixie` builder (SHA-pinned; private modules fetched through a BuildKit secret, `-trimpath`, `buildVersion` via `-ldflags`), and a `gcr.io/distroless/static-debian13:nonroot` runtime (SHA-pinned, no shell, `nonroot`) that copies only the two binaries. `api/asyncapi.yaml` and the per-source JSON Schemas are compiled in via `//go:embed`.
+The `Dockerfile` has two stages: a `golang:1.27.5-trixie` builder (SHA-pinned; private modules fetched through a BuildKit secret, `-trimpath`, `buildVersion` via `-ldflags`), and a `gcr.io/distroless/static-debian13:nonroot` runtime (SHA-pinned, no shell, `nonroot`) that copies only the two binaries. `api/asyncapi.yaml` and the per-source JSON Schemas are compiled in via `//go:embed`.
 
 ### Helm chart
 
-`deploy/helm/` renders:
+`deploy/helm/` (Kubernetes >= 1.30; optional `image.digest` and `extraVolumes`; a `callerBindings` entry per writer; AL-7 readers in `provenanceReaderPrincipals`) renders:
 - one `Deployment` (3 replicas, PDB);
 - the 4 `CronJob`s, all `concurrencyPolicy: Forbid`: `reconcile` `0 2 * * *`, `processed-events-prune` `0 3 * * *`, `redaction-sweep` `30 3 * * *`, `redaction-retry` `*/15 * * * *`;
 - the `ServiceMonitor`, the `PrometheusRule` (generated from `deploy/observability/*.yml` by `scripts/gen-prometheusrule.py`) and the HPA (off by default; CPU/memory, optional RPS and `platform_queue_depth` targets through `deploy/observability/prometheus-adapter-rule.yaml`);
@@ -890,7 +892,7 @@ There is one Secret per composition root: the server secret never carries the re
 
 ### Migration safety
 
-`cmd/server` runs `000001`…`000012` at startup through `platform-pgcommon/pkg/migrate` on `MIGRATION_DATABASE_URL`. That DSN is direct, not via PgBouncer, because the runner's advisory lock is session-scoped. The migration table is pgcommon's default `pgcommon_migrations` (gap 13). **Release prerequisite (gap 34):** Terraform must grant `audit_migrator` membership in `audit_reconciler`, or `000007`'s `ALTER FUNCTION apply_redaction … OWNER TO audit_reconciler` fails at startup; see `docs/implementation/RELEASE_CHECKLIST.md`. The service had never been released when gap 46 was applied (no tags then, and it has never been deployed), which is why label-set changes on unchanged metric names were applied directly.
+`cmd/server` runs `000001`…`000013` at startup through `platform-pgcommon/pkg/migrate` on `MIGRATION_DATABASE_URL`. That DSN is direct, not via PgBouncer, because the runner's advisory lock is session-scoped. The migration table is pgcommon's default `pgcommon_migrations` (gap 13). **Release prerequisite (gap 34):** Terraform must grant `audit_migrator` membership in `audit_reconciler`, or `000007`'s `ALTER FUNCTION apply_redaction … OWNER TO audit_reconciler` fails at startup; see `docs/implementation/RELEASE_CHECKLIST.md`. The service had never been released when gap 46 was applied (no tags then, and it has never been deployed), which is why label-set changes on unchanged metric names were applied directly.
 
 ---
 
@@ -937,7 +939,7 @@ This service is the **consumer**. Before a producer publishes to an audited topi
 - [ ] For `UserDeleted`, `data.user_id` is required. Without it no redaction task can be created (gap 36).
 
 **Direct-write (AL-5/AL-6)**
-- [ ] Mesh-only, with `x-tenant-roles: iam-system` (or `commercial-system` for a Commercial producer, D-25; otherwise `403 forbidden_peer`), the matching `…00a1` / `…00c1` user and a tenant header.
+- [ ] Mesh-only, with `x-tenant-roles: iam-system` (or `commercial-system` for a Commercial producer, D-25; otherwise `403 forbidden_peer`), the matching `…00a1` / `…00c1` user and a tenant header (Notification: `notification-system` / `…00e1`, AL-5 only).
 - [ ] On AL-5, `Idempotency-Key` is required, stable across your retries and unique per change (it becomes `source_event_id`). On AL-6 each entry's `idempotency_key` plays that role (D-4) and the header is optional (D-26).
 - [ ] Use only the direct-write `entry_type`s (D-6; otherwise `422 unknown_entry_type`). Don't send a retention tier; it is derived and a caller value is ignored (AL-INV-11).
 - [ ] Treat `201` and `200` (replay) as success. Retry `5xx` and `429` with the **same** key. Audit failure must never fail your business write (AUDIT-CALLER-1).
@@ -956,14 +958,14 @@ STRIDE analysis of `iam-audit-log`. Every row is grounded in a real mechanism in
 
 | STRIDE | Threat | Component | Mitigation |
 |--------|--------|-----------|------------|
-| **Spoofing** | A caller forges a direct-write entry for another tenant, or impersonates a mesh peer | `/api/v1/internal/*` | Istio `AuthorizationPolicy` allows the prefix only from the listed caller principals (mTLS identity), and the NetworkPolicy only from the listed caller pods; the gateway never routes `/internal`. `RequireDirectWriterRole` (AL-5/AL-6) / `RequireSystemRole` (AL-7) → `403 forbidden_peer` is defense in depth. The row is bound to the **body** tenant under `WITH CHECK`, and an idempotency key reused across tenants gets `400` without revealing the other tenant's row |
+| **Spoofing** | A caller forges a direct-write entry for another tenant, or impersonates a mesh peer | `/api/v1/internal/*` | Istio `AuthorizationPolicy` allows the prefix only from the listed caller principals (mTLS identity), and the NetworkPolicy only from the listed caller pods; the gateway never routes `/internal`. `RequireEntryWriterRole` (AL-5) / `RequireDirectWriterRole` (AL-6), the per-principal caller binding (`INTERNAL_CALLER_BINDINGS`, D-36) / `RequireSystemRole` (AL-7) → `403 forbidden_peer` is defense in depth. The row is bound to the **body** tenant under `WITH CHECK`, and an idempotency key reused across tenants gets `400` without revealing the other tenant's row |
 | **Spoofing** | A forged identity header impersonates a tenant admin | IdentityBridge | Envoy strips client identity headers at the trust boundary. The `AuthorizationPolicy` allows `/api/v1/audit/*` only from the gateway (its principal, or a source with no mesh principal), so an in-mesh workload cannot reach it with forged headers. The service validates the header shape and role (`RequireAuditReader`) but does not re-authenticate |
 | **Tampering** | An audit row is altered or deleted | `audit_events` | `audit_app` INSERT+SELECT only (AL-INV-1). The `forbid_audit_mutation` trigger rejects UPDATE/DELETE from every role but `audit_reconciler`, whose UPDATE is column-level (`metadata`, `actor_display`) and reached only through `apply_redaction()` / `sweep_redactions()` |
 | **Tampering** | An archived object is replaced or deleted | S3 archive | SSE-KMS, Object Lock COMPLIANCE retain-until ≥ tier, read-back checksum and lock verification before seal, sealed objects never rewritten (D-20). The IAM policy denies delete and governance bypass |
 | **Repudiation** | An action with no auditable actor or provenance | Ingest | NOT NULL provenance (AL-INV-5), the D-8 actor derivation with `_actor_unattributed` markers, and `trace_id` linking to the producer's request |
 | **Information Disclosure** | A cross-tenant read through a missing or malformed GUC or a pooled backend | PostgreSQL | FORCE RLS with a fail-closed `rls_check_tenant`, transaction-local GUC with PgBouncer mode forced, and `TestGUC_TransactionLocalNoLeakAcrossPooledBackend_ALINV3` |
 | **Information Disclosure** | Archived reads expose other tenants' rows | S3 | Per-tenant object keys (D-10), and the manifest is RLS-scoped. A read touches only the caller's own objects |
-| **Information Disclosure** | PII leaks into logs | Logging | IDs only (`TestLogHygiene_NoPayloadFields`), and schema errors are sanitized to paths and keywords. The platform-events malformed-body log is a known upstream gap (42) |
+| **Information Disclosure** | PII leaks into logs | Logging | IDs only (`TestLogHygiene_NoPayloadFields`), and schema errors are sanitized to paths and keywords. platform-events no longer logs the body of a malformed message (D-22) |
 | **Information Disclosure** | An erased user's PII persists or is re-ingested | Redaction | Immediate redaction, the D-18 ingest check, the daily sweep, and archive invalidation. Archived rows are retained under AL-Q15 Option A (Legal to confirm) |
 | **Denial of Service** | Batch-ingest or export floods | AL-6 / AL-3 | Per-tenant token buckets → `429` (D-5, §10.5), `MAX_INGEST_BATCH` 500, the 8 MiB body cap, and D-10 bounds on synchronous archived reads |
 | **Denial of Service** | Poison or oversized messages | Consumer | Bomb-bounded codec, 1 MiB decompress cap, DLQ after the redrive count, and the D-9 metadata cap |
@@ -1018,7 +1020,7 @@ graph LR
         claude[".claude/CLAUDE.md + siblings\narchitecture · database-schema\napi-caching-events · request-flows · operations"]
         readme["README.md\ncapabilities · quick start · gates · docs index"]
         asyncapi_yaml["api/asyncapi.yaml\nreceive-only AsyncAPI (14 channels)"]
-        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.53"]
+        lld["docs/lld/iam-lld-audit-log-service.md\nLLD rev 0.55"]
         plan["docs/implementation/\nBUILD_PLAN.md · RELEASE_CHECKLIST.md"]
         ops["docs/runbook.md · deploy/observability/"]
     end
@@ -1053,8 +1055,8 @@ graph LR
 | [`.claude/request-flows.md`](.claude/request-flows.md) | Ingest, query routing, export, archival/re-open, redaction |
 | [`.claude/operations.md`](.claude/operations.md) | Configuration, CronJobs, metrics and alerts, local dev, troubleshooting |
 | [`docs/architecture/README.md`](docs/architecture/README.md) | Standalone Mermaid diagram index (the 14 `.mmd` files embedded above) |
-| [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | Full LLD (rev 0.47): §16 open questions, §17 error taxonomy, §22 decision register, §25 name inventory |
-| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → enforcement → test map, decisions D-1..D-34, gaps 1–46 |
+| [`docs/lld/iam-lld-audit-log-service.md`](docs/lld/iam-lld-audit-log-service.md) | Full LLD (rev 0.55): §16 open questions, §17 error taxonomy, §22 decision register, §25 name inventory |
+| [`docs/implementation/BUILD_PLAN.md`](docs/implementation/BUILD_PLAN.md) | Phase plan, invariant → enforcement → test map, decisions D-1..D-36, gaps 1–46 |
 | [`docs/errors.md`](docs/errors.md) | RFC 9457 error code catalog: every errorCode, HTTP status, type URI and meaning |
 | [`docs/observability/`](docs/observability/README.md) | Observability standard as implemented, generated metric inventory, migration, per-alert runbooks |
 | [`docs/implementation/RELEASE_CHECKLIST.md`](docs/implementation/RELEASE_CHECKLIST.md) | Deployment prerequisites outside this repo (Terraform role grant, bucket, namespace, CronJob alerting) |

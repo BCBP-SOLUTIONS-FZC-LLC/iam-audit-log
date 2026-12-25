@@ -20,8 +20,9 @@ type OpsStatsQuery struct {
 // OpsStats is the DB-derived operational state exported by cmd/server as
 // gauges (LLD §11; decision D-21, gap 40/41).
 type OpsStats struct {
-	DefaultPartitionRows int64   // rows in audit_events_default (RB-3)
-	StalledPartitions    int64   // eligible past StallGrace and still attached (AL-INV-9, RB-2)
-	ArchiveLagSeconds    float64 // age past eligibility of the oldest still-attached partition (0 if none)
-	PendingRedactions    int64   // pending tasks older than PendingAge (RB-7)
+	DefaultPartitionRows    int64   // rows in audit_events_default (RB-3)
+	StalledPartitions       int64   // eligible past StallGrace and still attached (AL-INV-9, RB-2)
+	ArchiveFailedPartitions int64   // partitions with a tier left in status failed
+	ArchiveLagSeconds       float64 // age past eligibility of the oldest still-attached partition (0 if none)
+	PendingRedactions       int64   // pending tasks older than PendingAge (RB-7)
 }

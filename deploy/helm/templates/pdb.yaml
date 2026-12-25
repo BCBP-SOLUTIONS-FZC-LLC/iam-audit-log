@@ -11,5 +11,5 @@ spec:
   minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
   selector:
     matchLabels:
-      {{- include "iam-audit-log.selectorLabels" . | nindent 6 }}
+      {{- include "iam-audit-log.serverSelectorLabels" . | nindent 6 }}
 {{- end }}

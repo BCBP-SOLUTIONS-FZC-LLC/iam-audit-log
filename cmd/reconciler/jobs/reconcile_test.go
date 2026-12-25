@@ -92,10 +92,11 @@ func (f fakePartitions) EnsurePartitions(context.Context, int, int) ([]domain.Pa
 
 func TestReconcile_PartitionStep(t *testing.T) {
 	res, err := Reconcile(context.Background(), archivalCtx(&fakeArchives{}, &levelLog{}))
-	if err != nil {
+	// A month without a partition fails the run so the CronJob surfaces it.
+	if err == nil || !strings.Contains(err.Error(), "RB-3") {
 		t.Fatal(err)
 	}
-	if res.Attempted != 3 || res.Succeeded != 2 || res.Skipped != 1 || res.Failed != 0 {
+	if res.Attempted != 3 || res.Succeeded != 2 || res.Skipped != 1 || res.Failed != 1 {
 		t.Errorf("result = %+v", res)
 	}
 }
@@ -105,11 +106,13 @@ func TestReconcile_PartitionStep(t *testing.T) {
 func TestReconcile_Archival(t *testing.T) {
 	a := &fakeArchives{partitions: []string{"audit_events_2020_01", "audit_events_2099_01"}, drop: domain.DropDropped}
 	log := &levelLog{}
-	res, err := Reconcile(context.Background(), archivalCtx(a, log))
+	ok := archivalCtx(a, log)
+	ok.Partitions = fakePartitions{res: []domain.PartitionResult{{Action: domain.PartitionCreated}, {Action: domain.PartitionExists}}}
+	res, err := Reconcile(context.Background(), ok)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Attempted != 4 || res.Succeeded != 3 || res.Failed != 0 || log.infos == 0 {
+	if res.Attempted != 3 || res.Succeeded != 3 || res.Failed != 0 || log.infos == 0 {
 		t.Errorf("result = %+v infos = %d", res, log.infos)
 	}
 

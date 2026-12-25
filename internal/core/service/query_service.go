@@ -310,6 +310,16 @@ func (s *QueryService) getArchived(ctx context.Context, tenantID, id string, fro
 	if err != nil {
 		return domain.AuditEntry{}, err
 	}
+	if len(objects) > 0 {
+		// The same bound as archived list reads: each scan downloads and
+		// decompresses whole objects.
+		select {
+		case s.archiveSlots <- struct{}{}:
+			defer func() { <-s.archiveSlots }()
+		case <-ctx.Done():
+			return domain.AuditEntry{}, ctx.Err()
+		}
+	}
 	for _, o := range objects {
 		var found domain.AuditEntry
 		err := s.archive.ReadArchive(ctx, o.Bucket, o.Key, s.tenantGuarded(o, func(r domain.ArchiveRecord) error {

@@ -10,7 +10,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "iam-audit-log.selectorLabels" . | nindent 6 }}
+      {{- include "iam-audit-log.serverSelectorLabels" . | nindent 6 }}
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -23,7 +23,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "iam-audit-log.selectorLabels" . | nindent 8 }}
+        {{- include "iam-audit-log.serverSelectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -58,7 +58,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "iam-audit-log.serviceAccountName" . }}
-      # 30s HTTP+metrics graceful-shutdown budget plus buffer for the 12
+      # 30s HTTP+metrics graceful-shutdown budget plus buffer for the 14
       # in-process SQS consumers to finish an in-flight message —
       # at-least-once delivery + processed_events dedup makes a redelivery
       # safe if this is exceeded (AL-INV-4).
@@ -67,11 +67,11 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: {{ .Chart.Name }}
-          # cmd/server (LLD §13): the query + ingest API AND the 12-queue SQS
+          # cmd/server (LLD §13): the query + ingest API AND the 14-queue SQS
           # consumer fleet, as audit_app — the image's default entrypoint.
           # CronJobs run the SAME image with `command` overridden to the
           # reconciler binary (templates/cronjobs.yaml).
-          image: "{{ .Values.image.repository }}:{{ include "iam-audit-log.imageTag" . }}"
+          image: "{{ include "iam-audit-log.image" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
@@ -86,6 +86,12 @@ spec:
             {{- range $key, $val := merge (dict) .Values.serverEnv .Values.env }}
             - name: {{ $key }}
               value: {{ $val | quote }}
+            {{- end }}
+            {{- with .Values.mesh.authorizationPolicy }}
+            {{- if and .enabled .callerBindings }}
+            - name: INTERNAL_CALLER_BINDINGS
+              value: {{ toJson .callerBindings | quote }}
+            {{- end }}
             {{- end }}
             {{- $secretName := include "iam-audit-log.serverSecretName" . }}
             {{- range .Values.secrets.server.keys }}
@@ -115,9 +121,16 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: {{ .Values.tmpVolume.sizeLimit }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -134,7 +147,7 @@ spec:
           whenUnsatisfiable: {{ .Values.topologySpread.whenUnsatisfiable }}
           labelSelector:
             matchLabels:
-              {{- include "iam-audit-log.selectorLabels" . | nindent 14 }}
+              {{- include "iam-audit-log.serverSelectorLabels" . | nindent 14 }}
       {{- end }}
       affinity:
         # Hard anti-affinity: require pods to land on different nodes. This
@@ -147,5 +160,5 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             - labelSelector:
                 matchLabels:
-                  {{- include "iam-audit-log.selectorLabels" . | nindent 18 }}
+                  {{- include "iam-audit-log.serverSelectorLabels" . | nindent 18 }}
               topologyKey: kubernetes.io/hostname

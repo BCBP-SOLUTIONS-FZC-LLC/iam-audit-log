@@ -309,3 +309,27 @@ func TestRLSViolationCounts_GrantsAndDefiner(t *testing.T) {
 		assert.Contains(t, err.Error(), "permission denied", sql)
 	}
 }
+
+// The failed-archive gauge (migration 000013) counts partitions, not tiers,
+// and only audit_app may execute the function.
+func TestArchiveFailedPartitions_CountAndGrants(t *testing.T) {
+	db := setupTestDB(t, dbOpts{})
+	ctx := context.Background()
+	p, month := oldPartition(t, db)
+	count := func() int64 {
+		s, err := pgadapter.NewOpsRepository(db.appPool).OpsStats(ctx, domain.OpsStatsQuery{
+			HotWindowDays: 90, WritableTrailingMonths: 3, StallGrace: time.Hour, PendingAge: time.Minute,
+		})
+		require.NoError(t, err)
+		return s.ArchiveFailedPartitions
+	}
+	assert.Zero(t, count())
+	setArchiveState(t, db, p, "security_3y", "failed", month)
+	setArchiveState(t, db, p, "compliance_7y", "failed", month)
+	assert.EqualValues(t, 1, count())
+
+	var recon bool
+	require.NoError(t, db.raw.QueryRow(ctx,
+		`SELECT has_function_privilege('audit_reconciler', 'audit_archive_failed_partitions()', 'EXECUTE')`).Scan(&recon))
+	assert.False(t, recon, "only cmd/server needs it")
+}

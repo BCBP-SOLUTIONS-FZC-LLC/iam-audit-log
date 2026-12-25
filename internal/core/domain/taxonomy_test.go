@@ -196,6 +196,12 @@ var lldDirectWrite = map[string]RetentionTier{
 	"config.integration.slack.uninstalled":          TierCompliance7y,
 	"config.integration.teams.installed":            TierCompliance7y,
 	"config.integration.teams.uninstalled":          TierCompliance7y,
+	"iam.token.issued":                              TierCompliance7y,
+	"iam.token.refused":                             TierCompliance7y,
+	"iam.token.exception_granted":                   TierCompliance7y,
+	"iam.token.exception_revoked":                   TierCompliance7y,
+	"iam.token.exception_deny_set":                  TierCompliance7y,
+	"iam.token.exception_deny_cleared":              TierCompliance7y,
 }
 
 func TestTaxonomy_EveryLLDBusRowMaps_ALD3(t *testing.T) {
@@ -254,8 +260,8 @@ func TestTaxonomy_VocabularyShapeAndCoverage(t *testing.T) {
 			t.Errorf("%s is neither reachable from a topic nor direct-write", et)
 		}
 	}
-	if len(EntryTypes()) != 179 {
-		t.Errorf("vocabulary size %d; LLD §25 lists 179 (excluding <domain>.unknown)", len(EntryTypes()))
+	if len(EntryTypes()) != 185 {
+		t.Errorf("vocabulary size %d; LLD §25 lists 185 (excluding <domain>.unknown)", len(EntryTypes()))
 	}
 }
 
@@ -348,6 +354,12 @@ func TestTaxonomy_TermsAcceptedProducerRestricted(t *testing.T) {
 		"config.integration.slack.uninstalled": true,
 		"config.integration.teams.installed":   true,
 		"config.integration.teams.uninstalled": true,
+		"iam.token.issued":                     true,
+		"iam.token.refused":                    true,
+		"iam.token.exception_granted":          true,
+		"iam.token.exception_revoked":          true,
+		"iam.token.exception_deny_set":         true,
+		"iam.token.exception_deny_cleared":     true,
 	}
 	for e := range EntryTypes() {
 		if !restricted[e] && DirectWriteProducers(e) != nil {
@@ -395,6 +407,37 @@ func TestTaxonomy_SuppressionRemovedProducerRestricted(t *testing.T) {
 	for _, src := range []string{"iam-org-membership", "notification-system", "", "NOTIFICATION-API"} {
 		if DirectWriteProducerAllowed(et, src) {
 			t.Errorf("%q must not be allowed to write %s", src, et)
+		}
+	}
+}
+
+// rev 0.54 (D-35): the six iam.token.* types are accepted from the token
+// issuer only, and the token issuer may write nothing else.
+func TestTaxonomy_TokenIssuerConfinedToItsTypes(t *testing.T) {
+	const issuer = "platform-token-issuer"
+	own := map[string]bool{}
+	for _, et := range []string{"issued", "refused", "exception_granted", "exception_revoked", "exception_deny_set", "exception_deny_cleared"} {
+		own["iam.token."+et] = true
+	}
+	for et := range own {
+		if tier, ok := TierFor(et); !ok || tier != TierCompliance7y || !IsDirectWriteEntryType(et) {
+			t.Errorf("%s: tier=%s known=%v direct=%v", et, tier, ok, IsDirectWriteEntryType(et))
+		}
+		if got := DirectWriteProducers(et); len(got) != 1 || got[0] != issuer {
+			t.Errorf("%s: producers = %v, want [%s]", et, got, issuer)
+		}
+		if !DirectWriteProducerAllowed(et, issuer) {
+			t.Errorf("%s: the issuer must be allowed", et)
+		}
+		for _, src := range []string{"iam-org-membership", "iam-token-service", "platform-token-issuer-relay", "", "PLATFORM-TOKEN-ISSUER"} {
+			if DirectWriteProducerAllowed(et, src) {
+				t.Errorf("%q must not be allowed to write %s", src, et)
+			}
+		}
+	}
+	for et := range EntryTypes() {
+		if !own[et] && DirectWriteProducerAllowed(et, issuer) {
+			t.Errorf("the issuer must not be allowed to write %s", et)
 		}
 	}
 }

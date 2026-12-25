@@ -19,7 +19,7 @@ sequenceDiagram
             AS ->> AS: skip · redaction_blocked_archive_total
         else
             loop retained tiers security_3y, compliance_7y (not yet verified)
-                AS ->> AR: MarkArchiving · NextParts (after sealed parts, D-20)
+                AS ->> AR: MarkArchiving (advisory lock vs redaction) · NextParts (after sealed parts, D-20)
                 AS ->> AR: StreamTier (REPEATABLE READ, via parent, tenant/occurred_at/id)
                 AS ->> S3: PutArchive per tenant part — retain-until = max_occurred_at + tier
                 AS ->> AR: UpsertObject (sha256, subject_ids, id/time ranges)

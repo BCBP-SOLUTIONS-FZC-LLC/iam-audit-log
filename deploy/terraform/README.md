@@ -6,7 +6,7 @@ platform Terraform workspace, not in this repo's CI/CD.
 | File | What it does | Must exist before |
 |---|---|---|
 | `postgres-roles.tf` | Grants `audit_migrator` membership in `audit_reconciler` and asserts role attributes. | Startup migrations (`000007` sets `OWNER TO audit_reconciler`). Without this the server refuses to start. |
-| `s3-lifecycle.tf` | S3 lifecycle expiration on the `exports/` prefix. | AL-3/AL-4 export objects can accumulate forever without it. |
+| `s3-lifecycle.tf` | S3 lifecycle for `exports/` (current, noncurrent, delete markers) and per-tier archive expiry (`security_3y/`, `compliance_7y/`, LLD §8.6). It **replaces the bucket's whole lifecycle configuration**. | Export objects accumulate forever and archived rows outlive their retention tier without it. |
 
 The S3 bucket itself (`iam-audit-archive`, Object Lock COMPLIANCE, cross-region
 replication) is provisioned by the platform Terraform workspace, not here.

@@ -166,9 +166,13 @@ func TestIngestBus_UserDeletedWithoutSubject(t *testing.T) {
 	for _, payload := range []string{`{}`, `{"user_id":"not-a-uuid"}`} {
 		rs := &fakeRedactionStore{taskCreated: true}
 		log := &errLog{}
-		svc, plain := redactionSvc(rs, statusCounts{}, log, seqIDs())
+		m := statusCounts{}
+		svc, plain := redactionSvc(rs, m, log, seqIDs())
 		if _, err := svc.IngestBus(context.Background(), userDeleted(payload), "user"); err != nil {
 			t.Fatal(err)
+		}
+		if m["unschedulable"] != 1 {
+			t.Errorf("%s: unschedulable = %d, want 1", payload, m["unschedulable"])
 		}
 		if len(plain.appended) != 1 || rs.req != nil || len(rs.applied) != 0 || log.errs != 1 {
 			t.Errorf("%s: plain=%d req=%v applied=%v errs=%d", payload, len(plain.appended), rs.req, rs.applied, log.errs)
@@ -203,3 +207,5 @@ func TestIngestBus_NonTriggerAndDisabledUsePlainAppend(t *testing.T) {
 		t.Errorf("disabled: appended=%d err=%v", len(off.appended), err)
 	}
 }
+
+func (m statusCounts) Unschedulable() { m["unschedulable"]++ }

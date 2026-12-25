@@ -207,20 +207,46 @@ spec:
             runbook_url: https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/blob/main/docs/runbook.md#rb-3--rows-in-audit_events_default
 
         - alert: IAMAuditLogArchiveTierFailed
-          expr: >-
-            increase(iam_audit_log_archive_partitions_total{domain="iam",service="iam-audit-log",result="failed"}[30m]) > 0
+          expr: max(iam_audit_log_archive_failed_partitions{domain="iam", service="iam-audit-log"}) > 0
           for: 0m
           labels:
             severity: warning
             team: platform
           annotations:
-            summary: Archive tier upload failed
+            summary: Archive tier failed
             description: >-
-              At least one partition tier failed to upload to S3 in the last 30 min.
-              The tier is marked ArchiveFailed and will be retried on the next reconcile
-              run (every 5 min). Persistent failures indicate an S3/KMS access problem.
-              See RB-2 for diagnosis steps.
+              {{`{{ $value }}`}} partition(s) have a tier in status failed. Each is retried on the
+              next reconcile run (RECONCILER_SCHEDULE, daily). Persistent failures
+              indicate an S3/KMS access problem. See RB-2.
             runbook_url: https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/blob/main/docs/runbook.md#rb-2--archival-stalled
+
+        - alert: IAMAuditLogRedactionUnschedulable
+          expr: increase(iam_audit_log_redaction_unschedulable_total{domain="iam", service="iam-audit-log"}[1h]) > 0
+          for: 0m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: A UserDeleted scheduled no GDPR erasure
+            description: >-
+              A UserDeleted event named no usable user_id, so no redaction task exists.
+              Find it in the logs and raise it with the producer (RB-7).
+            runbook_url: https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/blob/main/docs/runbook.md#rb-7--redaction-task-stuck-pending
+
+        - alert: IAMAuditLogCronJobNotSucceeding
+          expr: >-
+            time() - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="iam", cronjob=~"iam-audit-log-.+"})
+            > 172800
+          for: 1h
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: A reconciler CronJob has not succeeded for 2 days
+            description: >-
+              {{`{{ $labels.cronjob }}`}} last succeeded more than 2 days ago: suspended,
+              unschedulable or failing (RB-9).
+            runbook_url: https://github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/blob/main/docs/runbook.md#rb-9--reconciler-cronjob-failed--service-down
 
         - alert: IAMAuditLogArchiveStalled
           expr: max(iam_audit_log_archive_stalled_partitions{domain="iam", service="iam-audit-log"}) > 0

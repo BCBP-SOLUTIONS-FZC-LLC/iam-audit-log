@@ -50,6 +50,7 @@ const (
 	MarkerIPRaw             = "_ip_address_raw"
 	MarkerOccurredAtMissing = "_occurred_at_missing"
 	MarkerTruncated         = "_truncated"
+	MarkerOccurredAtFuture  = "_occurred_at_future"
 )
 
 // BuildBusEntry normalises a consumed event into the single audit row shape
@@ -74,6 +75,11 @@ func BuildBusEntry(ev BusEvent, maxMetadataBytes int, now time.Time) (entry Audi
 	if ev.Time.IsZero() {
 		occurred = now.UTC()
 		markers[MarkerOccurredAtMissing] = true
+	} else if occurred.After(now.Add(MaxClockSkew)) {
+		// Already on the bus, so kept, not rejected: stored at receipt time
+		// with the producer's value preserved.
+		markers[MarkerOccurredAtFuture] = occurred.Format(time.RFC3339Nano)
+		occurred = now.UTC()
 	}
 
 	// Free-text columns: strip NUL (Postgres cannot store it) and cap length.
@@ -93,6 +99,14 @@ func BuildBusEntry(ev BusEvent, maxMetadataBytes int, now time.Time) (entry Audi
 		}
 	}
 	ev.Payload = sanitizeRawPayload(ev.Payload, payload, isObject, &dirty)
+	stripped := payload != nil && stripReservedKeys(payload)
+	_, quoted := quoteHugeNumbers(payload) // edits payload in place
+	if stripped || quoted {
+		dirty = true
+		if out, err := json.Marshal(payload); err == nil {
+			ev.Payload = out
+		}
+	}
 	actor.Display = clean(actor.Display, MaxActorDisplayLen)
 	target := deriveTarget(ev, entryType, payload)
 	if target != nil {
@@ -246,7 +260,8 @@ func buildMetadata(raw json.RawMessage, payload map[string]any, isObject bool, m
 		}
 	case strings.TrimSpace(string(raw)) != "" && string(raw) != "null":
 		var v any
-		if json.Unmarshal(raw, &v) == nil {
+		if json.Valid(raw) && decodeNumbers(raw, &v) == nil {
+			v, _ = quoteHugeNumbers(v)
 			obj["_payload"] = v // non-object payloads are wrapped, not lost
 		}
 	}
@@ -283,7 +298,7 @@ func actionFor(entryType string) string {
 
 func decodeObject(raw json.RawMessage) (map[string]any, bool) {
 	var m map[string]any
-	if len(raw) == 0 || json.Unmarshal(raw, &m) != nil || m == nil {
+	if len(raw) == 0 || !json.Valid(raw) || decodeNumbers(raw, &m) != nil || m == nil {
 		return nil, false
 	}
 	return m, true
@@ -319,7 +334,7 @@ func sanitizeRawPayload(raw json.RawMessage, payload map[string]any, isObject bo
 		return raw
 	}
 	var v any
-	if json.Unmarshal(raw, &v) != nil {
+	if decodeNumbers(raw, &v) != nil {
 		return raw
 	}
 	if n, c := stripNULJSON(v); c {

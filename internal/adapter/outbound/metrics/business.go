@@ -129,6 +129,12 @@ var (
 	// PendingRedactions counts stuck pending redaction tasks — Critical (RB-7).
 	PendingRedactions prometheus.Gauge
 
+	// ArchiveFailedPartitions is the number of (partition, tier) rows in status
+	// failed, set by cmd/server: the reconciler's counter is not scraped.
+	ArchiveFailedPartitions prometheus.Gauge
+	// RedactionUnschedulable counts UserDeleted events with no usable user_id.
+	RedactionUnschedulable prometheus.Counter
+
 	// ArchivePartitions counts per-tier archival outcomes (verified|failed).
 	ArchivePartitions *prometheus.CounterVec
 	// RedactionBlockedArchive counts archival refused for a pending
@@ -267,6 +273,12 @@ func buildCollectors(sLabels prometheus.Labels) {
 	PendingRedactions = must(gincommon.NewGauge(nil,
 		"iam_audit_log_redaction_pending_tasks",
 		"Redaction tasks pending longer than OPS_REDACTION_PENDING_AGE. Critical at > 0 (RB-7)."))
+	ArchiveFailedPartitions = must(gincommon.NewGauge(nil,
+		"iam_audit_log_archive_failed_partitions",
+		"Partitions with an archive tier in status failed (RB-2)."))
+	RedactionUnschedulable = must(gincommon.NewCounter(nil,
+		"iam_audit_log_redaction_unschedulable_total",
+		"UserDeleted events naming no usable user_id: no erasure was scheduled (RB-7)."))
 	RedactionTasks = must(gincommon.NewCounterVec(nil,
 		"iam_audit_log_redaction_tasks_total",
 		"GDPR redaction task outcomes, by status (applied|not_applicable|missed|pending=apply failed). missed = archived rows retained (AL-Q15), routine; pending needs action (RB-7).",

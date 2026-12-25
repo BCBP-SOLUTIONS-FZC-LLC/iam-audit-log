@@ -6,12 +6,12 @@ graph TD
     end
 
     subgraph adapters_in["Inbound Adapters  —  internal/adapter/inbound/"]
-        http_h["http/\nNewRouter (single route table, shared with e2e)\nIngestHandler — AL-5/AL-6 (Idempotency-Key on AL-5, 207 batch, X-Max-Metadata-Bytes)\nQueryHandler — AL-1..AL-4, AL-7\nIdentityBridge · RequireAuditReader · RequireDirectWriterRole · RequireSystemRole\nTenantRateLimiter (AL-6, AL-3) · AsyncAPI docs"]
+        http_h["http/\nNewRouter (single route table, shared with e2e)\nIngestHandler — AL-5/AL-6 (Idempotency-Key on AL-5, 207 batch, X-Max-Metadata-Bytes)\nQueryHandler — AL-1..AL-4, AL-7\nIdentityBridge · RequireAuditReader · RequireEntryWriterRole (AL-5) · RequireDirectWriterRole (AL-6) · EnforceCallerBinding · RequireSystemRole\nTenantRateLimiter (AL-6, AL-3) · AsyncAPI docs"]
         consumer["consumer/\nFleet — one platform-events consumer per *-audit-q\nHandler → IngestService.IngestBus (Envelope.ID = dedup key)\ninstrument — Tier-1 message metrics (bounded event_type, reason)\nDeadLetterObserveAt = SQS_MAX_RECEIVE_COUNT − 1"]
     end
 
     subgraph adapters_out["Outbound Adapters  —  internal/adapter/outbound/"]
-        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000011"]
+        postgres["postgres/\nAuditRepository (Append · AppendWithRedaction · ApplyRedaction)\nQueryRepository · ExportRepository · PlanWindowRepository\nArchiveRepository · RedactionRepository · PartitionRepository · OpsRepository\nTxRunner / withPool (pgcommon.RunInTx*) · wrapConnErr\nJobLease (000011)\nmigrations/ 000001..000013"]
         s3["s3/\nStore — ReadArchive · PutExport · PresignExport\nPutArchive · ArchiveChecksum (SSE-KMS, Object Lock verify)"]
         glue["glue/\ndecode-only Codec (18-byte header, zlib, bomb-bounded)\nRegistryResolver (glue:GetSchemaVersion) · schema-validated\nEncode refuses (AL-INV-10)"]
         catalog["catalog/\nClient — GET /api/v1/internal/plans (CAT-I2)\niam-system headers · 1 MiB cap · ErrCatalogTimeout"]

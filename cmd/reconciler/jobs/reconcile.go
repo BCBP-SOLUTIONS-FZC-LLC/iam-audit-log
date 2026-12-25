@@ -53,6 +53,12 @@ func Reconcile(ctx context.Context, jctx *Context) (Result, error) {
 	if res.Failed > 0 {
 		return res, fmt.Errorf("reconcile: %d partition(s) blocked or stalled (AL-INV-9/12 held; see logs)", res.Failed)
 	}
+	// Checked after archival so it still runs: a month without a partition
+	// collects in audit_events_default and is never archived until RB-3.
+	if len(sum.Skipped) > 0 {
+		res.Failed = len(sum.Skipped)
+		return res, fmt.Errorf("reconcile: %d month(s) have no partition because of rows in audit_events_default (RB-3)", len(sum.Skipped))
+	}
 	return res, nil
 }
 

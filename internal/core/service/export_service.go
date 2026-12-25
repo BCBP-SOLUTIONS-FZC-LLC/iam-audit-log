@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -19,6 +20,10 @@ import (
 // runaway export cannot exhaust ephemeral storage.
 const DefaultExportMaxRows = 5_000_000
 
+// DefaultExportMaxBytes caps the compressed export file: under S3's 5 GiB
+// single-PUT limit and the pod's ephemeral volume.
+const DefaultExportMaxBytes = 4 << 30
+
 // ExportConfig tunes ExportService.
 type ExportConfig struct {
 	SignedURLTTL   time.Duration // EXPORT_SIGNED_URL_TTL — retrieval window (7 d)
@@ -29,8 +34,10 @@ type ExportConfig struct {
 	// MaxRows caps the total rows written to a single export temp file.
 	// Zero or negative means DefaultExportMaxRows.
 	MaxRows int64
-	Now     port.Clock
-	Metrics port.QueryMetrics // export_jobs_total; may be nil
+	// MaxBytes caps the compressed temp file; zero means DefaultExportMaxBytes.
+	MaxBytes int64
+	Now      port.Clock
+	Metrics  port.QueryMetrics // export_jobs_total; may be nil
 }
 
 // ExportService serves AL-3/AL-4 and runs the export worker (decision D-2:
@@ -61,6 +68,9 @@ func NewExportService(jobs port.ExportJobs, reader port.AuditReader, archive por
 	}
 	if cfg.MaxRows <= 0 {
 		cfg.MaxRows = DefaultExportMaxRows
+	}
+	if cfg.MaxBytes <= 0 {
+		cfg.MaxBytes = DefaultExportMaxBytes
 	}
 	return &ExportService{jobs: jobs, reader: reader, archive: archive, store: store, query: query, newID: newID, cfg: cfg, log: log}
 }
@@ -243,7 +253,7 @@ func (s *ExportService) produce(ctx context.Context, job domain.ExportJob) (key 
 			s.log.Warn("export temp file cleanup failed", map[string]any{"export_id": job.ID, "error": cerr.Error()})
 		}
 	}()
-	zw := gzip.NewWriter(tmp)
+	zw := gzip.NewWriter(&cappedWriter{w: tmp, left: s.cfg.MaxBytes})
 	enc := json.NewEncoder(zw)
 	write := func(e domain.AuditEntry) error {
 		rows++
@@ -307,6 +317,20 @@ func (s *ExportService) produce(ctx context.Context, job domain.ExportJob) (key 
 		return "", 0, err
 	}
 	return key, rows, nil
+}
+
+// cappedWriter fails once more than left bytes have been written.
+type cappedWriter struct {
+	w    io.Writer
+	left int64
+}
+
+func (c *cappedWriter) Write(p []byte) (int, error) {
+	if int64(len(p)) > c.left {
+		return 0, errors.New("export exceeded maximum size; reduce the query window")
+	}
+	c.left -= int64(len(p))
+	return c.w.Write(p)
 }
 
 func (s *ExportService) exportMetric(status domain.ExportStatus) {

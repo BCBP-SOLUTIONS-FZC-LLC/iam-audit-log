@@ -118,6 +118,7 @@ func gatherAll(t *testing.T) map[string]*dto.MetricFamily {
 		metrics.Dependency{}.ObserveDependency(port.DependencyS3, port.OperationReadArchive, port.OutcomeSuccess, time.Millisecond)
 		metrics.CatalogPoll{}.PollResult("success", time.Millisecond)
 		metrics.Redaction{}.TaskOutcome("applied")
+		metrics.Redaction{}.Unschedulable()
 		a := metrics.Archive{}
 		a.PartitionArchived(coredomain.TierSecurity3y, "verified")
 		a.Pruned(coredomain.TierSecurity3y)

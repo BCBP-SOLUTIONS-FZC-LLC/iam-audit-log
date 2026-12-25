@@ -11,6 +11,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -175,9 +176,21 @@ type Server struct {
 	// (SHUTDOWN_DRAIN; default 5s, 0 in dev/test).
 	ShutdownDrain time.Duration
 
+	// CallerBindings (INTERNAL_CALLER_BINDINGS, JSON) binds each mesh
+	// principal of AL-5/AL-6 to the roles and source_service values it may
+	// claim; empty disables the check.
+	CallerBindings map[string]CallerBinding
+
 	OpsStatsInterval       time.Duration // OPS_STATS_INTERVAL
 	OpsStallGrace          time.Duration // OPS_ARCHIVE_STALL_GRACE: past eligibility before "stalled"
 	OpsRedactionPendingAge time.Duration // OPS_REDACTION_PENDING_AGE: pending longer than this is stuck
+}
+
+// CallerBinding is one INTERNAL_CALLER_BINDINGS entry: the system roles a
+// mesh principal may present and the source_service values it may write.
+type CallerBinding struct {
+	Roles   []string `json:"roles"`
+	Sources []string `json:"sources"`
 }
 
 // Reconciler is cmd/reconciler's configuration (archival, partitions, prune).
@@ -302,6 +315,20 @@ func LoadServer(buildVersion string) (Server, error) {
 	c.ShutdownDrain = envDuration("SHUTDOWN_DRAIN", drainDefault)
 
 	var problems []string
+	if v := os.Getenv("INTERNAL_CALLER_BINDINGS"); v != "" {
+		if err := json.Unmarshal([]byte(v), &c.CallerBindings); err != nil || len(c.CallerBindings) == 0 {
+			problems = append(problems, "INTERNAL_CALLER_BINDINGS: must be a non-empty JSON object of principal to {roles, sources}")
+		}
+		for p, b := range c.CallerBindings {
+			if len(b.Roles) == 0 || len(b.Sources) == 0 {
+				problems = append(problems, "INTERNAL_CALLER_BINDINGS: "+p+" needs at least one role and one source")
+			}
+		}
+	}
+	if c.AppEnv == "prod" {
+		problems = append(problems, verifiedTLS("DATABASE_URL", c.DatabaseURL)...)
+		problems = append(problems, verifiedTLS("MIGRATION_DATABASE_URL", c.MigrationDatabaseURL)...)
+	}
 	for _, q := range InboundQueues() {
 		q.URL = os.Getenv(q.EnvVar)
 		if p := q.resolveDLQ(); p != "" {
@@ -379,6 +406,9 @@ func LoadReconciler(buildVersion, job string) (Reconciler, error) {
 	if c.ReconcilerDatabaseURL == "" {
 		problems = append(problems, "RECONCILER_DATABASE_URL: audit DB DSN for the audit_reconciler role is required")
 	}
+	if c.AppEnv == "prod" {
+		problems = append(problems, verifiedTLS("RECONCILER_DATABASE_URL", c.ReconcilerDatabaseURL)...)
+	}
 	if c.ProcessedEventsTTLDays <= 7 {
 		problems = append(problems, "PROCESSED_EVENTS_TTL_DAYS: must exceed the 7-day SQS message lifetime (LLD §4.2)")
 	}
@@ -408,7 +438,38 @@ func validateCommon(c Common) []string {
 	if !IsDev(c.AppEnv) && c.ArchiveObjectLockMode != "COMPLIANCE" {
 		problems = append(problems, "AUDIT_ARCHIVE_OBJECT_LOCK_MODE: must be COMPLIANCE outside dev (LLD §10.4, §15.4)")
 	}
+	if !IsDev(c.AppEnv) && c.AWSEndpoint != "" {
+		problems = append(problems, "AWS_ENDPOINT_URL: emulator endpoints are allowed in dev only (it disables SSE-KMS)")
+	}
+	if c.HotWindowDays > 3650 {
+		problems = append(problems, "AUDIT_HOT_WINDOW_DAYS: must be between 1 and 3650")
+	}
 	return problems
+}
+
+// verifiedTLS requires a DSN to verify the server certificate: its sslmode,
+// or PGSSLMODE when it sets none, must be verify-full or verify-ca. An empty
+// DSN is reported elsewhere.
+func verifiedTLS(name, dsn string) []string {
+	if dsn == "" {
+		return nil
+	}
+	mode := os.Getenv("PGSSLMODE")
+	if u, err := url.Parse(dsn); err == nil && (u.Scheme == "postgres" || u.Scheme == "postgresql") {
+		if v := u.Query().Get("sslmode"); v != "" {
+			mode = v
+		}
+	} else {
+		for _, f := range strings.Fields(dsn) {
+			if v, ok := strings.CutPrefix(f, "sslmode="); ok {
+				mode = strings.Trim(v, "'")
+			}
+		}
+	}
+	if mode != "verify-full" && mode != "verify-ca" {
+		return []string{name + ": sslmode must be verify-full or verify-ca in prod"}
+	}
+	return nil
 }
 
 func joinProblems(problems []string) error {

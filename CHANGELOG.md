@@ -4,6 +4,25 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed (2026-12-25: dependencies)
+
+- platform-gincommon/v2 v2.13.1, platform-events/v2 v2.7.0 (platform-pgcommon/v2 v2.2.1 unchanged), AWS SDK v2 core v1.51.2, pgx v5.14.0, golangci-lint v2.16.0, and all other modules at their latest release. Go stays 1.27.5.
+
+### Fixed (2026-12-25: production-readiness review; D-36, LLD rev 0.55, migration 000013)
+
+- **Erasure during archival (AL-INV-12):** a redaction landing while a tier uploaded could be overwritten by the archive result. `MarkArchiving` now waits for in-flight redactions and `FinishArchive` requires the tier to still be `archiving`.
+- **Writer identity:** each mesh principal is bound to its role and `source_service` (`INTERNAL_CALLER_BINDINGS`); outside the binding is 403. `tender-worker` is an AL-7 reader only.
+- **Ingest:** a reused direct-write `Idempotency-Key` for a different source, type or target is 400, not a replay; `occurred_at` more than 24 h ahead is refused (direct-write) or stored at receipt time (bus); producer `_redacted*` keys are stripped; large integers keep their value; invalid UTF-8 is refused; metadata numbers with an exponent beyond ±100 are refused (direct-write) or stored as text (bus).
+- **Limits:** archived AL-2 lookups share the archive-read slots; exports are capped at 4 GiB and fail after three lapsed leases; at most 100 `entry_type` filters; the rate-limiter map is bounded.
+- **Operations:** `APP_ENV=prod` requires `sslmode=verify-full|verify-ca`; emulator endpoints are dev-only; a failed listener exits 1; a month blocked by DEFAULT rows fails the reconcile job; one month gets at most half of a run; new gauges, counter and alerts.
+- **Deployment:** Kubernetes >= 1.30; server-only selectors; `image.digest`, `extraVolumes`, scratch limits, SQS retry backoff; prod refuses to render without gateway identification; release scans before push and deploys by digest; S3 lifecycle covers archive tiers and versioned `exports/`; Dependabot re-enabled.
+
+### Added (2026-12-25: platform token issuer admitted; D-35, LLD rev 0.54)
+
+- **Six direct-write entry types** (`compliance_7y`, AL-5/AL-6, producer-restricted to `platform-token-issuer`): `iam.token.issued`, `iam.token.refused`, `iam.token.exception_granted`, `iam.token.exception_revoked`, `iam.token.exception_deny_set`, `iam.token.exception_deny_cleared`. Taxonomy 185; `api/taxonomy.json` regenerated.
+- **`source_service` `platform-token-issuer` is confined to those types**; any other type from it is `422 unknown_entry_type`.
+- **Mesh and NetworkPolicy:** `cluster.local/ns/platform-token-issuer/sa/platform-token-issuer` and `…-relay` admitted as writers, not AL-7 readers.
+
 ### Changed (2026-12-11: Go 1.27.5, golang.org/x/net v0.64.0 — govulncheck GO-2026-7051/7052 + CVE-2026-97053)
 
 - **Go 1.27.5** (was 1.27.4): fixes GO-2026-7052 (excessive CPU in `net/http/httputil` ReverseProxy trailer forwarding), GO-2026-7051 (excessive CPU in IDNA processing in `net/http`), and CVE-2026-97053 (`net/http` HTTPS-proxy request content exposure). Builder image updated to `golang:1.27.5-trixie` (SHA-pinned). **`golang.org/x/net` → v0.64.0** (fixes the same GO-2026-7051/7052 in the x/net copy of the http2 and IDNA code). No API, schema, migration or behavior change.
@@ -19,6 +38,7 @@ All notable changes to this service. Format: [Keep a Changelog](https://keepacha
 ### Added (2026-12-11: tender-worker admitted to AL-7 provenance read; Tender B3, §20.6)
 
 - **`tender-app/tender-worker` admitted to AL-7:** added to `networkPolicy.internalCallers` (namespace `tender-app`, pod label `app.kubernetes.io/name: tender-worker`), `mesh.authorizationPolicy.internalCallerPrincipals`, and `mesh.authorizationPolicy.provenanceReaderPrincipals`. The Tender restore job can now call `GET /api/v1/internal/audit/events*` through the Istio `AuthorizationPolicy` (Tender Service open item B3, §20.6). No taxonomy, route, schema or migration change.
+- Superseded 2026-12-25 (D-36): `tender-worker` is no longer in `internalCallerPrincipals`.
 
 ### Added (2026-12-07: Tender entry types gap 5 + B3, §16.8; LLD rev 0.50–0.51)
 

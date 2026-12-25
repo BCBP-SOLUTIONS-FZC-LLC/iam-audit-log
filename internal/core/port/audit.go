@@ -71,4 +71,7 @@ type RedactionTasks interface {
 // RedactionMetrics counts task outcomes (iam_audit_log_redaction_tasks_total).
 type RedactionMetrics interface {
 	TaskOutcome(status string)
+	// Unschedulable counts a UserDeleted that named no usable user_id, so no
+	// erasure was scheduled.
+	Unschedulable()
 }

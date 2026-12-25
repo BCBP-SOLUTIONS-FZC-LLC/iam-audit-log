@@ -295,3 +295,36 @@ func TestExport_ClaimFunctionGrantsAndOwner_D2(t *testing.T) {
 	assert.True(t, definer, "SECURITY DEFINER")
 	assert.True(t, bypass, "owner must bypass RLS to see jobs across tenants")
 }
+
+// A job whose worker keeps dying is failed after three claims (migration
+// 000013), not re-claimed for ever.
+func TestExport_ThirdLapsedLeaseFailsTheJob(t *testing.T) {
+	db := setupTestDB(t, dbOpts{})
+	repo := pgadapter.NewExportRepository(db.appPool)
+	ctx := context.Background()
+	job, err := repo.Create(ctx, newJob(tenantA, uuid.NewString(), domain.QueryFilter{}))
+	require.NoError(t, err)
+
+	lapse := func() {
+		for _, sql := range []string{
+			`ALTER TABLE audit_export_jobs DISABLE TRIGGER audit_export_jobs_touch`,
+			`UPDATE audit_export_jobs SET updated_at = now() - interval '10 minutes'`,
+			`ALTER TABLE audit_export_jobs ENABLE TRIGGER audit_export_jobs_touch`,
+		} {
+			_, err := db.raw.Exec(ctx, sql)
+			require.NoError(t, err)
+		}
+	}
+	for range 3 {
+		j, err := repo.Claim(ctx, time.Minute)
+		require.NoError(t, err)
+		require.NotNil(t, j)
+		lapse()
+	}
+	j, err := repo.Claim(ctx, time.Minute)
+	require.NoError(t, err)
+	assert.Nil(t, j)
+	got, err := repo.Get(ctx, tenantA, job.ID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.ExportFailed, got.Status)
+}
