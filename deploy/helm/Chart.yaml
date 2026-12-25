@@ -4,7 +4,9 @@ description: IAM Audit Log Service — the platform compliance system-of-record 
 type: application
 version: 0.7.0
 appVersion: "0.7.0"
-kubeVersion: ">=1.28.0"
+# preStop.sleep (templates/deployment.yaml) needs 1.30. "-0" admits vendor
+# suffixes such as 1.30.0-eks-1234.
+kubeVersion: ">=1.30.0-0"
 keywords:
   - iam
   - audit-log

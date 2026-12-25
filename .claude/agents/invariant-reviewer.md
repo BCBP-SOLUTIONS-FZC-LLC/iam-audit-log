@@ -24,7 +24,7 @@ Ground truth — read the relevant parts before judging:
 
 4. **AL-INV-4 — dedup.** Dedup keys on `events.Envelope.ID` via the `processed_events` ledger; the `uq_audit_events_source_id` unique index is the backstop. Flag: a second `processed_events` writer, dedup on SQS MessageId/ReceiptHandle, or a new ingest path that skips both.
 
-5. **AL-INV-5 — provenance NOT NULL.** `actor_id`, `actor_type`, `source_service`, `source_event_type`, `occurred_at`, `ip_address`, `user_agent` are NOT NULL. Flag any new column, default or migration that weakens this.
+5. **AL-INV-5 — provenance NOT NULL.** `actor_type`, `source_service`, `source_event_type`, `source_event_id` and `occurred_at` are NOT NULL; `actor_id` is NULL only when `actor_type='anonymous'`; `ip_address` and `user_agent` are nullable. Flag any new column, default or migration that weakens this.
 
 6. **AL-INV-6 — tier from entry_type only.** The retention tier is derived from `entry_type` via the compiled taxonomy constants (`domain/taxonomy.go`). A caller-supplied tier is ignored (AL-INV-11). Flag: tier read from request body, header, or env; tier stored before lookup; `entryTypes` map modified to depend on runtime state.
 
@@ -38,7 +38,7 @@ Ground truth — read the relevant parts before judging:
 
 11. **AL-INV-11 — caller-supplied tier ignored.** The ingest handler never reads a tier from the request (body, query, header). Flag: any path where `retention_tier` from request input reaches the write.
 
-12. **AL-INV-12 — redact on consume, refuse if pending.** Redaction is applied at archive-read time. A partition with a pending redaction task is never archived. Flag: archive of a partition that skips the pending-redaction check, or a query path that returns un-redacted `security_3y` rows for a user with a pending erasure.
+12. **AL-INV-12 — redact on consume, refuse if pending.** Redaction is applied to hot rows when `UserDeleted` is consumed. A partition with a pending redaction task is never archived. Flag: archive of a partition that skips the pending-redaction check, or a query path that returns un-redacted `security_3y` rows for a user with a pending erasure.
 
 **Platform-library confinement** (each is also a CI gate):
 - Logs, metrics, traces only via `platform-gincommon`; no raw OTel API, no `promhttp`, no `prometheus.MustRegister`.

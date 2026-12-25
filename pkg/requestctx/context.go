@@ -86,3 +86,6 @@ func (rc *RequestContext) IsEntryWriter() bool {
 func (rc *RequestContext) IsAuditReader() bool {
 	return rc.HasRole(RoleTenantAdmin) || rc.HasRole(RoleTenantOwner)
 }
+
+// SystemRoles are the service-principal roles of the internal routes.
+var SystemRoles = []string{RoleSystem, RoleCommercialSystem, RoleNotificationSystem}

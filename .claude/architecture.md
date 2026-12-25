@@ -18,7 +18,7 @@ Neither root ever opens the other's role pool (rule 5): each has its own Helm Se
 | Consumer fleet | `inbound/consumer` (`Fleet`, `Handler`) | One platform-events `NewSQSConsumer` per queue, with the Glue codec and `WithDLQForwarding` (malformed/undecodable → the queue's DLQ, D-22). The dead-letter observer fires at `SQS_MAX_RECEIVE_COUNT − 1` and returns an error so SQS redrives. `Stop` stops all consumers concurrently. Everything converges on `IngestService.IngestBus`. |
 | Plan poller | `service/plan_poller.go`, `outbound/catalog` | CAT-I2 `GET /api/v1/internal/plans` every `CATALOG_PLANS_POLL_INTERVAL`. The map is swapped only when `record_versions` changes, and a failed poll keeps the last good map (stale-if-error). |
 | Export worker | `service/export_service.go` | Claims jobs through `claim_export_job()`, with a lease plus heartbeat. It writes a gzipped JSONL object to S3 with SSE-KMS. |
-| Ops monitor | `service/ops_monitor.go` | Every `OPS_STATS_INTERVAL`: `audit_ops_stats()` plus DLQ depth feed the alerting gauges (D-21). |
+| Ops monitor | `service/ops_monitor.go` | Every `OPS_STATS_INTERVAL`: `audit_ops_stats()`, `audit_archive_failed_partitions()` plus DLQ depth feed the alerting gauges (D-21). |
 
 The poller, export worker and ops monitor run under `cmd/server/supervise.go`: a panic is recovered, logged with its stack, and the loop restarts after 5 s.
 
@@ -45,7 +45,7 @@ The poller, export worker and ops monitor run under `cmd/server/supervise.go`: a
 
 | Adapter | Responsibility |
 |---|---|
-| `inbound/http` | Router, middleware (`RequireAuditReader`, `RequireSystemRole`, `RequireIdempotencyKey`, per-tenant rate limiters), handlers for AL-1..AL-7. Errors are RFC 9457 problem details (`application/problem+json`) rendered by platform-gincommon v2 via `AbortWithProblem`; domain types (`ProblemResponse = problem.Problem`) registered at package init from the §17 taxonomy. |
+| `inbound/http` | Router, middleware (`RequireAuditReader`, `RequireSystemRole`, `RequireEntryWriterRole`, `RequireDirectWriterRole`, `EnforceCallerBinding`, `RequireIdempotencyKey`, per-tenant rate limiters), handlers for AL-1..AL-7. Errors are RFC 9457 problem details (`application/problem+json`) rendered by platform-gincommon v2 via `AbortWithProblem`; domain types (`ProblemResponse = problem.Problem`) registered at package init from the §17 taxonomy. |
 | `inbound/consumer` | The platform-events consumer fleet and envelope → `domain.BusEvent` |
 | `outbound/postgres` | All SQL, via pgcommon (`withPool`, `TxRunner`). Repositories: audit, query, export, plan-window, partition, archive, redaction, ops, job lease; plus migrations. `wrapConnErr` classifies with `pgcommon.Is*` (closed pool, 08/53/57/58 → 503) |
 | `outbound/s3` | Archive/export store: SSE-KMS, Object Lock, verify, presign |

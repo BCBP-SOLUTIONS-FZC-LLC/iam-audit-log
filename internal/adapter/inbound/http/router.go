@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/domain"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2/pkg/gincommon"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2/pkg/problem"
 )
@@ -37,8 +38,11 @@ type RouteRegistrar func(g *gin.RouterGroup)
 
 // RouterConfig bundles every dependency NewRouter needs.
 type RouterConfig struct {
-	GinConfig gincommon.Config
-	Docs      DocsConfig
+	// CallerBindings maps a mesh principal to what it may claim on AL-5/AL-6;
+	// empty disables the check.
+	CallerBindings map[string]domain.CallerBinding
+	GinConfig      gincommon.Config
+	Docs           DocsConfig
 
 	// Readiness checks, by name (LLD §11 Health: Postgres reachable + each
 	// SQS consumer connected). A nil entry is skipped.
@@ -109,7 +113,7 @@ func NewRouter(cfg RouterConfig) *Router {
 	internal := r.Group("/api/v1/internal", protected...)
 	if cfg.Ingest != nil {
 		write := func(role gin.HandlerFunc, hs ...gin.HandlerFunc) []gin.HandlerFunc {
-			return append([]gin.HandlerFunc{role, cfg.Ingest.LimitsHeader()}, hs...)
+			return append([]gin.HandlerFunc{role, EnforceCallerBinding(cfg.CallerBindings), cfg.Ingest.LimitsHeader()}, hs...)
 		}
 		// AL-5 also admits notification-system (IsNotificationSystemEntryType,
 		// checked in CreateEntry); AL-6 does not (rev 0.49/0.52/0.53).

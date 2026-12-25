@@ -58,7 +58,7 @@ PSQL="psql $ADMIN_READONLY_DATABASE_URL"
 2. Classify each message from the server logs (`kubectl -n $NS logs deploy/$REL | grep <message_id>`):
    - **Schema/decode failure** (`glue codec: payload fails schema version …`). The error lists instance paths and keywords only, never values. Either the producer shipped a payload its registered schema rejects, or the schema version cannot be resolved.
    - **Poison payload**, e.g. an unstorable `tenant_id`.
-   - **Downstream outage** that exhausted `maxReceiveCount` (5), e.g. Postgres unavailable during the retries.
+   - **Downstream outage** that exhausted `maxReceiveCount` (5), e.g. Postgres unavailable during the retries. With `SQS_RETRY_BACKOFF=60s` (maximum 15m) a failed message is hidden for 1, 2, 4, 8 minutes between receives, so it reaches the DLQ only after about 15 minutes of outage, and a recovered dependency may still show a delayed redelivery.
 3. Check whether the event is already stored. A replay is always safe (AL-INV-4):
    ```sql
    SELECT id, entry_type, recorded_at FROM audit_events WHERE source_event_id = '<envelope id>';

@@ -161,3 +161,5 @@ func TestRedactionSweep(t *testing.T) {
 		t.Errorf("fixed rows: res=%+v err=%v infos=%d warns=%d", res, err, log.infos, log.warns)
 	}
 }
+
+func (m countMetrics) Unschedulable() { m["unschedulable"]++ }

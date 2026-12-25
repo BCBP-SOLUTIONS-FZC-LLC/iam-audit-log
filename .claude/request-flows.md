@@ -5,18 +5,18 @@ The sequence diagrams live in LLD §8. This file summarizes the flows as impleme
 ## Ingest: one write path (AL-INV-2)
 
 1. **Bus:** `consumer.Handler` → `toBusEvent` (`ID: env.ID`, the dedup key) → `IngestService.IngestBus`. It runs `domain.BuildBusEntry` (taxonomy, actor/target D-8/D-30, truncation D-9), then `appendBus`.
-2. **Direct-write:** the AL-5/AL-6 handler runs `IngestService.DirectWrite` → `domain.BuildDirectWriteEntry` (validation; the tier is derived and a caller-supplied tier ignored; a producer-restricted type such as `legal.terms.accepted` is 422 `unknown_entry_type` from an unlisted `source_service`).
+2. **Direct-write:** after `EnforceCallerBinding`, the AL-5/AL-6 handler runs `IngestService.DirectWrite` → `domain.BuildDirectWriteEntry` (validation; the tier is derived and a caller-supplied tier ignored; a producer-restricted type such as `legal.terms.accepted` is 422 `unknown_entry_type` from an unlisted `source_service`).
 3. `AuditRepository.Append` runs one pgcommon transaction bound to the entry's tenant GUC:
    1. ledger insert into `processed_events`;
    2. **D-18 check:** if the entry is `security_3y` and its actor or user target appears in `redacted_subjects`, it is stored already redacted (marker plus `_redacted_on_ingest`, `actor_display` cleared);
    3. `INSERT … ON CONFLICT DO NOTHING`;
-   4. replay lookup. A key already used by another tenant gives 400.
+   4. replay lookup. A key already used by another tenant, or for a different source, type or target, gives 400.
 4. **Redaction trigger:** for `user.deleted`, `AppendWithRedaction` also inserts an `audit_redaction_tasks` row in the same transaction. Once committed, `apply_redaction(task)` runs immediately. If that fails, the task stays `pending` and the message still succeeds.
 5. **Plan projection:** tenant plan events also update `tenant_plan_window` (recency-guarded). The window comes from the CAT-I2 map when it is known.
 
 ## Query (AL-1, AL-7)
 
-Archived reads take one of `ARCHIVE_READ_CONCURRENCY` slots (default 2) before reading S3 objects into memory; a request that cannot get one waits within its 30 s deadline.
+Archived reads take one of `ARCHIVE_READ_CONCURRENCY` slots (default 2) before reading S3 objects into memory; a request that cannot get one waits within its 30 s deadline. This also covers archived AL-2 lookups.
 
 `QueryService.Query`:
 1. Validate the filter, limit and cursor.
@@ -30,7 +30,7 @@ Sealed objects are the only S3 source, and their rows no longer exist in RDS, so
 ## Export worker (AL-3/AL-4, D-2)
 
 `ExportService.Run`:
-1. `claim_export_job(lease)` returns the oldest pending job across tenants, or one whose lease has expired.
+1. `claim_export_job(lease)` returns the oldest pending job across tenants, or one whose lease has expired. A job whose lease has lapsed three times is marked `failed`.
 2. The worker heartbeats every lease/3.
 3. It streams hot keyset pages plus archived objects into a gzipped JSONL temp file.
 4. It uploads to `exports/{tenant}/{id}.jsonl.gz` with SSE-KMS and sets the job to `ready` with `signed_url_expires_at` = now + 7 d.
@@ -55,6 +55,7 @@ Sealed objects are the only S3 source, and their rows no longer exist in RDS, so
 
    It then seals the manifest, marks the tiers `dropped`/`expired`, and DETACHes and DROPs the partition.
 5. **Re-archive (D-20)** rewrites only unsealed parts, under the same keys, as new object versions. A re-opened month appends parts after its sealed ones.
+6. **Limits (D-36):** `MarkArchiving` and redaction serialise on an advisory lock; one month gets at most half of the run's remaining time; a month blocked by DEFAULT rows fails the job.
 
 ## Redaction (AL-INV-12, D-15..D-18)
 

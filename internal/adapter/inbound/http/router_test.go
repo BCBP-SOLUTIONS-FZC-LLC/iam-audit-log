@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/domain"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -254,4 +256,41 @@ func TestRouter_PanicInHandler_500ProblemDetailsNoInternalDetail(t *testing.T) {
 	assert.NotContains(t, w.Body.String(), "secret internal message", "panic detail must not reach the client")
 	body := decode(t, w)
 	assert.Equal(t, float64(http.StatusInternalServerError), body["status"])
+}
+
+// The caller binding is wired into both write routes, after the role gate.
+func TestRouter_CallerBindingGuardsWriteRoutes(t *testing.T) {
+	const writer = "cluster.local/ns/iam/sa/iam-org-membership"
+	r := NewRouter(RouterConfig{
+		GinConfig: gincommon.Config{Domain: "iam", Environment: "test", ServiceName: "iam-audit-log", BuildVersion: "test"},
+		Ingest:    NewIngestHandler(nil),
+		CallerBindings: map[string]domain.CallerBinding{
+			writer: {Roles: []string{requestctx.RoleSystem}, Sources: []string{"iam-org-membership"}},
+		},
+	})
+	for path, body := range map[string]string{
+		"/api/v1/internal/audit-entries":       `{"source_service":"iam-catalog-admin"}`,
+		"/api/v1/internal/audit-entries:batch": `{"entries":[{"source_service":"iam-catalog-admin"}]}`,
+	} {
+		for name, tc := range map[string]struct {
+			xfcc string
+			body string
+			want int
+		}{
+			"no mesh identity":     {"", body, http.StatusForbidden},
+			"another's source":     {"URI=spiffe://" + writer, body, http.StatusForbidden},
+			"bound caller reaches": {"URI=spiffe://" + writer, `{`, http.StatusBadRequest},
+		} {
+			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(tc.body))
+			for k, v := range map[string]string{
+				"x-user-id": "iam-system", "x-tenant-id": tenantA, "x-tenant-roles": "iam-system",
+				"Content-Type": "application/json", "Idempotency-Key": "k", xfccHeader: tc.xfcc,
+			} {
+				req.Header.Set(k, v)
+			}
+			w := httptest.NewRecorder()
+			r.Handler().ServeHTTP(w, req)
+			assert.Equal(t, tc.want, w.Code, "%s %s: %s", path, name, w.Body.String())
+		}
+	}
 }

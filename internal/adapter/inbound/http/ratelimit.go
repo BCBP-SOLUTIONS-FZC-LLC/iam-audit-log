@@ -10,10 +10,12 @@ import (
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/pkg/requestctx"
 )
 
+// maxBuckets bounds the limiter map: the key is a caller-supplied tenant id.
+const maxBuckets = 10000
+
 // TenantRateLimiter is an in-process per-tenant token bucket (LLD §10.5;
 // decision D-5), keyed on the caller's x-tenant-id. Each replica limits
-// independently; the key space is the tenant count, so buckets are kept
-// for the process lifetime.
+// independently; idle buckets are evicted once maxBuckets is reached.
 type TenantRateLimiter struct {
 	mu      sync.Mutex
 	buckets map[string]*rate.Limiter
@@ -40,10 +42,26 @@ func (l *TenantRateLimiter) bucket(tenant string) *rate.Limiter {
 	defer l.mu.Unlock()
 	b, ok := l.buckets[tenant]
 	if !ok {
+		if len(l.buckets) >= maxBuckets {
+			l.evict()
+		}
 		b = rate.NewLimiter(l.rps, l.burst)
 		l.buckets[tenant] = b
 	}
 	return b
+}
+
+// evict drops full (idle) buckets, or everything if none is idle. The caller
+// holds l.mu.
+func (l *TenantRateLimiter) evict() {
+	for k, b := range l.buckets {
+		if b.Tokens() >= float64(l.burst) {
+			delete(l.buckets, k)
+		}
+	}
+	if len(l.buckets) >= maxBuckets {
+		clear(l.buckets)
+	}
 }
 
 // Middleware answers 429 rate_limited once a tenant's bucket is empty.

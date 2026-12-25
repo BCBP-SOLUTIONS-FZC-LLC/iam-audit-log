@@ -94,7 +94,7 @@ func waitHTTP(t *testing.T, url string, want int) {
 // boots, serves health + metrics, and drains to exit 0 on SIGTERM.
 func TestServerBinary_ProductionBootAsAuditApp(t *testing.T) {
 	bin := buildBinary(t, "server")
-	roles := fixtures.CreateRoles(t, fixtures.StartPostgres(t))
+	roles := fixtures.CreateRoles(t, fixtures.StartPostgresTLS(t))
 	appPort, metricsPort := freePort(t), freePort(t)
 
 	var logs bytes.Buffer
@@ -125,7 +125,7 @@ func TestServerBinary_ProductionBootAsAuditApp(t *testing.T) {
 // other than audit_app — here, the BYPASSRLS reconciler role.
 func TestServerBinary_RefusesReconcilerRole(t *testing.T) {
 	bin := buildBinary(t, "server")
-	roles := fixtures.CreateRoles(t, fixtures.StartPostgres(t))
+	roles := fixtures.CreateRoles(t, fixtures.StartPostgresTLS(t))
 	env := productionEnv(roles, freePort(t), freePort(t))
 	for i, kv := range env {
 		if strings.HasPrefix(kv, "DATABASE_URL=") {
@@ -167,7 +167,7 @@ func TestReconcilerBinary_RejectsUnknownJob(t *testing.T) {
 // pre-creation) and exits 0.
 func TestReconcilerBinary_ReconcileJobAsAuditReconciler(t *testing.T) {
 	bin := buildBinary(t, "reconciler")
-	roles := fixtures.CreateRoles(t, fixtures.StartPostgres(t))
+	roles := fixtures.CreateRoles(t, fixtures.StartPostgresTLS(t))
 	// cmd/server owns migrations; apply them the way it would.
 	require.NoError(t, runServerMigrations(roles.SuperDSN))
 
@@ -183,4 +183,46 @@ func TestReconcilerBinary_ReconcileJobAsAuditReconciler(t *testing.T) {
 
 func runServerMigrations(dsn string) error {
 	return pgadapter.RunMigrations(context.Background(), dsn, nil)
+}
+
+// In production the real binary applies INTERNAL_CALLER_BINDINGS to the
+// mesh-forwarded identity: an unbound caller, or a bound one claiming another
+// service's source_service, is refused.
+func TestServerBinary_ProductionCallerBinding(t *testing.T) {
+	bin := buildBinary(t, "server")
+	roles := fixtures.CreateRoles(t, fixtures.StartPostgresTLS(t))
+	appPort, metricsPort := freePort(t), freePort(t)
+	const writer = "cluster.local/ns/iam/sa/iam-org-membership"
+
+	var logs bytes.Buffer
+	cmd := exec.Command(bin)
+	cmd.Env = append(productionEnv(roles, appPort, metricsPort),
+		`INTERNAL_CALLER_BINDINGS={"`+writer+`":{"roles":["iam-system"],"sources":["iam-org-membership"]}}`)
+	cmd.Stdout, cmd.Stderr = &logs, &logs
+	require.NoError(t, cmd.Start())
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	waitHTTP(t, "http://127.0.0.1:"+appPort+"/readyz", http.StatusOK)
+
+	post := func(principal, source string) int {
+		body := `{"tenant_id":"` + tenantA + `","entry_type":"config.idp.changed","action":"update",` +
+			`"actor":{"type":"user","id":"` + adminUser + `"},"occurred_at":"` + time.Now().UTC().Format(time.RFC3339) + `",` +
+			`"source_service":"` + source + `","source_event_type":"X"}`
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost,
+			"http://127.0.0.1:"+appPort+"/api/v1/internal/audit-entries", strings.NewReader(body))
+		require.NoError(t, err)
+		for k, v := range issuerHeaders(tenantA, source+principal) {
+			req.Header.Set(k, v)
+		}
+		if principal != "" {
+			req.Header.Set("X-Forwarded-Client-Cert", "By=spiffe://x;URI=spiffe://"+principal)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer func() { _ = resp.Body.Close() }()
+		return resp.StatusCode
+	}
+	assert.Equal(t, http.StatusCreated, post(writer, "iam-org-membership"), logs.String())
+	assert.Equal(t, http.StatusForbidden, post(writer, "iam-catalog-admin"))
+	assert.Equal(t, http.StatusForbidden, post("cluster.local/ns/iam/sa/unknown", "iam-org-membership"))
+	assert.Equal(t, http.StatusForbidden, post("", "iam-org-membership"))
 }

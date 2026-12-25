@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"net"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // IngestMode is how an entry reached the sink; it never changes the record
@@ -133,6 +136,9 @@ func BuildDirectWriteEntry(cmd DirectWriteCommand, maxMetadataBytes int) (AuditE
 	if cmd.OccurredAt.IsZero() {
 		return zero, NewError(ErrInvalidRequest, "occurred_at is required (RFC 3339)")
 	}
+	if cmd.OccurredAt.After(time.Now().Add(MaxClockSkew)) {
+		return zero, NewError(ErrInvalidRequest, "occurred_at is in the future")
+	}
 	if !IsDirectWriteEntryType(cmd.EntryType) {
 		return zero, NewError(ErrUnknownEntryType, "entry_type "+cmd.EntryType+" is not a direct-write taxonomy value (LLD §7.1)")
 	}
@@ -172,6 +178,80 @@ func BuildDirectWriteEntry(cmd DirectWriteCommand, maxMetadataBytes int) (AuditE
 	}, nil
 }
 
+// SameDirectWrite reports whether a replayed direct-write describes the entry
+// already stored under its idempotency key. occurred_at, metadata and actor
+// are not compared: a producer may restamp them, and redaction rewrites them.
+func SameDirectWrite(stored, replay AuditEntry) bool {
+	if stored.SourceService != replay.SourceService || stored.EntryType != replay.EntryType {
+		return false
+	}
+	if (stored.Target == nil) != (replay.Target == nil) {
+		return false
+	}
+	return stored.Target == nil ||
+		(stored.Target.Type == replay.Target.Type && strings.EqualFold(stored.Target.ID, replay.Target.ID))
+}
+
+// MaxClockSkew is how far ahead of the server clock occurred_at may be. A row
+// further ahead lands in audit_events_default and blocks that month's
+// partition.
+const MaxClockSkew = 24 * time.Hour
+
+// reservedMetadataKeys are written only by the service's redaction path; a
+// producer-supplied "_redacted" would exempt its row from erasure.
+var reservedMetadataKeys = []string{"_redacted", "_redaction_task_id", "_redacted_at", "_redacted_on_ingest"}
+
+func stripReservedKeys(m map[string]any) (removed bool) {
+	for _, k := range reservedMetadataKeys {
+		if _, ok := m[k]; ok {
+			delete(m, k)
+			removed = true
+		}
+	}
+	return removed
+}
+
+// decodeNumbers decodes JSON keeping every number exact (json.Number).
+func decodeNumbers(raw []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	return d.Decode(v)
+}
+
+// maxExponent bounds a metadata number's exponent: jsonb expands 1e700 into
+// 701 digits when read back, past the size cap, and refuses far larger ones.
+const maxExponent = 100
+
+// longExponent cheaply finds text that could be such a number.
+var longExponent = regexp.MustCompile(`\d[eE][+-]?\d{3}`)
+
+// quoteHugeNumbers replaces every number beyond maxExponent in a
+// decodeNumbers result with its text, reporting whether it changed anything.
+func quoteHugeNumbers(v any) (any, bool) {
+	changed := false
+	switch x := v.(type) {
+	case json.Number:
+		if i := strings.IndexAny(string(x), "eE"); i >= 0 {
+			if exp, err := strconv.Atoi(string(x)[i+1:]); err != nil || exp > maxExponent || exp < -maxExponent {
+				return string(x), true
+			}
+		}
+	case map[string]any:
+		for k, e := range x {
+			if out, c := quoteHugeNumbers(e); c {
+				x[k], changed = out, true
+			}
+		}
+	case []any:
+		for i, e := range x {
+			if out, c := quoteHugeNumbers(e); c {
+				x[i], changed = out, true
+			}
+		}
+	}
+	return v, changed
+}
+
 // normalizeTarget returns a copy of t with a user target's UUID id lowercased.
 func normalizeTarget(t *TargetRef) *TargetRef {
 	if t == nil {
@@ -202,6 +282,32 @@ func NormalizeMetadata(raw json.RawMessage, maxBytes int) (json.RawMessage, erro
 		}
 		if jsonHasNUL(v) {
 			return nil, NewError(ErrInvalidRequest, "metadata must not contain NUL bytes")
+		}
+	}
+	if !utf8.Valid(buf.Bytes()) {
+		return nil, NewError(ErrInvalidRequest, "metadata is not valid UTF-8")
+	}
+	// Decode only for a number that may be too large, or to rewrite: an escape
+	// can hide a lone surrogate (which jsonb refuses) or a reserved key.
+	rewrite := bytes.Contains(buf.Bytes(), []byte(`\u`)) || bytes.Contains(buf.Bytes(), []byte(`"_redact`))
+	if rewrite || longExponent.Match(buf.Bytes()) {
+		var m map[string]any
+		if err := decodeNumbers(buf.Bytes(), &m); err != nil {
+			return nil, NewError(ErrInvalidRequest, "metadata is not valid JSON")
+		}
+		if _, huge := quoteHugeNumbers(m); huge {
+			return nil, NewError(ErrInvalidRequest, "metadata numbers must have an exponent within ±100")
+		}
+		if rewrite {
+			stripReservedKeys(m)
+			// No HTML escaping: it would grow <, > and & six-fold against the cap.
+			var out bytes.Buffer
+			enc := json.NewEncoder(&out)
+			enc.SetEscapeHTML(false)
+			if err := enc.Encode(m); err != nil {
+				return nil, NewError(ErrInvalidRequest, "metadata is not valid JSON")
+			}
+			buf = *bytes.NewBuffer(bytes.TrimSuffix(out.Bytes(), []byte("\n")))
 		}
 	}
 	if maxBytes > 0 && buf.Len() > maxBytes {

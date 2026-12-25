@@ -44,6 +44,8 @@ metrics:
   - { name: iam_audit_log_redaction_tasks_total,        tier: service, type: counter,   labels: [status],                    status: current }
   - { name: iam_audit_log_redaction_pending_tasks,      tier: service, type: gauge,     labels: [],                          status: current }
   - { name: iam_audit_log_redaction_blocked_archive_total, tier: service, type: counter, labels: [],                         status: current }
+  - { name: iam_audit_log_archive_failed_partitions,         tier: service, type: gauge,     labels: [],                          status: current }
+  - { name: iam_audit_log_redaction_unschedulable_total, tier: service, type: counter,  labels: [],                          status: current }
   - { name: iam_audit_log_archive_partitions_total,     tier: service, type: counter,   labels: [tier, result],              status: current }
   - { name: iam_audit_log_retention_pruned_total,       tier: service, type: counter,   labels: [tier],                      status: current }
   - { name: iam_audit_log_archive_stalled_partitions,   tier: service, type: gauge,     labels: [],                          status: current }

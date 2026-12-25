@@ -17,6 +17,8 @@ Database `audit` on the shared RDS PostgreSQL. Migrations live in `internal/adap
 | 000009 | The `audit_ops_stats(hot_days, trailing, grace, pending_age)` definer, returning aggregates only |
 | 000010 | `ops_export_watermark` + the `audit_rls_violation_counts()` definer (feeds `iam_rls_violations_total` exactly once fleet-wide) |
 | 000011 | `reconciler_job_lease (job PK, holder, expires_at)`, DML for `audit_reconciler` only: one reconciler run per job, manual Jobs included |
+| 000012 | `search_path` pins, `REVOKE TEMP`, `log_rls_violation` revoked from `audit_app`, case-insensitive redaction match |
+| 000013 | archive/redaction advisory lock, `audit_export_jobs.attempts` (fail after three lapsed leases), `audit_archive_failed_partitions()` |
 
 ## Tables
 
@@ -25,7 +27,7 @@ Database `audit` on the shared RDS PostgreSQL. Migrations live in `internal/adap
 | `audit_events` (+ `audit_events_YYYY_MM`, `audit_events_default`) | FORCE, `tenant_isolation` | Append-only. Unique `(source_event_id, occurred_at)`. Indexes on tenant+time/type/actor/target/tier. |
 | `processed_events` | exempt | Dedup ledger `(event_id, consumer)`, pruned after 8 days |
 | `tenant_plan_window` | exempt (read by own tenant_id) | `plan_code`, `query_window_days` (fallback), `last_event_at` recency guard |
-| `audit_export_jobs` | FORCE | Status enum, lease via `updated_at` |
+| `audit_export_jobs` | FORCE | Status enum, lease via `updated_at` ; `attempts` (fails after three lapsed leases) |
 | `audit_redaction_tasks` | exempt (reconciler-only read) | Unique `trigger_source_event_id` |
 | `redacted_subjects` | FORCE | `(tenant_id, subject_id)` → `task_id`, `redaction_completed_at` (D-18 ingest check) |
 | `audit_event_archive_state` | exempt (reconciler-only) | Per (partition, tier): `pending → archiving → archived → verified → dropped`; access tier `expired` |
@@ -38,7 +40,7 @@ Database `audit` on the shared RDS PostgreSQL. Migrations live in `internal/adap
 
 | Role | Grants |
 |---|---|
-| `audit_app` | `audit_events` SELECT, INSERT only; `processed_events` SELECT, INSERT; `tenant_plan_window` S/I/U; `audit_export_jobs` S/I/U; `audit_redaction_tasks` INSERT only; `audit_archive_objects` SELECT; `redacted_subjects` SELECT. EXECUTE on `audit_ensure_partitions`, `claim_export_job`, `apply_redaction`, `audit_ops_stats` and the RLS helpers. |
+| `audit_app` | `audit_events` SELECT, INSERT only; `processed_events` SELECT, INSERT; `tenant_plan_window` S/I/U; `audit_export_jobs` S/I/U; `audit_redaction_tasks` INSERT only; `audit_archive_objects` SELECT; `redacted_subjects` SELECT. EXECUTE on `audit_ensure_partitions`, `claim_export_job`, `apply_redaction`, `audit_ops_stats`, `audit_rls_violation_counts`, `audit_archive_failed_partitions` and the RLS helpers. |
 | `audit_reconciler` | `audit_events` SELECT, DELETE plus column UPDATE `(metadata, actor_display)`; `processed_events` SELECT, DELETE; archive state S/I/U; manifest S/I/U/D; redaction tasks S/U; `redacted_subjects` S/I/U. EXECUTE on `audit_ensure_partitions`, `sweep_redactions`, `audit_drop_partition`, `audit_reopen_partition`, `invalidate_security_archive`. Owns `apply_redaction` (D-1). |
 | `admin_readonly` | SELECT on the operational tables |
 

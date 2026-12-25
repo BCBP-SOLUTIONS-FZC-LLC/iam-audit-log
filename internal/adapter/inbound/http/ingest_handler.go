@@ -102,6 +102,10 @@ func (h *IngestHandler) CreateEntry(c *gin.Context) {
 		abort(c, domain.ErrForbiddenPeer, "notification-system may not write "+req.EntryType+" on this route")
 		return
 	}
+	if req.SourceService != "" && !sourceAllowed(c, req.SourceService) {
+		abort(c, domain.ErrForbiddenPeer, "caller may not write as source_service "+req.SourceService)
+		return
+	}
 	cmd := req.command(c.GetHeader(IdempotencyKeyHeader), gincommon.TraceIDFromContext(c))
 	entry, created, err := h.svc.DirectWrite(c.Request.Context(), cmd)
 	if err != nil {
@@ -136,6 +140,14 @@ func (h *IngestHandler) CreateBatch(c *gin.Context) {
 	var req BatchRequest
 	if !decodeJSON(c, &req) {
 		return
+	}
+	// One disallowed source rejects the whole batch: it is a misconfigured or
+	// forging caller, not a bad entry.
+	for _, e := range req.Entries {
+		if e.SourceService != "" && !sourceAllowed(c, e.SourceService) {
+			abort(c, domain.ErrForbiddenPeer, "caller may not write as source_service "+e.SourceService)
+			return
+		}
 	}
 	trace := gincommon.TraceIDFromContext(c)
 	cmds := make([]domain.DirectWriteCommand, len(req.Entries))

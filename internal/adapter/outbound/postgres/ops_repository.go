@@ -29,10 +29,10 @@ func NewOpsRepository(pool *pgcommon.Pool) *OpsRepository {
 func (r *OpsRepository) OpsStats(ctx context.Context, q domain.OpsStatsQuery) (domain.OpsStats, error) {
 	var s domain.OpsStats
 	err := withPool(ctx, r.pool, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT default_rows, stalled_partitions, archive_lag_seconds, pending_redactions
+		return tx.QueryRow(ctx, `SELECT default_rows, stalled_partitions, archive_lag_seconds, pending_redactions, audit_archive_failed_partitions()
 FROM audit_ops_stats($1, $2, $3::interval, $4::interval)`,
 			q.HotWindowDays, q.WritableTrailingMonths, seconds(q.StallGrace), seconds(q.PendingAge)).
-			Scan(&s.DefaultPartitionRows, &s.StalledPartitions, &s.ArchiveLagSeconds, &s.PendingRedactions)
+			Scan(&s.DefaultPartitionRows, &s.StalledPartitions, &s.ArchiveLagSeconds, &s.PendingRedactions, &s.ArchiveFailedPartitions)
 	})
 	return s, err
 }

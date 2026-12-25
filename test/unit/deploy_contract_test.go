@@ -3,9 +3,12 @@ package unit_test
 import (
 	"encoding/json"
 	"fmt"
+	"os/exec"
+	"strconv"
 	"time"
 
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/cmd/reconciler/jobs"
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/iam-audit-log/internal/core/domain"
 	"regexp"
 	"slices"
 	"strings"
@@ -155,15 +158,15 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 			t.Errorf("principal %q must be an exact SPIFFE id", p)
 		}
 	}
-	// D-31 / LLD AL-7: the cross-tenant provenance read is admitted only to a
-	// subset of the writers, and never to a Commercial service.
+	// D-31 / LLD AL-7: the cross-tenant provenance read has its own list (a
+	// reader need not be a writer) and is never given to a Commercial service.
 	readers := v.Mesh.AuthorizationPolicy.ProvenanceReaderPrincipals
 	if len(readers) == 0 {
 		t.Error("mesh.authorizationPolicy.provenanceReaderPrincipals must not be empty")
 	}
 	for _, p := range readers {
-		if !slices.Contains(v.Mesh.AuthorizationPolicy.InternalCallerPrincipals, p) {
-			t.Errorf("AL-7 reader %q is not a listed internal caller", p)
+		if !strings.HasPrefix(p, "cluster.local/ns/") || strings.Contains(p, "*") {
+			t.Errorf("principal %q must be an exact SPIFFE id", p)
 		}
 		if strings.HasPrefix(p, "cluster.local/ns/commercial/") || strings.HasPrefix(p, "cluster.local/ns/billing/") {
 			t.Errorf("AL-7 reader %q: Commercial services have no cross-tenant read (D-31)", p)
@@ -231,6 +234,123 @@ func TestHelm_InternalRoutesRequireMeshIdentity(t *testing.T) {
 	}
 }
 
+// D-35 (rev 0.54): the token issuer's serving and relay accounts are writers
+// (AL-5/AL-6) admitted by mTLS identity and pod label, and never AL-7 readers,
+// in the mesh policy or through any other rule of it.
+func TestHelm_TokenIssuerIsWriterOnly(t *testing.T) {
+	v := loadValues(t)
+	mp := v.Mesh.AuthorizationPolicy
+	for _, sa := range []string{"platform-token-issuer", "platform-token-issuer-relay"} {
+		p := "cluster.local/ns/platform-token-issuer/sa/" + sa
+		if !slices.Contains(mp.InternalCallerPrincipals, p) {
+			t.Errorf("internalCallerPrincipals must list %s", p)
+		}
+		if slices.Contains(mp.ProvenanceReaderPrincipals, p) {
+			t.Errorf("%s must not be an AL-7 reader", p)
+		}
+		found := false
+		for _, c := range v.NetworkPolicy.InternalCallers {
+			ns, _ := c["namespaceSelector"].(map[string]any)
+			ps, _ := c["podSelector"].(map[string]any)
+			if fmt.Sprint(ns["matchLabels"]) == "map[kubernetes.io/metadata.name:platform-token-issuer]" &&
+				fmt.Sprint(ps["matchLabels"]) == "map[app.kubernetes.io/name:"+sa+"]" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("networkPolicy.internalCallers must admit platform-token-issuer/%s", sa)
+		}
+	}
+}
+
+// The tender-worker restore job reads provenance (AL-7) and writes nothing: it
+// must not be able to POST audit entries, and the NetworkPolicy still admits it.
+func TestHelm_TenderWorkerIsReaderOnly(t *testing.T) {
+	v := loadValues(t)
+	const p = "cluster.local/ns/tender-app/sa/tender-worker"
+	if slices.Contains(v.Mesh.AuthorizationPolicy.InternalCallerPrincipals, p) {
+		t.Errorf("%s must not be an AL-5/AL-6 writer", p)
+	}
+	if !slices.Contains(v.Mesh.AuthorizationPolicy.ProvenanceReaderPrincipals, p) {
+		t.Errorf("%s must be an AL-7 reader", p)
+	}
+	if !strings.Contains(fmt.Sprint(v.NetworkPolicy.InternalCallers), "app.kubernetes.io/name:tender-worker") {
+		t.Error("networkPolicy.internalCallers must still admit tender-worker")
+	}
+}
+
+// Server-only selectors, prod gateway identification, digest pinning, the CA
+// mount hooks and bounded scratch space.
+func TestHelm_ChartHardening(t *testing.T) {
+	read := func(f string) string { return string(repoFile(t, "deploy/helm/"+f)) }
+	for f, wants := range map[string][]string{
+		"Chart.yaml":                {`kubeVersion: ">=1.30.0-0"`},
+		"templates/_helpers.tpl":    {"app.kubernetes.io/component: server", "@{{ .Values.image.digest }}"},
+		"templates/deployment.yaml": {"serverSelectorLabels", "iam-audit-log.image", ".Values.extraVolumes", "sizeLimit:"},
+		"templates/cronjobs.yaml":   {"iam-audit-log.image", "$.Values.extraVolumes", "sizeLimit:"},
+		"templates/pdb.yaml":        {"serverSelectorLabels"},
+		"templates/service.yaml":    {"serverSelectorLabels"},
+		"templates/mesh.yaml":       {"APP_ENV=prod requires the gateway to be identified"},
+	} {
+		s := read(f)
+		for _, w := range wants {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s missing %q", f, w)
+			}
+		}
+	}
+	v := loadValues(t)
+	if v.ServerEnv["SQS_RETRY_BACKOFF"] != "60s" || v.ServerEnv["SQS_MAX_RETRY_BACKOFF"] != "15m" {
+		t.Error("serverEnv must set the SQS retry backoff")
+	}
+}
+
+// The release scans before it pushes, deploys by digest with an environment
+// values file, and the health gate fails closed.
+func TestReleaseWorkflow_Contract(t *testing.T) {
+	wf := string(repoFile(t, ".github/workflows/release.yml"))
+	scan, push := strings.Index(wf, "name: Scan image for CVEs"), strings.Index(wf, "name: Build and push")
+	if scan < 0 || push < 0 || scan > push {
+		t.Error("the image must be scanned before it is pushed")
+	}
+	for _, w := range []string{
+		"vars.DEPLOY_VALUES_FILE", "helm template", `--set image.digest="$IMAGE_DIGEST"`,
+		"set -euo pipefail", "// empty", "or vector(0)",
+	} {
+		if !strings.Contains(wf, w) {
+			t.Errorf("release.yml missing %q", w)
+		}
+	}
+}
+
+// s3-lifecycle.tf never expires an archive object before its tier's Object
+// Lock retention (domain.RetainUntil), and cleans up versioned exports.
+func TestTerraform_ArchiveLifecycle(t *testing.T) {
+	tf := string(repoFile(t, "deploy/terraform/s3-lifecycle.tf"))
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, tier := range domain.RetainedTiers {
+		m := regexp.MustCompile(`"` + string(tier) + `"\s*=\s*(\d+)`).FindStringSubmatch(tf)
+		if m == nil {
+			t.Errorf("no expiry for %s", tier)
+			continue
+		}
+		days, _ := strconv.Atoi(m[1])
+		longest := 0
+		for y := 0; y < 4; y++ { // every leap-year alignment
+			from := now.AddDate(y, 0, 0)
+			longest = max(longest, int(domain.RetainUntil(tier, from).Sub(from).Hours()/24))
+		}
+		if days < longest {
+			t.Errorf("%s expires after %d days, before the %d-day retention", tier, days, longest)
+		}
+	}
+	for _, w := range []string{"noncurrent_version_expiration", "expired_object_delete_marker", "abort_incomplete_multipart_upload", "REPLACES"} {
+		if !strings.Contains(tf, w) {
+			t.Errorf("s3-lifecycle.tf missing %q", w)
+		}
+	}
+}
+
 // LLD §13 rev 0.19: pod labels published for callers' NetworkPolicy selectors.
 func TestHelm_PodLabels(t *testing.T) {
 	helpers := string(repoFile(t, "deploy/helm/templates/_helpers.tpl"))
@@ -260,7 +380,7 @@ func TestIAMPolicy_LeastPrivilege(t *testing.T) {
 			if s.Effect == "Allow" && a == "sqs:SendMessage" {
 				// D-22: poison messages go to the source queue's own DLQ only.
 				for _, r := range s.Resource {
-					if !strings.HasSuffix(r, "-audit-q-dlq") {
+					if !strings.HasSuffix(r, "-audit-q-dlq") || strings.Contains(r, "*") {
 						t.Errorf("sqs:SendMessage allowed on %s — only the audit DLQs (D-22)", r)
 					}
 				}
@@ -354,5 +474,54 @@ func TestHelm_CronJobDeadlinesMatchJobDeadlines(t *testing.T) {
 	}
 	if jobs.LeaseTTL("redaction-retry", timeout) >= 15*time.Minute {
 		t.Error("redaction-retry runs every 15m: its lease must expire before the next run")
+	}
+}
+
+// Every mesh writer is bound to its role and source_service, and no binding
+// names a principal that is not a writer.
+func TestHelm_CallerBindingsMatchWriters(t *testing.T) {
+	var v struct {
+		Mesh struct {
+			AuthorizationPolicy struct {
+				InternalCallerPrincipals []string                        `yaml:"internalCallerPrincipals"`
+				CallerBindings           map[string]domain.CallerBinding `yaml:"callerBindings"`
+			} `yaml:"authorizationPolicy"`
+		} `yaml:"mesh"`
+	}
+	repoYAML(t, "deploy/helm/values.yaml", &v)
+	mp := v.Mesh.AuthorizationPolicy
+	if len(mp.CallerBindings) != len(mp.InternalCallerPrincipals) {
+		t.Errorf("%d bindings for %d writers", len(mp.CallerBindings), len(mp.InternalCallerPrincipals))
+	}
+	for _, p := range mp.InternalCallerPrincipals {
+		b, ok := mp.CallerBindings[p]
+		if !ok || len(b.Roles) != 1 || len(b.Sources) != 1 || !strings.HasSuffix(p, "/sa/"+strings.TrimSuffix(b.Sources[0], "-relay")) && !strings.HasSuffix(p, "-relay") {
+			t.Errorf("%s: binding %+v", p, b)
+		}
+	}
+}
+
+// The prod render guards: a writer without a binding, or an unidentified
+// gateway, refuses to render. Needs the helm binary; skipped without it.
+func TestHelm_ProdRenderGuards(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Skip("helm not installed")
+	}
+	render := func(extra ...string) (string, error) {
+		args := append([]string{"template", "x", "../../deploy/helm", "-f", "../../deploy/helm/values-prod.example.yaml"}, extra...)
+		out, err := exec.Command(helm, args...).CombinedOutput()
+		return string(out), err
+	}
+	if out, err := render(); err != nil {
+		t.Fatalf("the example prod values must render: %s", out)
+	}
+	for want, set := range map[string]string{
+		"callerBindings entry": "mesh.authorizationPolicy.internalCallerPrincipals={cluster.local/ns/x/sa/unbound}",
+		"gateway":              "networkPolicy.ingressControllerPodSelector=null",
+	} {
+		if out, err := render("--set", set); err == nil || !strings.Contains(out, want) {
+			t.Errorf("%s: render must fail mentioning %q, got %v", set, want, err)
+		}
 	}
 }

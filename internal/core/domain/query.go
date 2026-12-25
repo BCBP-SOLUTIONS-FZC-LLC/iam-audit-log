@@ -11,6 +11,9 @@ import (
 const (
 	DefaultQueryLimit = 100
 	MaxQueryLimit     = 1000
+	// MaxFilterEntryTypes bounds the entry_type list: every archived row is
+	// matched against it.
+	MaxFilterEntryTypes = 100
 )
 
 // QueryFilter is the AL-1 / AL-3 filter (LLD §5.4). All fields optional.
@@ -30,6 +33,9 @@ type QueryFilter struct {
 func (f QueryFilter) Validate() error {
 	if f.From != nil && f.To != nil && f.From.After(*f.To) {
 		return NewError(ErrInvalidRequest, "from must not be after to")
+	}
+	if len(f.EntryTypes) > MaxFilterEntryTypes {
+		return NewError(ErrInvalidRequest, "at most 100 entry_type values are allowed")
 	}
 	for _, et := range f.EntryTypes {
 		if !ValidEntryTypeShape(et) {

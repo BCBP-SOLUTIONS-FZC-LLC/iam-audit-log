@@ -330,6 +330,10 @@ func TestExport_ProcessNext_FailureRecorded(t *testing.T) {
 			fx.reader.objects = []domain.ArchiveObject{object("bad", 1, at, at)}
 			fx.archive.errs = map[string]error{"bad": errors.New("corrupt")}
 		}, "internal_error"},
+		{"over the size cap", func(fx *exportFixture) {
+			fx.reader.hot = []domain.AuditEntry{entryAt(1, qNow.AddDate(0, 0, -1), domain.TierSecurity3y)}
+			fx.svc.cfg.MaxBytes = 10
+		}, "internal_error"},
 		{"bad work dir", func(fx *exportFixture) { fx.svc.cfg.WorkDir = "/nonexistent/dir/for/export" }, "internal_error"},
 	}
 	for _, tc := range cases {

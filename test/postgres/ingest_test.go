@@ -186,3 +186,22 @@ func TestIngest_ConcurrentSameKeyYieldsOneRow_ALINV4(t *testing.T) {
 	}
 	assert.Equal(t, 1, rowCount(t, db, key))
 }
+
+// A direct-write key reused for a different entry is refused, not answered as
+// a replay; a bus redelivery is still a replay (D-36).
+func TestIngest_KeyReusedForDifferentEntryIsRefused(t *testing.T) {
+	db := setupTestDB(t, dbOpts{})
+	repo := pgadapter.NewAuditRepository(db.appPool)
+	ctx := context.Background()
+	key := uuid.NewString()
+	e := directEntry(t, tenantA, key)
+	_, _, err := repo.Append(ctx, e, domain.ConsumerDirectWrite)
+	require.NoError(t, err)
+
+	other := e
+	other.Target = &domain.TargetRef{Type: "tenant_setting", ID: "another_setting"}
+	_, created, err := repo.Append(ctx, other, domain.ConsumerDirectWrite)
+	require.ErrorContains(t, err, "already used for a different entry")
+	assert.False(t, created)
+	assert.Equal(t, 1, rowCount(t, db, key))
+}

@@ -53,6 +53,28 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
+Server pods only. Deployment, Service, PDB, anti-affinity, spread and the mesh
+policies use these, so CronJob pods (component cronjob-*) never count toward
+the PDB or block a server replica's node. NetworkPolicy keeps selectorLabels:
+it covers both.
+*/}}
+{{- define "iam-audit-log.serverSelectorLabels" -}}
+{{ include "iam-audit-log.selectorLabels" . }}
+app.kubernetes.io/component: server
+{{- end }}
+
+{{/*
+Image reference: repository@digest when image.digest is set, else repository:tag.
+*/}}
+{{- define "iam-audit-log.image" -}}
+{{- if .Values.image.digest -}}
+{{ .Values.image.repository }}@{{ .Values.image.digest }}
+{{- else -}}
+{{ .Values.image.repository }}:{{ include "iam-audit-log.imageTag" . }}
+{{- end -}}
+{{- end }}
+
+{{/*
 Create the name of the service account to use.
 */}}
 {{- define "iam-audit-log.serviceAccountName" -}}

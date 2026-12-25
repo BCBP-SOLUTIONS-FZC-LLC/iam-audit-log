@@ -120,7 +120,15 @@ DO UPDATE SET status = EXCLUDED.status, error = NULL`
 
 // MarkArchiving implements port.ArchiveRepository.
 func (r *ArchiveRepository) MarkArchiving(ctx context.Context, partition string, tier domain.RetentionTier, month time.Time) error {
-	return r.exec(ctx, upsertStateSQL, partition, string(tier), month, domain.ArchiveArchiving)
+	return withPool(ctx, r.pool, func(tx pgx.Tx) error {
+		// Waits for in-flight redactions (migration 000013), so the snapshot
+		// StreamTier takes next cannot predate one that missed this mark.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('audit_archive_snapshot'))`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, upsertStateSQL, partition, string(tier), month, domain.ArchiveArchiving)
+		return err
+	})
 }
 
 // MarkAccessExpiring implements port.ArchiveRepository: access_90d is
@@ -231,11 +239,16 @@ WHERE partition_name = $1 AND retention_tier = $2::audit_retention_tier AND NOT 
 WHERE partition_name = $1 AND retention_tier = $2::audit_retention_tier AND NOT sealed`, partition, string(tier)).Scan(&bucket); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE audit_event_archive_state
+		tag, err := tx.Exec(ctx, `UPDATE audit_event_archive_state
 SET status = 'archived', row_count = $3, object_count = $4, sha256_manifest = $5, s3_prefix = $6, s3_bucket = $7,
     archived_at = now(), error = NULL
-WHERE partition_name = $1 AND retention_tier = $2::audit_retention_tier`,
+WHERE partition_name = $1 AND retention_tier = $2::audit_retention_tier AND status = 'archiving'`,
 			partition, string(tier), rows, len(keep), manifestSHA, prefix, bucket)
+		if err == nil && tag.RowsAffected() == 0 {
+			// A redaction invalidated the tier while it was being uploaded
+			// (AL-INV-12): the objects may hold pre-redaction rows.
+			err = fmt.Errorf("finish archive %s/%s: tier is no longer archiving", partition, tier)
+		}
 		return err
 	})
 }

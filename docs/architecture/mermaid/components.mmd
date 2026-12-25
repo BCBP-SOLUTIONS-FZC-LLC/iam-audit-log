@@ -1,7 +1,7 @@
 flowchart LR
     subgraph producers["Producers"]
-        SNS["SNS topics\n(iam.*, tender, billing, usage, wf.*, llm.*)"]
-        DW["Direct-write callers\n(Catalog, RP, O&M, Group Mapping, Tender ACL,\nEntitlements, Billing)"]
+        SNS["SNS topics\n(iam.*, tender, billing, usage, entitlement, wf.*, llm.*)"]
+        DW["Direct-write callers\n(Catalog, RP, O&M, Group Mapping, Tender ACL,\nEntitlements, Billing,\nUsage & Metering, Notification, Token Issuer)"]
         GW["Gateway\n(tenant admins)"]
     end
 
